@@ -299,6 +299,21 @@ body[data-page]:not([data-page="overview"]) .content>.welcome{margin-top:5px}
  #app>.side *{transition:none!important}
 }
 </style>
+<style id="iridium-final-layout">
+/* Stable full-width shell; the navigation is an overlay, never a grid column. */
+#app.shell{display:block!important;min-height:100vh;width:100%;overflow-x:hidden}
+#app>.main{display:block!important;width:100%;min-width:0;margin:0}
+#app>.side{position:fixed!important;inset:auto auto calc(16px + env(safe-area-inset-bottom)) 50%!important;transform:translateX(-50%)!important;width:max-content!important;max-width:calc(100vw - 20px)!important;height:auto!important;max-height:58px!important;min-height:0!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;overflow-x:auto!important;overflow-y:hidden!important;z-index:1000!important;padding:5px 8px!important;border:1px solid #a99ae655!important;border-radius:999px!important;background:rgba(7,9,23,.94)!important;box-shadow:0 12px 40px #000b,0 0 25px #8c75ff24!important;backdrop-filter:blur(20px)}
+#app>.side>.nav{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:4px!important;width:max-content!important;height:auto!important}
+#app>.side>.nav button{display:grid!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;padding:0!important;margin:0!important;place-items:center!important;border-radius:50%!important}
+#app>.side>.nav button .txt,#app>.side>.brand,#app>.side>.navlabel,#app>.side>.sidefoot{display:none!important}
+#app>.content{width:100%;max-width:none!important;margin:0 auto;padding:24px clamp(14px,3vw,48px) 112px!important}
+.provideradvanced{margin:12px 0;padding:12px;border:1px solid #8e80c733;border-radius:12px;background:#0a1020}
+.provideradvanced summary{cursor:pointer;color:#c9baff;font-weight:650;padding:5px}
+.provideradvanced .field{margin-top:12px}
+.provideradvanced textarea{width:100%;min-height:64px;background:#080e1b;color:#e8e7f4;border:1px solid #34405b;border-radius:9px;padding:10px;font:12px ui-monospace,monospace}
+@media(max-width:700px){#app>.side{bottom:calc(7px + env(safe-area-inset-bottom))!important;max-width:calc(100vw - 10px)!important}#app>.side>.nav{gap:1px!important}#app>.side>.nav button{flex-basis:37px!important;width:37px!important;min-width:37px!important;height:37px!important;min-height:37px!important}#app>.content{padding:16px 12px 100px!important}}
+</style>
 </head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
