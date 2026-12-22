@@ -17,11 +17,16 @@ const server = http.createServer((req, res) => {
   await new Promise(resolve => server.listen(4173, "127.0.0.1", resolve));
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const errors = [];
+  const trace = [];
   try {
     // Successful sign-in: the test intercepts Supabase and Core, so no real account is used.
     const context = await browser.newContext();
     const page = await context.newPage();
     page.on("pageerror", e => errors.push(e.message));
+    page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
+    page.on("request", r => trace.push("REQ " + r.method() + " " + r.url()));
+    page.on("requestfailed", r => trace.push("FAILED " + r.url() + " " + r.failure()?.errorText));
+    page.on("response", r => { if (r.url().includes("supabase.co")) trace.push("RES " + r.status() + " " + r.url()); });
     await page.route("**/*", async route => {
       const req = route.request();
       const url = new URL(req.url());
@@ -57,12 +62,25 @@ const server = http.createServer((req, res) => {
     await page.locator("#email").fill("smoke@example.test");
     await page.locator("#password").fill("fake-password-only");
     await page.locator("#loginbtn").click();
-    await page.waitForFunction(() =>
-      document.querySelector("#auth")?.classList.contains("hidden") &&
-      !document.querySelector("#app")?.classList.contains("hidden") &&
-      document.querySelector("#build")?.textContent === "CORE ONLINE",
-      null, { timeout: 10000 }
-    );
+    try {
+      await page.waitForFunction(() =>
+        document.querySelector("#auth")?.classList.contains("hidden") &&
+        !document.querySelector("#app")?.classList.contains("hidden") &&
+        document.querySelector("#build")?.textContent === "CORE ONLINE",
+        null, { timeout: 10000 }
+      );
+    } catch (error) {
+      console.error("LOGIN DIAGNOSTICS", {
+        authHidden: await page.locator("#auth").evaluate(e => e.classList.contains("hidden")),
+        appVisible: await page.locator("#app").evaluate(e => !e.classList.contains("hidden")),
+        loginError: await page.locator("#loginerr").innerText(),
+        buttonText: await page.locator("#loginbtn").innerText(),
+        buildText: await page.locator("#build").count() ? await page.locator("#build").innerText() : "missing",
+        trace, errors,
+        body: (await page.locator("body").innerText()).slice(0, 1400)
+      });
+      throw error;
+    }
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
     await context.close();
 
