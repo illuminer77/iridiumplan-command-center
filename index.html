@@ -250,7 +250,56 @@ body[data-page]:not([data-page="overview"]) .content>.welcome{margin-top:5px}
 @keyframes iridiumAura{to{transform:rotate(360deg)}}
 @keyframes iridiumOrbit{to{transform:rotateX(68deg) rotateZ(342deg)}}
 @media(prefers-reduced-motion:reduce){.entity-portrait:before,.entity-portrait:after{animation:none}}
-</style></head><body>
+</style>
+<style id="iridium-entity-layout-hotfix">
+/* Correct the entity stage and navigation stacking across tablet and desktop */
+#app>.side{
+ position:fixed!important;top:auto!important;bottom:18px!important;left:50%!important;right:auto!important;
+ transform:translateX(-50%)!important;width:max-content!important;max-width:calc(100vw - 24px)!important;
+ height:auto!important;min-height:0!important;max-height:64px!important;display:flex!important;
+ flex-direction:row!important;align-items:center!important;justify-content:center!important;
+ overflow-x:auto!important;overflow-y:hidden!important;z-index:100!important;
+ padding:6px 9px!important;border:1px solid #b5a5ff44!important;border-radius:48px!important;
+ background:rgba(8,9,25,.96)!important;box-shadow:0 12px 45px #000b,0 0 28px #8d72ff22!important;
+}
+#app>.side>.nav{display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:center!important;gap:5px!important;width:max-content!important;min-width:0!important;height:auto!important}
+#app>.side>.nav button{display:grid!important;flex:0 0 44px!important;width:44px!important;min-width:44px!important;
+ height:44px!important;min-height:44px!important;margin:0!important;padding:0!important;
+ place-items:center!important;border-radius:50%!important;text-align:center!important}
+#app>.side>.nav button .ico{display:block!important;width:auto!important;font-size:17px!important}
+#app>.side>.nav button .txt{display:none!important}
+#app>.content{padding-bottom:118px!important}
+.entity-world{width:100%;max-width:1500px;margin-inline:auto}
+.entity-stage{width:100%;min-width:0;overflow:visible}
+.entity-core{z-index:2}
+.entity-cgi{pointer-events:none}
+.entity-copy,.entity-facts{z-index:5}
+.entity-lower,.entity-composer,.entity-extra{position:relative;z-index:6}
+@media(min-width:701px) and (max-width:1150px){
+ #app>.top{position:absolute!important}
+ #app>.content{padding-left:3vw!important;padding-right:3vw!important}
+ .entity-stage{height:clamp(500px,60vh,650px)!important;min-height:500px!important}
+ .entity-core{width:clamp(280px,32vw,350px)!important;height:clamp(370px,45vw,440px)!important}
+ .entity-copy{right:1%!important;width:190px!important}
+ .entity-facts{left:1%!important;width:160px!important}
+ .entity-ring{width:min(66vw,620px)!important}
+ .entity-ring.r2{width:min(78vw,740px)!important}
+ .entity-lower{max-width:900px!important;gap:18px!important}
+}
+@media(max-width:700px){
+ #app>.side{bottom:calc(8px + env(safe-area-inset-bottom))!important;max-width:calc(100vw - 12px)!important}
+ #app>.side>.nav{gap:2px!important}
+ #app>.side>.nav button{flex-basis:37px!important;width:37px!important;min-width:37px!important;height:37px!important;min-height:37px!important}
+ #app>.content{padding-bottom:120px!important}
+ .entity-stage{overflow:visible!important}
+ .entity-core{z-index:2}
+}
+@media(prefers-reduced-motion:reduce){
+ #app>.side *{transition:none!important}
+}
+</style>
+</head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
 <button class="active" data-page="overview"><span class="ico">◫</span><span class="txt">داشبورد اصلی</span></button>
@@ -286,6 +335,7 @@ if(page==="overview"){
  '<form id="chatform" class="entity-composer"><button type="button" id="mic" class="voice-btn" title="ورودی صوتی">⌁</button><textarea id="prompt" rows="1" placeholder="با ذهن مرکزی صحبت کن یا فرمان بده…"></textarea><button type="button" id="voice" class="voice-btn active" title="صدای دستیار روشن">◖</button><button id="send" type="submit" aria-label="ارسال">↗</button></form>'+
  '<div class="entity-extra"><span><i></i> MEMORY FIELD CONNECTED</span><span><i></i> MODEL ROUTER READY</span><span><i></i> HUMAN AUTHORITY PRESERVED</span></div></section>';
  $("view").innerHTML=markup;
+ initEntityVisual();
  document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
  $("chatform")?.addEventListener("submit",send);bindVoiceControls();
  let phase=0;const states=["PRESENT / AWARE","LISTENING / ATTENDING","THINKING / SYNTHESIZING","READY / TO ACT"];
