@@ -606,35 +606,56 @@ function initEntityVisual(){
    ctx.fillStyle=rgb(pal.a,.5+q.depth*.48);
    ctx.beginPath();ctx.arc(q.x,q.y,q.size*1.22,0,Math.PI*2);ctx.fill();
   }
-  // Expression morphs: eyebrow lift, eye openness, smile/frown and speech articulation.
+  // Every facial feature is rendered as luminous particles, never as drawn vector lines.
   const joy=currentEmotion==="joy"?1:0,sad=currentEmotion==="sad"?1:0,angry=currentEmotion==="anger"?1:0,surprised=currentEmotion==="surprise"?1:0,empathy=currentEmotion==="empathy"?1:0;
   const browLift=joy*.035+surprised*.09-sad*.035-angry*.055;
   const eyeOpen=clamp(1-blink*.9+surprised*.42-sad*.12,0,1.45);
+  const dot=(x,y,r,alpha,color=pal.a)=>{
+   ctx.fillStyle=rgb(color,alpha);ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  };
+  const particleCurve=(fn,count=24,r=1,alpha=.8,color=pal.a)=>{
+   for(let i=0;i<=count;i++){
+    const t=i/count,p=fn(t);
+    const tw=.72+.28*Math.sin(now*.002+i*1.7);
+    dot(p[0],p[1],r*(.72+tw*.38),alpha*tw,color);
+   }
+  };
   for(const side of [-1,1]){
    const ex=cx+side*.225*scale+clamp(yaw*18,-4,4),ey=cy-.285*scale+pitch*scale;
-   ctx.shadowColor=rgb(pal.a,.9);ctx.shadowBlur=9;
-   ctx.fillStyle=rgb(pal.a,.95);
-   ctx.beginPath();ctx.ellipse(ex,ey,scale*.052,Math.max(1,scale*.025*eyeOpen),0,0,Math.PI*2);ctx.fill();
-   ctx.shadowBlur=0;
-   ctx.strokeStyle=rgb(pal.b,.9);ctx.lineWidth=Math.max(1,scale*.009);
-   ctx.beginPath();ctx.moveTo(ex-side*scale*.075,ey-scale*(.095+browLift));ctx.quadraticCurveTo(ex,ey-scale*(.13+browLift+(angry*.045)),ex+side*scale*.075,ey-scale*(.095+browLift));ctx.stroke();
+   // Particle eyelids morph vertically with blinking and surprise.
+   particleCurve(t=>[ex+(t-.5)*scale*.12,ey+Math.sin(t*Math.PI)*scale*(.018+.035*eyeOpen)],20,Math.max(.7,scale*.0048),.9);
+   // Iris and pupil are tiny moving particle clusters.
+   const gazeX=pointer.inside?clamp(yaw*12,-scale*.018,scale*.018):0;
+   const gazeY=pointer.inside?clamp(pitch*10,-scale*.012,scale*.012):0;
+   for(let k=0;k<7;k++){
+    const ang=k*Math.PI*2/7;
+    dot(ex+gazeX+Math.cos(ang)*scale*.012,ey+gazeY+Math.sin(ang)*scale*.012,Math.max(.65,scale*.004),.9,pal.b);
+   }
+   dot(ex+gazeX,ey+gazeY,Math.max(1,scale*.008),1,pal.a);
+   particleCurve(t=>[ex+side*(t-.5)*scale*.17,ey-scale*(.095+browLift+Math.sin(t*Math.PI)*(.035+angry*.045))],22,Math.max(.75,scale*.005),.88,pal.b);
   }
-  // Nose bridge remains a subtle point-lit contour.
-  ctx.strokeStyle=rgb(pal.a,.42);ctx.lineWidth=1;
-  ctx.beginPath();ctx.moveTo(cx,cy-.12*scale);ctx.quadraticCurveTo(cx-scale*.035,cy+.04*scale,cx,cy+.12*scale);ctx.stroke();
+  // Dotted nose bridge and nostril hints.
+  particleCurve(t=>[cx+Math.sin(t*Math.PI)*scale*.025,cy-.12*scale+t*.24*scale],18,Math.max(.65,scale*.0038),.52,pal.b);
+  for(const side of [-1,1])dot(cx+side*scale*.035,cy+.115*scale,Math.max(.7,scale*.0045),.55,pal.a);
+  // Mouth particles articulate while speaking and morph into emotional expressions.
   const voiceOpen=speaking?(.025+voice*.12+Math.abs(Math.sin(now*.019))*.035):0;
   const smile=(joy*.10+empathy*.045-sad*.055-angry*.035);
   const mouthY=cy+.49*scale;
-  ctx.strokeStyle=rgb(pal.a,.96);ctx.lineWidth=Math.max(1.2,scale*.012);
-  ctx.shadowColor=rgb(pal.glow,.8);ctx.shadowBlur=7;
-  ctx.beginPath();
   if(speaking||surprised){
-   ctx.ellipse(cx,mouthY,scale*(.085+surprised*.025),scale*(.018+voiceOpen+surprised*.045),0,0,Math.PI*2);
+   const rx=scale*(.085+surprised*.025),ry=scale*(.018+voiceOpen+surprised*.045);
+   for(let i=0;i<38;i++){
+    const t=i/38*Math.PI*2;
+    dot(cx+Math.cos(t)*rx,mouthY+Math.sin(t)*ry,Math.max(.8,scale*.0052),.95,i%3?pal.a:pal.b);
+   }
+   if(voiceOpen>.055){
+    for(let i=0;i<12;i++){
+     const x=cx+(i-5.5)*scale*.012;
+     dot(x,mouthY,Math.max(.6,scale*.0038),.34,pal.b);
+    }
+   }
   }else{
-   ctx.moveTo(cx-scale*.105,mouthY+smile*scale*.35);
-   ctx.quadraticCurveTo(cx,mouthY+scale*(smile-.018),cx+scale*.105,mouthY+smile*scale*.35);
+   particleCurve(t=>[cx+(t-.5)*scale*.21,mouthY+Math.sin(t*Math.PI)*scale*(smile-.018)+Math.sin(t*Math.PI)*scale*(sad*.025+angry*.012)],34,Math.max(.8,scale*.0055),.96,pal.a);
   }
-  ctx.stroke();ctx.shadowBlur=0;
   if(touchPulse>.025){
    const tx=cx+Number(canvas.dataset.touchX||0)*scale,ty=cy-Number(canvas.dataset.touchY||0)*scale;
    ctx.beginPath();ctx.arc(tx,ty,(1-touchPulse)*scale*.34,0,Math.PI*2);
