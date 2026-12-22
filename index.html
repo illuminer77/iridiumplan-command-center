@@ -598,79 +598,74 @@ async function checkVoiceStatus(){
 function unlockVoiceAudio(){
  try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;if(!voiceContext)voiceContext=new AC();if(voiceContext.state==="suspended")voiceContext.resume().catch(()=>{});return voiceContext}catch(e){return null}
 }
-async function speak(text){
- if(!voiceEnabled||!text)return;lastAssistantSpeech=String(text);const run=++speechRun;
- if(voiceSource){try{voiceSource.stop()}catch(e){}voiceSource=null}
- if(window.speechSynthesis)window.speechSynthesis.cancel();
- const audioCtx=unlockVoiceAudio();
- try{
-  if(!audioCtx)throw Error("مرورگر اجازه پخش صوت را نداده است؛ دکمه آزمایش صدا را لمس کن");
-  for(const chunk of splitSpeechText(text)){
-   if(run!==speechRun||!voiceEnabled)return;
-   const blob=await requestVoiceAudio(chunk);if(run!==speechRun||!voiceEnabled)return;
-   if(audioCtx.state==="suspended")await audioCtx.resume();
-   try{
-    const bytes=await blob.arrayBuffer();
-    const decoded=await audioCtx.decodeAudioData(bytes.slice(0));
-    await new Promise((resolve,reject)=>{
-     const source=audioCtx.createBufferSource();source.buffer=decoded;source.connect(audioCtx.destination);voiceSource=source;
-     source.onended=()=>{if(voiceSource===source)voiceSource=null;resolve()};
-     try{source.start(0);setCharacterState("speaking")}catch(err){voiceSource=null;reject(err)}
-    });
-   }catch(decodeError){
-    const objectUrl=URL.createObjectURL(blob),audio=new Audio(objectUrl);voiceAudio=audio;audio.volume=1;
-    setCharacterState("speaking");
-    try{await audio.play();await new Promise((resolve,reject)=>{audio.onended=resolve;audio.onerror=()=>reject(new Error("پخش فایل صوتی در مرورگر شکست خورد"))})}
-    finally{if(voiceAudio===audio)voiceAudio=null;URL.revokeObjectURL(objectUrl)}
-   }
+let tinyAvaWorker=null,tinyAvaRun=0,tinyAvaResolve=null,tinyAvaReject=null,tinyAvaNext=0,tinyAvaSources=[];
+function tinyAvaStatus(message){const el=document.querySelector(".voice-status");if(el)el.textContent=message}
+function getTinyAvaWorker(){
+ if(tinyAvaWorker)return tinyAvaWorker;
+ tinyAvaWorker=new Worker(new URL("./voice/tiny-ava-worker.js",document.baseURI));
+ tinyAvaWorker.onmessage=e=>{
+  const m=e.data||{};
+  if(m.type==="status"){tinyAvaStatus(m.text||"در حال آماده‌سازی موتور صدا…");return}
+  if(m.type==="ready"){tinyAvaStatus("موتور صدای آفلاین آماده است.");return}
+  if(m.type==="chunk"&&m.id===tinyAvaRun){
+   const ctx=unlockVoiceAudio();if(!ctx)return;
+   const buf=ctx.createBuffer(1,m.audio.length,m.sampleRate);buf.getChannelData(0).set(m.audio);
+   const src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);
+   const startAt=Math.max(ctx.currentTime+.015,tinyAvaNext);src.start(startAt);tinyAvaNext=startAt+buf.duration+.09;
+   tinyAvaSources.push(src);src.onended=()=>{tinyAvaSources=tinyAvaSources.filter(x=>x!==src)};
+   setCharacterState("speaking");tinyAvaStatus("در حال پخش صدای فارسی…");
+   return;
   }
-  if(run===speechRun)setCharacterState("ready");
- }catch(e){
-  if(run!==speechRun)return;const status=document.querySelector(".voice-status");if(status)status.textContent="خطای صدا: "+String(e.message||e);
-  try{fallbackSpeak(text,run)}catch(f){if(status)status.textContent="صدای آنلاین و صدای دستگاه در دسترس نیست: "+String(f.message||f);setCharacterState("ready")}
- }
+  if(m.type==="done"&&m.id===tinyAvaRun){tinyAvaStatus("صدای Cora آماده و پخش شد.");setCharacterState("ready");if(tinyAvaResolve)tinyAvaResolve(m.stats);tinyAvaResolve=tinyAvaReject=null;return}
+  if(m.type==="error"&&m.id===tinyAvaRun){tinyAvaStatus("خطای موتور صدای آفلاین: "+m.message);setCharacterState("ready");if(tinyAvaReject)tinyAvaReject(new Error(m.message));tinyAvaResolve=tinyAvaReject=null}
+ };
+ tinyAvaWorker.onerror=e=>{tinyAvaStatus("بارگذاری موتور صدا ناموفق بود: "+(e.message||"Worker error"));if(tinyAvaReject)tinyAvaReject(new Error(e.message||"Worker error"));tinyAvaResolve=tinyAvaReject=null};
+ return tinyAvaWorker;
+}
+function stopTinyAva(){
+ if(tinyAvaWorker)tinyAvaWorker.postMessage({type:"cancel",id:tinyAvaRun});
+ tinyAvaRun++;for(const src of tinyAvaSources){try{src.stop()}catch(e){}}tinyAvaSources=[];
+ tinyAvaNext=0;if(tinyAvaResolve)tinyAvaResolve(null);tinyAvaResolve=tinyAvaReject=null;
+}
+function tinyAvaLoad(){const w=getTinyAvaWorker();tinyAvaStatus("در حال دریافت مدل‌های صوتی (حدود ۴۶ مگابایت، فقط بار اول)…");w.postMessage({type:"load"})}
+function speak(text){
+ if(!voiceEnabled||!text)return;lastAssistantSpeech=String(text);stopTinyAva();
+ const ctx=unlockVoiceAudio();if(!ctx){tinyAvaStatus("برای شروع صدا، یک بار دکمه بلندگو را لمس کن.");return}
+ const w=getTinyAvaWorker(),id=++tinyAvaRun;tinyAvaNext=ctx.currentTime+.03;
+ const voice=document.querySelector("#tinyAvaVoice")?.value||"mana";
+ tinyAvaStatus("در حال آماده‌سازی صدای فارسی؛ دریافت اولیه مدل ممکن است زمان ببرد…");
+ return new Promise((resolve,reject)=>{tinyAvaResolve=resolve;tinyAvaReject=reject;w.postMessage({type:"speak",id,text:String(text).slice(0,6000),voice,speed:1.0,pitchShift:0,pitchRange:1.05})})
+ .catch(err=>{tinyAvaStatus("موتور آفلاین: "+err.message);setCharacterState("ready")});
 }
 function bindVoiceControls(){
  const form=$("chatform");if(!form||form.dataset.voiceBound==="1")return;form.dataset.voiceBound="1";
  const sendButton=$("send");
  let mic=$("mic");if(!mic){mic=document.createElement("button");mic.type="button";mic.id="mic";mic.className="voice-btn";mic.textContent="🎙";mic.title="ورودی صوتی";form.insertBefore(mic,sendButton)}
  let speaker=$("voice");if(!speaker){speaker=document.createElement("button");speaker.type="button";speaker.id="voice";speaker.className="voice-btn active";speaker.textContent="🔊";speaker.title="صدای دستیار روشن";form.insertBefore(speaker,sendButton)}
- let replay=form.querySelector("#replayVoice");if(!replay){replay=document.createElement("button");replay.type="button";replay.id="replayVoice";replay.className="voice-btn";replay.textContent="↻";replay.title="پخش دوباره آخرین پاسخ";replay.setAttribute("aria-label","پخش دوباره آخرین پاسخ");form.insertBefore(replay,sendButton)}
- let status=form.parentElement?.querySelector(".voice-status");if(!status){status=document.createElement("div");status.className="voice-status";status.textContent="در حال بررسی صدای دستگاه…";form.insertAdjacentElement("afterend",status)}
- let setup=form.querySelector("#voiceSetup");if(!setup){setup=document.createElement("button");setup.type="button";setup.id="voiceSetup";setup.className="voice-btn";setup.textContent="⚙";setup.title="تنظیم موتور صدای فارسی";form.insertBefore(setup,sendButton)}
- let panel=form.parentElement?.querySelector(".voice-setup");if(!panel){panel=document.createElement("div");panel.className="voice-setup";panel.hidden=true;panel.innerHTML='<div class="voice-setup-title">موتور صدای فارسی Iridiumplan</div><div class="voice-setup-copy">برای دریافت کلید، وارد <a href="https://console.soniox.com" target="_blank" rel="noopener noreferrer">Soniox Console</a> شو. کلید فقط در سرور امن ذخیره می‌شود؛ استفاده از سرویس ممکن است هزینه داشته باشد.</div><input id="voiceApiKey" type="password" autocomplete="off" placeholder="Soniox API Key"><div class="voice-setup-actions"><button type="button" id="saveVoiceKey">ذخیره و فعال‌سازی</button><button type="button" id="testVoice">آزمایش صدا</button></div>';status.insertAdjacentElement("afterend",panel)}
+ let replay=form.querySelector("#replayVoice");if(!replay){replay=document.createElement("button");replay.type="button";replay.id="replayVoice";replay.className="voice-btn";replay.textContent="↻";replay.title="پخش دوباره آخرین پاسخ";form.insertBefore(replay,sendButton)}
+ let status=form.parentElement?.querySelector(".voice-status");if(!status){status=document.createElement("div");status.className="voice-status";status.textContent="موتور صدای فارسی آفلاین آماده راه‌اندازی است.";form.insertAdjacentElement("afterend",status)}
+ let setup=form.querySelector("#voiceSetup");if(!setup){setup=document.createElement("button");setup.type="button";setup.id="voiceSetup";setup.className="voice-btn";setup.textContent="⚙";setup.title="تنظیم صدای Cora";form.insertBefore(setup,sendButton)}
+ let panel=form.parentElement?.querySelector(".voice-setup");if(!panel){panel=document.createElement("div");panel.className="voice-setup";panel.hidden=true;panel.innerHTML='<div class="voice-setup-title">موتور صدای Cora · tiny-ava v2</div><div class="voice-setup-copy">پردازش روی دستگاه انجام می‌شود؛ بدون API Key و بدون هزینهٔ هر درخواست. دریافت اولیه مدل حدود ۴۶ مگابایت است و سپس در حافظهٔ مرورگر ذخیره می‌شود.</div><label for="tinyAvaVoice">صدای فارسی</label><select id="tinyAvaVoice"><option value="mana">مانا · صدای استودیویی</option><option value="parisa">پریسا · صدای گرم</option></select><div class="voice-setup-actions"><button type="button" id="downloadTinyAva">دریافت / آماده‌سازی موتور</button><button type="button" id="testVoice">آزمایش صدا</button></div><small>Powered by tiny-ava (Mehdi Allahyari / OncillaAI) · CC BY 4.0</small>';status.insertAdjacentElement("afterend",panel)}
  setup.addEventListener("click",()=>{panel.hidden=!panel.hidden});
- panel.querySelector("#testVoice")?.addEventListener("click",()=>{unlockVoiceAudio();voiceEnabled=true;speaker.classList.add("active");speaker.textContent="🔊";speak("سلام. صدای فارسی مرکز هوشمند ایریدیوم فعال است.");});
- panel.querySelector("#saveVoiceKey").addEventListener("click",async()=>{
- const btn=panel.querySelector("#saveVoiceKey"),key=panel.querySelector("#voiceApiKey").value.trim();if(!key){status.textContent="کلید API را وارد کن";return}
- btn.disabled=true;btn.textContent="در حال ذخیره…";
- const configuration={method:"POST",path:"/tts",body_type:"json",content_type:"application/json",auth_header:"Authorization",auth_prefix:"Bearer ",timeout_ms:45000,accept:"audio/mpeg"};
- try{try{await call("api_connector_update",{connector_code:"soniox_tts",api_key:key,enabled:true,configuration,base_url:"https://tts-rt.soniox.com",display_name:"Soniox Persian Voice"})}
- catch(e){if(!String(e.message).includes("CONNECTOR_NOT_FOUND"))throw e;await call("api_connector_create",{connector_code:"soniox_tts",display_name:"Soniox Persian Voice",base_url:"https://tts-rt.soniox.com",api_key:key,configuration})}
- panel.querySelector("#voiceApiKey").value="";panel.hidden=true;status.textContent="کلید ذخیره شد؛ در حال بررسی…";await checkVoiceStatus();
- }catch(e){status.textContent="ذخیره کلید ناموفق بود: "+String(e.message||e)}
- finally{btn.disabled=false;btn.textContent="ذخیره و فعال‌سازی"}
- });
- refreshIridiumVoices();
- speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";checkVoiceStatus();
- speaker.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;if(voiceEnabled)unlockVoiceAudio();speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";speaker.title=voiceEnabled?"صدای دستیار روشن":"صدای دستیار خاموش";if(!voiceEnabled){speechRun++;if(window.speechSynthesis)window.speechSynthesis.cancel();if(voiceAudio){voiceAudio.pause();voiceAudio=null}if(voiceSource){try{voiceSource.stop()}catch(e){}voiceSource=null}}else{window.speechSynthesis?.resume();if(lastAssistantSpeech)speak(lastAssistantSpeech)}});
+ panel.querySelector("#downloadTinyAva")?.addEventListener("click",()=>{unlockVoiceAudio();tinyAvaLoad()});
+ panel.querySelector("#testVoice")?.addEventListener("click",()=>{unlockVoiceAudio();voiceEnabled=true;speaker.classList.add("active");speaker.textContent="🔊";speak("سلام. صدای فارسی کورا فعال است. این یک آزمایش صدای آفلاین است.")});
+ speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";
+ speaker.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;if(voiceEnabled)unlockVoiceAudio();speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";speaker.title=voiceEnabled?"صدای دستیار روشن":"صدای دستیار خاموش";if(!voiceEnabled){speechRun++;stopTinyAva();if(window.speechSynthesis)window.speechSynthesis.cancel();setCharacterState("ready")}else if(lastAssistantSpeech)speak(lastAssistantSpeech)});
  replay.addEventListener("click",()=>{unlockVoiceAudio();if(lastAssistantSpeech){voiceEnabled=true;speaker.classList.add("active");speaker.textContent="🔊";speak(lastAssistantSpeech)}});
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){mic.disabled=true;mic.title="ورودی صوتی در این مرورگر پشتیبانی نمی‌شود";mic.textContent="🎙";return}
+ if(!SR){mic.disabled=true;mic.title="ورودی صوتی در این مرورگر پشتیبانی نمی‌شود";return}
  mic.addEventListener("click",()=>{
   if(recognition){try{recognition.stop()}catch(e){}recognition=null;mic.classList.remove("active");setCharacterState("ready");return}
   try{
-   recognition=new SR();recognition.lang="fa-IR";recognition.interimResults=true;recognition.continuous=false;
-   let finalText="";
+   recognition=new SR();recognition.lang="fa-IR";recognition.interimResults=true;recognition.continuous=false;let finalText="";
    recognition.onstart=()=>{mic.classList.add("active");mic.textContent="■";setCharacterState("listening")};
-   recognition.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t;else interim+=t}const input=$("prompt");if(input)input.value=(finalText+" "+interim).trim()};
-   recognition.onerror=()=>{setCharacterState("ready")};
-   recognition.onend=()=>{mic.classList.remove("active");mic.textContent="🎙";recognition=null;setCharacterState("ready");const input=$("prompt");if(input&&input.value.trim()){$("chatform")?.requestSubmit()}};
+   recognition.onresult=e=>{let interim="";for(let k=e.resultIndex;k<e.results.length;k++){const t=e.results[k][0].transcript;if(e.results[k].isFinal)finalText+=t;else interim+=t}const input=$("prompt");if(input)input.value=(finalText+" "+interim).trim()};
+   recognition.onerror=()=>setCharacterState("ready");
+   recognition.onend=()=>{mic.classList.remove("active");mic.textContent="🎙";recognition=null;setCharacterState("ready");const input=$("prompt");if(input&&input.value.trim())$("chatform")?.requestSubmit()};
    recognition.start();
   }catch(e){mic.disabled=true;mic.title="دسترسی میکروفون فعال نیست"}
  });
 }
-
 async function streamChat(prompt,conversationId,box,pending){
  const session=(await sb.auth.getSession()).data.session;
  if(!session)throw Error("Session expired. Sign in again.");
