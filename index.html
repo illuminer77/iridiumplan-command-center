@@ -324,7 +324,17 @@ body[data-page]:not([data-page="overview"]) .content>.welcome{margin-top:5px}
 .cora-panel textarea:focus,.cora-panel input:focus{outline:1px solid #a98aff}.cora-editor{min-height:390px;resize:vertical;tab-size:2}.cora-result{min-height:210px;resize:vertical}.cora-prompt{direction:rtl!important;text-align:right!important;font:13px/1.8 Inter,system-ui,sans-serif!important;min-height:95px;resize:vertical}
 .cora-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.cora-status{font-size:12px;color:#b9afd8;min-height:22px;white-space:pre-wrap;overflow-wrap:anywhere}.cora-note{font-size:11px;color:#b9afd8;line-height:1.9}.cora-label{font-size:11px;color:#bda8ff;display:block;margin:10px 0 6px}.cora-token{direction:ltr!important;text-align:left!important}
 @media(max-width:850px){.cora-layout{grid-template-columns:1fr}.cora-editor{min-height:300px}}
-</style>\n<style id="iridium-stability-hotfix">\n@media(max-width:900px){.entity-ring,.entity-aura,.entity-online i,.entity-portrait:before,.entity-portrait:after,.entity-scan{animation:none!important}.entity-aura{opacity:.55;filter:blur(10px)}.entity-cgi{filter:none!important}}\n.entity-cgi{contain:strict;backface-visibility:hidden;transform:translateZ(0)}\n.voice-setup-actions{display:flex;gap:8px;flex-wrap:wrap}.voice-setup-actions button{min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid #8e7cdb66;background:#292444;color:#f4efff;font:inherit;cursor:pointer}.voice-setup-actions #testVoice{background:#173746;border-color:#62d8ef66}\n</style>\n</head><body>
+</style>\n<style id="iridium-stability-hotfix">\n@media(max-width:900px){.entity-ring,.entity-aura,.entity-online i,.entity-portrait:before,.entity-portrait:after,.entity-scan{animation:none!important}.entity-aura{opacity:.55;filter:blur(10px)}.entity-cgi{filter:none!important}}\n.entity-cgi{contain:strict;backface-visibility:hidden;transform:translateZ(0)}\n.voice-setup-actions{display:flex;gap:8px;flex-wrap:wrap}.voice-setup-actions button{min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid #8e7cdb66;background:#292444;color:#f4efff;font:inherit;cursor:pointer}.voice-setup-actions #testVoice{background:#173746;border-color:#62d8ef66}\n</style>\n<style id="iridium-no-flicker-overview">
+body[data-page="overview"] .entity-world,
+body[data-page="overview"] .entity-world *,
+body[data-page="overview"] .entity-world *::before,
+body[data-page="overview"] .entity-world *::after{
+ animation:none!important;transition:none!important;scroll-behavior:auto!important;
+}
+body[data-page="overview"] .entity-cgi{
+ transform:none!important;filter:none!important;backface-visibility:visible!important;contain:layout paint!important;
+}
+</style></head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
 <button class="active" data-page="overview"><span class="ico">◫</span><span class="txt">داشبورد اصلی</span></button>
@@ -479,36 +489,62 @@ function bindCoraStudio(){
 }
 
 function initEntityVisual(){
- const canvas=document.getElementById("entityCgi");if(!canvas||canvas.dataset.ready==="1")return;canvas.dataset.ready="1";
- const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!ctx)return;
- const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const canvas=document.getElementById("entityCgi");
+ if(!canvas||canvas.dataset.ready==="1")return;
+ canvas.dataset.ready="1";
+ const ctx=canvas.getContext("2d",{alpha:true});
+ if(!ctx)return;
  const compact=window.matchMedia&&window.matchMedia("(max-width: 900px)").matches;
- const points=[];let w=0,h=0,dpr=1,raf=0,last=0,stopped=false;
- let seed=77;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
- const N=compact?180:300,golden=Math.PI*(3-Math.sqrt(5));
- for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(1-y*y),a=golden*i;points.push({x:Math.cos(a)*r,y,z:Math.sin(a)*r,phase:rand()*6.28,size:.55+rand()*1.25})}
- function resize(){const box=canvas.getBoundingClientRect();w=Math.max(1,box.width);h=Math.max(1,box.height);dpr=Math.min(compact?1.25:1.5,window.devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw(performance.now(),true)}
- const ro=window.ResizeObserver?new ResizeObserver(resize):null;if(ro)ro.observe(canvas);else window.addEventListener("resize",resize);resize();
- function draw(t,force=false){
-  if(!document.body.contains(canvas)){stopped=true;if(ro)ro.disconnect();return}
-  if(!force&&!reduced&&t-last<42){raf=requestAnimationFrame(draw);return}last=t;
-  const time=reduced?0:t*.00012;ctx.clearRect(0,0,w,h);
-  const cx=w*.5,cy=h*.49,R=Math.min(w*.37,h*.39);
-  const bg=ctx.createRadialGradient(cx,cy,0,cx,cy,R*1.65);bg.addColorStop(0,"rgba(71,92,190,.16)");bg.addColorStop(.58,"rgba(32,44,105,.07)");bg.addColorStop(1,"rgba(4,8,24,0)");ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
-  ctx.save();ctx.translate(cx,cy);
-  for(let k=0;k<2;k++){ctx.save();ctx.rotate(time*(k===0?.35:-.25)+k*1.1);ctx.scale(1,k===0?.28:.18);ctx.beginPath();ctx.ellipse(0,0,R*(1.2+k*.13),R*(1.2+k*.13),0,0,Math.PI*2);ctx.strokeStyle=k===0?"rgba(91,220,255,.25)":"rgba(177,145,255,.2)";ctx.lineWidth=1;ctx.stroke();ctx.restore()}
-  const rot=time*.8,tilt=-.2,projected=[];
-  for(const p of points){const x=p.x*Math.cos(rot)-p.z*Math.sin(rot),z=p.x*Math.sin(rot)+p.z*Math.cos(rot),yy=p.y*Math.cos(tilt)-z*Math.sin(tilt),zz=p.y*Math.sin(tilt)+z*Math.cos(tilt),pers=2.8/(2.8+zz*.48);projected.push({x:x*R*pers,y:yy*R*pers,z:zz,depth:(zz+1)/2,size:p.size*pers})}
-  projected.sort((a,b)=>a.z-b.z);ctx.lineWidth=.55;
-  for(let i=0;i<projected.length;i+=3){const p=projected[i];for(let j=i+1;j<Math.min(i+5,projected.length);j++){const q=projected[j],dx=p.x-q.x,dy=p.y-q.y;if(dx*dx+dy*dy<(R*.19)**2){ctx.strokeStyle="rgba(111,173,255,"+(.035+Math.min(p.depth,q.depth)*.075)+")";ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()}}}
-  for(const p of projected){ctx.fillStyle=p.depth>.58?"rgba(142,222,255,"+(.2+p.depth*.65)+")":"rgba(188,163,255,"+(.18+p.depth*.55)+")";ctx.beginPath();ctx.arc(p.x,p.y,p.size*(.6+p.depth*.55),0,Math.PI*2);ctx.fill()}
-  const core=ctx.createRadialGradient(-R*.22,-R*.28,1,0,0,R*.82);core.addColorStop(0,"rgba(191,224,255,.2)");core.addColorStop(.3,"rgba(85,123,220,.12)");core.addColorStop(.75,"rgba(20,29,76,.16)");core.addColorStop(1,"rgba(4,8,22,.03)");ctx.fillStyle=core;ctx.beginPath();ctx.arc(0,0,R*.83,0,Math.PI*2);ctx.fill();ctx.restore();
-  if(!reduced&&!stopped&&!document.hidden)raf=requestAnimationFrame(draw);
+ const points=[];
+ let width=0,height=0,dpr=1;
+ let seed=77;
+ const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ const count=compact?110:180;
+ const golden=Math.PI*(3-Math.sqrt(5));
+ for(let i=0;i<count;i++){
+  const y=1-(i/(count-1))*2;
+  const radius=Math.sqrt(1-y*y);
+  const angle=golden*i;
+  points.push({x:Math.cos(angle)*radius,y,z:Math.sin(angle)*radius,size:.65+rand()*.9});
  }
- function resume(){if(stopped||reduced||document.hidden)return;if(!raf)raf=requestAnimationFrame(draw)}
- function pause(){if(raf)cancelAnimationFrame(raf);raf=0}
- document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();else resume()});
- if(!reduced)resume();
+ function draw(){
+  const rect=canvas.getBoundingClientRect();
+  width=Math.max(1,rect.width);height=Math.max(1,rect.height);
+  dpr=Math.min(compact?1:1.25,window.devicePixelRatio||1);
+  const pixelWidth=Math.round(width*dpr),pixelHeight=Math.round(height*dpr);
+  if(canvas.width!==pixelWidth||canvas.height!==pixelHeight){canvas.width=pixelWidth;canvas.height=pixelHeight;}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,height);
+  const cx=width*.5,cy=height*.49,R=Math.min(width*.37,height*.39);
+  const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,R*1.6);
+  glow.addColorStop(0,"rgba(71,92,190,.18)");glow.addColorStop(.58,"rgba(32,44,105,.07)");glow.addColorStop(1,"rgba(4,8,24,0)");
+  ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
+  ctx.save();ctx.translate(cx,cy);
+  ctx.beginPath();ctx.ellipse(0,0,R*1.2,R*.34,-.24,0,Math.PI*2);ctx.strokeStyle="rgba(91,220,255,.22)";ctx.lineWidth=1;ctx.stroke();
+  const projected=[];
+  for(const p of points){
+   const tilt=-.2,yy=p.y*Math.cos(tilt)-p.z*Math.sin(tilt),zz=p.y*Math.sin(tilt)+p.z*Math.cos(tilt),perspective=2.8/(2.8+zz*.48);
+   projected.push({x:p.x*R*perspective,y:yy*R*perspective,z:zz,depth:(zz+1)/2,size:p.size*perspective});
+  }
+  projected.sort((a,b)=>a.z-b.z);ctx.lineWidth=.55;
+  for(let i=0;i<projected.length;i+=3){
+   const p=projected[i];
+   for(let j=i+1;j<Math.min(i+5,projected.length);j++){
+    const q=projected[j],dx=p.x-q.x,dy=p.y-q.y;
+    if(dx*dx+dy*dy<(R*.19)**2){ctx.strokeStyle="rgba(111,173,255,"+(.035+Math.min(p.depth,q.depth)*.075)+")";ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();}
+   }
+  }
+  for(const p of projected){
+   ctx.fillStyle=p.depth>.58?"rgba(142,222,255,"+(.2+p.depth*.65)+")":"rgba(188,163,255,"+(.18+p.depth*.55)+")";
+   ctx.beginPath();ctx.arc(p.x,p.y,p.size*(.6+p.depth*.55),0,Math.PI*2);ctx.fill();
+  }
+  const core=ctx.createRadialGradient(-R*.22,-R*.28,1,0,0,R*.82);
+  core.addColorStop(0,"rgba(191,224,255,.2)");core.addColorStop(.3,"rgba(85,123,220,.12)");core.addColorStop(.75,"rgba(20,29,76,.16)");core.addColorStop(1,"rgba(4,8,22,.03)");
+  ctx.fillStyle=core;ctx.beginPath();ctx.arc(0,0,R*.83,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ draw();
+ if(window.ResizeObserver){const observer=new ResizeObserver(()=>draw());observer.observe(canvas);}
+ else window.addEventListener("resize",draw,{passive:true});
 }
 function setCharacterState(state,label){
  document.body.dataset.characterState=state;
