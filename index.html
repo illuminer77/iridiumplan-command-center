@@ -562,7 +562,7 @@ function initEntityVisual(){
   const auto=rotation;
   const angle=yaw+auto;
   const x=p.x*Math.cos(angle)-p.z*Math.sin(angle),z=p.x*Math.sin(angle)+p.z*Math.cos(angle);
-  const y=p.y+Math.sin(now*.00125+p.seed||p.phase)*.006;
+  const y=p.y+Math.sin(now*.00125+(p.seed||p.phase||0))*.006;
   const zz=z+Math.sin((p.phase||0)+now*.0015)*.009;
   const perspective=2.7/(2.7+zz*.23);
   return {x:cx+x*scale*perspective,y:cy-(y+pitch)*scale*perspective,z:zz,size:p.size*perspective,depth:clamp((zz+1)/2,0,1)};
@@ -578,7 +578,7 @@ function initEntityVisual(){
   touchPulse*=.94;
   const state=document.body.dataset.characterState||"ready",speaking=state==="speaking";
   const voice=clamp(Number(window.__iridiumVoiceLevel)||0,0,1);
-  const pal=palettes[emotion]||palettes.neutral;
+  const currentEmotion=document.body.dataset.characterEmotion||emotion;\n  const pal=palettes[currentEmotion]||palettes.neutral;
   emotionMix=mix(emotionMix,1,.035);
   if(now-lastBlink>3000+Math.sin(now*.001)*650){blink=1;lastBlink=now}
   blink=Math.max(0,blink-.105);
@@ -606,7 +606,7 @@ function initEntityVisual(){
    ctx.beginPath();ctx.arc(q.x,q.y,q.size*1.22,0,Math.PI*2);ctx.fill();
   }
   // Expression morphs: eyebrow lift, eye openness, smile/frown and speech articulation.
-  const joy=emotion==="joy"?1:0,sad=emotion==="sad"?1:0,angry=emotion==="anger"?1:0,surprised=emotion==="surprise"?1:0,empathy=emotion==="empathy"?1:0;
+  const joy=currentEmotion==="joy"?1:0,sad=currentEmotion==="sad"?1:0,angry=currentEmotion==="anger"?1:0,surprised=currentEmotion==="surprise"?1:0,empathy=currentEmotion==="empathy"?1:0;
   const browLift=joy*.035+surprised*.09-sad*.035-angry*.055;
   const eyeOpen=clamp(1-blink*.9+surprised*.42-sad*.12,0,1.45);
   for(const side of [-1,1]){
