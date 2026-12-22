@@ -338,7 +338,7 @@ body[data-page]:not([data-page="overview"]) .content>.welcome{margin-top:5px}
 <script>
 (()=>{const URL="https://qvxlodifxnxzapyzmijh.supabase.co";const KEY="sb_publishable_iJBuaGXE6YZNdEX8zkqVgQ_v0uCqN7_";const CORE=URL+"/functions/v1/iridium-core";const VOICE=URL+"/functions/v1/iridium-voice";const sb=window.supabase.createClient(URL,KEY);let data=null,page="overview",conversation=null,newConversationId=null,voiceEnabled=true,recognition=null,voiceAudio=null,voiceConfigured=false;
 const $=id=>document.getElementById(id);const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const pill=s=>'<span class="pill '+(["active","ready","completed","approved","succeeded"].includes(String(s).toLowerCase())?"ok":["pending","queued","waiting_approval","running"].includes(String(s).toLowerCase())?"warn":["failed","suspended","rejected","inactive","error"].includes(String(s).toLowerCase())?"off":"")+'">'+esc(s||"unknown")+'</span>';
-async function call(action,extra={}){const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("Session expired. Sign in again.");const r=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok)throw Error(j.message||j.error||"Request failed ("+r.status+")");return j}
+async function call(action,extra={}){const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("Session expired. Sign in again.");const r=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok)throw Error(j.message||j.detail||j.error||"Request failed ("+r.status+")");return j}
 function setPage(p){page=p;document.body.dataset.page=p;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("pagetitle").textContent=({overview:"داشبورد اصلی",agents:"ذهن کل",tasks:"وظایف",approvals:"تأیید و تصمیم‌گیری",models:"مدل‌های هوشمند",departments:"دپارتمان‌ها",integrations:"یکپارچه‌سازی‌ها",memory:"حافظه مرکزی",cora:"کارگاه توسعه Cora",chat:"فضای کار هوشمند"})[p];render()}
 function table(headers,rows){if(!rows.length)return '<div class="empty">هنوز موردی ثبت نشده است</div>';return '<div class="tablewrap"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>'}
 function render(){if(!data)return;const d=data;let html="";
@@ -413,7 +413,9 @@ function bindCoraStudio(){
   const existing=(data?.api_connectors||[]).find(x=>x.connector_code===GITHUB_CONNECTOR);
   if(existing)await call("api_connector_update",{connector_code:GITHUB_CONNECTOR,display_name:"Cora GitHub Self-Editor",base_url:"https://api.github.com",configuration,enabled:true,api_key:token});
   else await call("api_connector_create",{connector_code:GITHUB_CONNECTOR,display_name:"Cora GitHub Self-Editor",base_url:"https://api.github.com",configuration,api_key:token});
-  await load();
+  data=await call("dashboard");
+  render();
+  await loadSource();
  }
  async function loadSource(){
   if(!hasConnector())throw Error("ابتدا اتصال GitHub را ثبت کن.");
@@ -425,7 +427,7 @@ function bindCoraStudio(){
   $("coraPublish").disabled=false;$status("coraPublishStatus","نسخه زنده دریافت شد · SHA "+file.sha.slice(0,12));
   $status("coraConnectionStatus","اتصال GitHub و دسترسی خواندن تأیید شد.");
  }
- $("coraGithubForm")?.addEventListener("submit",async e=>{e.preventDefault();const token=$("coraGithubToken").value.trim();if(!token){$status("coraConnectionStatus","توکن خالی است.");return}$busy("coraConnectBtn",true,"در حال ذخیره امن…");try{await connect(token);$("coraGithubToken").value="";$("coraLoadFile").disabled=false;$("coraReload").disabled=false;$status("coraConnectionStatus","کلید در Vault ذخیره شد. اکنون دسترسی مخزن را آزمایش کن.")}catch(err){$status("coraConnectionStatus","خطا: "+err.message)}finally{$busy("coraConnectBtn",false,hasConnector()?"به‌روزرسانی کلید امن":"اتصال GitHub")}});
+ $("coraGithubForm")?.addEventListener("submit",async e=>{e.preventDefault();const token=$("coraGithubToken").value.trim();if(!token){$status("coraConnectionStatus","توکن خالی است.");return}$busy("coraConnectBtn",true,"در حال ذخیره امن…");try{await connect(token);$("coraGithubToken").value="";$("coraLoadFile").disabled=false;$("coraReload").disabled=false;$status("coraConnectionStatus","اتصال ثبت شد؛ دسترسی واقعی GitHub تأیید شد و فایل مخزن بارگذاری شد.")}catch(err){$status("coraConnectionStatus","خطا: "+err.message)}finally{$busy("coraConnectBtn",false,hasConnector()?"به‌روزرسانی کلید امن":"اتصال GitHub")}});
  $("coraLoadFile")?.addEventListener("click",async()=>{$busy("coraLoadFile",true,"در حال دریافت…");try{await loadSource()}catch(e){$status("coraConnectionStatus","خطا در خواندن فایل: "+e.message)}finally{$busy("coraLoadFile",false,"خواندن نسخه فعلی")}});
  $("coraReload")?.addEventListener("click",async()=>{if(!confirm("محتوای فعلی ویرایشگر با نسخه مخزن جایگزین شود؟"))return;try{await loadSource()}catch(e){$status("coraPublishStatus","خطا: "+e.message)}});
  $("coraGenerate")?.addEventListener("click",async()=>{
