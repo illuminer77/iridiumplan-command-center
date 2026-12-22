@@ -198,7 +198,7 @@ document.querySelectorAll(".agent-toggle").forEach(x=>x.addEventListener("click"
 $("newagent")?.addEventListener("click",()=>{const modal=document.createElement("div");modal.className="modal-backdrop";modal.innerHTML='<div class="modal card"><div class="sectionhead"><h3>افزودن عامل هوشمند</h3><button type="button" class="btn" id="agentcancel">×</button></div><form id="agentcreateform"><div class="field"><label>نام عامل</label><input id="agentname" required maxlength="120" placeholder="مثلاً تحلیل‌گر بازار"></div><div class="field"><label>کد یکتا</label><input id="agentcode" required maxlength="80" placeholder="market_analyst"></div><div class="field"><label>مسئولیت</label><input id="agentrole" required maxlength="120" placeholder="شرح نقش و مسئولیت"></div><div class="field"><label>دپارتمان</label><select id="agentdepartment"><option value="">انتخاب عامل مسئول</option>'+(data.departments||[]).map(d=>'<option value="'+esc(d.department_code)+'">'+esc(d.department_name)+'</option>').join("")+'</select></div><div class="field"><label>مدل پیشنهادی</label><input id="agentmodel" maxlength="160" placeholder="نام مدل (اختیاری)"></div><div class="actions"><button type="button" class="btn" id="agentcancel2">انصراف</button><button class="btn primary" id="agentsubmit">ایجاد عامل</button></div></form></div>';document.body.append(modal);const close=()=>modal.remove();modal.querySelector("#agentcancel").onclick=close;modal.querySelector("#agentcancel2").onclick=close;modal.querySelector("#agentcreateform").addEventListener("submit",async e=>{e.preventDefault();const button=modal.querySelector("#agentsubmit");button.disabled=true;button.textContent="در حال ایجاد…";try{await call("agent_create",{agent_name:modal.querySelector("#agentname").value.trim(),agent_code:modal.querySelector("#agentcode").value.trim(),role:modal.querySelector("#agentrole").value.trim(),department_id:modal.querySelector("#agentdepartment").value,model_provider:(data.model_providers||[]).find(p=>p.ready)?.provider_code||null,model_name:modal.querySelector("#agentmodel").value.trim()});close();await load()}catch(err){button.disabled=false;button.textContent="ایجاد عامل";alert(err.message)}})})}
 async function loadConversations(preferredId=null){const target=$("chatthreads");if(!target)return;const r=await call("conversation_list");const items=r.conversations||[];target.innerHTML=items.map(c=>'<button type="button" class="thread-btn '+(c.id===conversation?"active":"")+'" data-id="'+esc(c.id)+'">'+esc(c.title||"گفتگوی جدید")+'</button>').join("")||'<span class="muted">گفتگویی ثبت نشده است</span>';target.querySelectorAll(".thread-btn").forEach(b=>b.addEventListener("click",()=>openConversation(b.dataset.id).catch(e=>alert(e.message))));const id=preferredId||conversation||(items[0]&&items[0].id);if(id)await openConversation(id);else $("messages").innerHTML='<div class="empty">برای شروع، گفتگوی جدید را انتخاب کنید.</div>'}
 async function openConversation(id){if(newConversationId&&newConversationId!==id)newConversationId=null;const r=await call("conversation_history",{conversation_id:id});conversation=id;const box=$("messages");box.innerHTML=(r.messages||[]).map(m=>'<div class="msg '+(m.actor_type==="user"?"user":"")+'">'+esc(m.content)+'</div>').join("")||'<div class="empty">این گفتگو هنوز پیامی ندارد.</div>';document.querySelectorAll(".thread-btn").forEach(b=>b.classList.toggle("active",b.dataset.id===id));box.scrollTop=box.scrollHeight}
-async function createConversation(){const r=await call("conversation_create",{title:"گفتگوی جدید"});conversation=r.conversation.id;await loadConversations(conversation);newConversationId=conversation}async function load(){try{data=await call("dashboard");$("build").textContent="CORE ONLINE";render()}catch(e){$("view").innerHTML='<div class="notice">'+esc(e.message)+'</div>';}}
+async function createConversation(){const r=await call("conversation_create",{title:"گفتگوی جدید"});conversation=r.conversation.id;loadConversations(conversation).catch(()=>{});newConversationId=conversation}async function load(){try{data=await call("dashboard");$("build").textContent="CORE ONLINE";render()}catch(e){$("view").innerHTML='<div class="notice">'+esc(e.message)+'</div>';}}
 
 function setCharacterState(state,label){
  document.body.dataset.characterState=state;
@@ -243,7 +243,53 @@ function bindVoiceControls(){
   }catch(e){mic.disabled=true;mic.title="دسترسی میکروفون فعال نیست"}
  });
 }
-async function send(e){e.preventDefault();const input=$("prompt"),text=input.value.trim();if(!text)return;const box=$("messages");if(box.querySelector(".empty"))box.innerHTML="";box.insertAdjacentHTML("beforeend",'<div class="msg user">'+esc(text)+'</div><div class="msg" id="pending">Thinking…</div>');input.value="";box.scrollTop=box.scrollHeight;$("send").disabled=true;setCharacterState("thinking");try{const r=await call("chat",{prompt:text,...(conversation?{conversation_id:conversation}:{})});conversation=r.conversation_id||r.data?.conversation_id||conversation;if(newConversationId&&conversation===newConversationId){await call("conversation_rename",{conversation_id:conversation,title:text.replace(/\s+/g," ").slice(0,60)||"گفتگوی جدید"});newConversationId=null}const answer=r.answer||r.reply||r.response||r.content||r.message||r.data?.answer||r.data?.reply||r.data?.response||JSON.stringify(r);$("pending").textContent=typeof answer==="string"?answer:JSON.stringify(answer,null,2);if(voiceEnabled)speak(typeof answer==="string"?answer:JSON.stringify(answer));else setCharacterState("ready");await loadConversations(conversation)}catch(err){$("pending").textContent="Error: "+err.message;setCharacterState("ready")}finally{$("pending").removeAttribute("id");$("send").disabled=false;box.scrollTop=box.scrollHeight}}
+
+async function streamChat(prompt,conversationId,box,pending){
+ const session=(await sb.auth.getSession()).data.session;
+ if(!session)throw Error("Session expired. Sign in again.");
+ const response=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"chat",prompt,...(conversationId?{conversation_id:conversationId}:{}),stream:true})});
+ const contentType=response.headers.get("content-type")||"";
+ if(!contentType.includes("text/event-stream")){
+  const payload=await response.json().catch(()=>({error:"Invalid model response"}));
+  if(!response.ok)throw Error(payload.message||payload.error||"Request failed ("+response.status+")");
+  return payload;
+ }
+ if(!response.ok)throw Error("Streaming request failed ("+response.status+")");
+ if(!response.body)throw Error("Streaming response body is unavailable.");
+ const reader=response.body.getReader(),decoder=new TextDecoder();
+ let buffer="",answer="",id=conversationId;
+ const handleBlock=block=>{
+  let event="message",data="";
+  for(const line of block.split(/\r?\n/)){
+   if(line.startsWith("event:"))event=line.slice(6).trim();
+   else if(line.startsWith("data:"))data+=line.slice(5).trim();
+  }
+  if(!data)return;
+  let payload;try{payload=JSON.parse(data)}catch{return}
+  if(event==="meta"){id=payload.conversation_id||id;return}
+  if(event==="done"){id=payload.conversation_id||id;return}
+  if(event==="error")throw new Error(payload.message||"پاسخ زنده قطع شد.");
+  if(typeof payload.token==="string"&&payload.token.length){
+   answer+=payload.token;
+   pending.textContent=answer;
+   box.scrollTop=box.scrollHeight;
+  }
+ };
+ while(true){
+  const {done,value}=await reader.read();
+  if(done)break;
+  buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,"\n");
+  let boundary;
+  while((boundary=buffer.indexOf("\n\n"))>=0){
+   const block=buffer.slice(0,boundary);buffer=buffer.slice(boundary+2);handleBlock(block);
+  }
+ }
+ buffer+=decoder.decode();
+ if(buffer.trim())handleBlock(buffer);
+ return {answer,conversation_id:id,streamed:true};
+}
+
+async function send(e){e.preventDefault();const input=$("prompt"),text=input.value.trim();if(!text)return;const box=$("messages");if(box.querySelector(".empty"))box.innerHTML="";box.insertAdjacentHTML("beforeend",'<div class="msg user">'+esc(text)+'</div><div class="msg" id="pending">Thinking…</div>');input.value="";box.scrollTop=box.scrollHeight;$("send").disabled=true;setCharacterState("thinking");try{const r=await streamChat(text,conversation,box,$("pending"));conversation=r.conversation_id||r.data?.conversation_id||conversation;if(newConversationId&&conversation===newConversationId){call("conversation_rename",{conversation_id:conversation,title:text.replace(/\s+/g," ").slice(0,60)||"گفتگوی جدید"}).catch(()=>{});newConversationId=null}const answer=r.answer||r.reply||r.response||r.content||r.message||r.data?.answer||r.data?.reply||r.data?.response||JSON.stringify(r);$("pending").textContent=typeof answer==="string"?answer:JSON.stringify(answer,null,2);if(voiceEnabled)speak(typeof answer==="string"?answer:JSON.stringify(answer));else setCharacterState("ready");await loadConversations(conversation)}catch(err){$("pending").textContent="Error: "+err.message;setCharacterState("ready")}finally{$("pending").removeAttribute("id");$("send").disabled=false;box.scrollTop=box.scrollHeight}}
 $("login").addEventListener("submit",async e=>{e.preventDefault();$("loginbtn").disabled=true;$("loginerr").textContent="";const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});$("loginbtn").disabled=false;if(error){$("loginerr").textContent=error.message;return}await start()});
 async function start(){const session=(await sb.auth.getSession()).data.session;if(!session){$("auth").classList.remove("hidden");$("app").classList.add("hidden");return}$("auth").classList.add("hidden");$("app").classList.remove("hidden");$("emailview").textContent=session.user.email||"";await load()}
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();data=null;conversation=null;start()});document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));sb.auth.onAuthStateChange((_e)=>{if(!_e||_e==="SIGNED_OUT")start()});start();
