@@ -348,7 +348,7 @@ body[data-page="overview"] .entity-cgi{
 <script>
 (()=>{const SUPABASE_URL="https://qvxlodifxnxzapyzmijh.supabase.co";const KEY="sb_publishable_iJBuaGXE6YZNdEX8zkqVgQ_v0uCqN7_";const CORE=SUPABASE_URL+"/functions/v1/iridium-core";const VOICE=SUPABASE_URL+"/functions/v1/iridium-voice";if(!window.supabase?.createClient){const v=document.getElementById("view");if(v)v.innerHTML="<div class=\"notice\">کتابخانه اتصال بارگذاری نشد. اینترنت یا دسترسی به CDN را بررسی و صفحه را دوباره بارگذاری کن.</div>";return;}const sb=window.supabase.createClient(SUPABASE_URL,KEY);let data=null,page="overview",conversation=null,newConversationId=null,voiceEnabled=true,recognition=null,voiceAudio=null,voiceConfigured=false;
 const $=id=>document.getElementById(id);const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const pill=s=>'<span class="pill '+(["active","ready","completed","approved","succeeded"].includes(String(s).toLowerCase())?"ok":["pending","queued","waiting_approval","running"].includes(String(s).toLowerCase())?"warn":["failed","suspended","rejected","inactive","error"].includes(String(s).toLowerCase())?"off":"")+'">'+esc(s||"unknown")+'</span>';
-async function call(action,extra={}){const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("Session expired. Sign in again.");const r=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok)throw Error(j.message||j.detail||j.error||"Request failed ("+r.status+")");return j}
+async function call(action,extra={}){const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("نشست ورود پیدا نشد؛ دوباره وارد شو.");const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);try{const r=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...extra}),signal:controller.signal});const raw=await r.text();let j={};try{j=raw?JSON.parse(raw):{}}catch{throw Error("پاسخ سرور قابل‌خواندن نیست (HTTP "+r.status+").")}if(!r.ok)throw Error(j.message||j.detail||j.error||"خطای سرور ("+r.status+")");return j}catch(e){if(e.name==="AbortError")throw Error("پاسخ هسته مرکزی بیش از ۲۵ ثانیه طول کشید؛ اتصال Core را بررسی کن.");throw e}finally{clearTimeout(timer)}}
 function setPage(p){page=p;document.body.dataset.page=p;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("pagetitle").textContent=({overview:"داشبورد اصلی",agents:"ذهن کل",tasks:"وظایف",approvals:"تأیید و تصمیم‌گیری",models:"مدل‌های هوشمند",departments:"دپارتمان‌ها",integrations:"یکپارچه‌سازی‌ها",memory:"حافظه مرکزی",cora:"کارگاه توسعه Cora",chat:"فضای کار هوشمند"})[p];render()}
 function table(headers,rows){if(!rows.length)return '<div class="empty">هنوز موردی ثبت نشده است</div>';return '<div class="tablewrap"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>'}
 function render(){if(!data)return;const d=data;let html="";
@@ -402,7 +402,7 @@ document.querySelectorAll(".agent-toggle").forEach(x=>x.addEventListener("click"
 $("newagent")?.addEventListener("click",()=>{const modal=document.createElement("div");modal.className="modal-backdrop";modal.innerHTML='<div class="modal card"><div class="sectionhead"><h3>افزودن عامل هوشمند</h3><button type="button" class="btn" id="agentcancel">×</button></div><form id="agentcreateform"><div class="field"><label>نام عامل</label><input id="agentname" required maxlength="120" placeholder="مثلاً تحلیل‌گر بازار"></div><div class="field"><label>کد یکتا</label><input id="agentcode" required maxlength="80" placeholder="market_analyst"></div><div class="field"><label>مسئولیت</label><input id="agentrole" required maxlength="120" placeholder="شرح نقش و مسئولیت"></div><div class="field"><label>دپارتمان</label><select id="agentdepartment"><option value="">انتخاب عامل مسئول</option>'+(data.departments||[]).map(d=>'<option value="'+esc(d.department_code)+'">'+esc(d.department_name)+'</option>').join("")+'</select></div><div class="field"><label>مدل پیشنهادی</label><input id="agentmodel" maxlength="160" placeholder="نام مدل (اختیاری)"></div><div class="actions"><button type="button" class="btn" id="agentcancel2">انصراف</button><button class="btn primary" id="agentsubmit">ایجاد عامل</button></div></form></div>';document.body.append(modal);const close=()=>modal.remove();modal.querySelector("#agentcancel").onclick=close;modal.querySelector("#agentcancel2").onclick=close;modal.querySelector("#agentcreateform").addEventListener("submit",async e=>{e.preventDefault();const button=modal.querySelector("#agentsubmit");button.disabled=true;button.textContent="در حال ایجاد…";try{await call("agent_create",{agent_name:modal.querySelector("#agentname").value.trim(),agent_code:modal.querySelector("#agentcode").value.trim(),role:modal.querySelector("#agentrole").value.trim(),department_id:modal.querySelector("#agentdepartment").value,model_provider:(data.model_providers||[]).find(p=>p.ready)?.provider_code||null,model_name:modal.querySelector("#agentmodel").value.trim()});close();await load()}catch(err){button.disabled=false;button.textContent="ایجاد عامل";alert(err.message)}})})}
 async function loadConversations(preferredId=null){const target=$("chatthreads");if(!target)return;const r=await call("conversation_list");const items=r.conversations||[];target.innerHTML=items.map(c=>'<button type="button" class="thread-btn '+(c.id===conversation?"active":"")+'" data-id="'+esc(c.id)+'">'+esc(c.title||"گفتگوی جدید")+'</button>').join("")||'<span class="muted">گفتگویی ثبت نشده است</span>';target.querySelectorAll(".thread-btn").forEach(b=>b.addEventListener("click",()=>openConversation(b.dataset.id).catch(e=>alert(e.message))));const id=preferredId||conversation||(items[0]&&items[0].id);if(id)await openConversation(id);else $("messages").innerHTML='<div class="empty">برای شروع، گفتگوی جدید را انتخاب کنید.</div>'}
 async function openConversation(id){if(newConversationId&&newConversationId!==id)newConversationId=null;const r=await call("conversation_history",{conversation_id:id});conversation=id;const box=$("messages");box.innerHTML=(r.messages||[]).map(m=>'<div class="msg '+(m.actor_type==="user"?"user":"")+'">'+esc(m.content)+'</div>').join("")||'<div class="empty">این گفتگو هنوز پیامی ندارد.</div>';document.querySelectorAll(".thread-btn").forEach(b=>b.classList.toggle("active",b.dataset.id===id));box.scrollTop=box.scrollHeight}
-async function createConversation(){const r=await call("conversation_create",{title:"گفتگوی جدید"});conversation=r.conversation.id;loadConversations(conversation).catch(()=>{});newConversationId=conversation}async function load(){try{data=await call("dashboard");$("build").textContent="CORE ONLINE";render()}catch(e){$("view").innerHTML='<div class="notice">'+esc(e.message)+'</div>';}}
+async function createConversation(){const r=await call("conversation_create",{title:"گفتگوی جدید"});conversation=r.conversation.id;loadConversations(conversation).catch(()=>{});newConversationId=conversation}async function load(){const view=$("view");if(view)view.innerHTML='<div class="empty">در حال اتصال به هسته مرکزی…</div>';try{data=await call("dashboard");$("build").textContent="CORE ONLINE";render()}catch(e){$("build").textContent="CORE ERROR";if(view)view.innerHTML='<div class="notice">اتصال به هسته مرکزی برقرار نشد: '+esc(e.message)+'<br><button class="btn" id="retryCore" type="button">تلاش دوباره</button></div>';$("retryCore")?.addEventListener("click",load)}}
 
 
 
@@ -874,30 +874,37 @@ $("login").addEventListener("submit",async e=>{
  button.disabled=true;button.textContent="در حال ورود…";errorBox.textContent="";
  try{
   const email=$("email").value.trim().toLowerCase(),password=$("password").value;
-  const result=await sb.auth.signInWithPassword({email,password});
+  if(!email||!password)throw new Error("ایمیل و گذرواژه را کامل وارد کن.");
+  const result=await Promise.race([sb.auth.signInWithPassword({email,password}),new Promise((_,reject)=>setTimeout(()=>reject(new Error("پاسخ سرویس ورود بیش از ۲۰ ثانیه طول کشید؛ شبکه یا VPN را بررسی کن.")),20000))]);
   if(result.error)throw result.error;
   let session=result.data?.session;
   if(!session)session=(await sb.auth.getSession()).data?.session;
-  if(!session)throw new Error("ورود تأیید شد اما نشست کاربری ساخته نشد؛ دوباره تلاش کن.");
+  if(!session)throw new Error("ورود پاسخ موفق داد اما نشست ذخیره نشد؛ ذخیره‌سازی سایت در مرورگر را بررسی کن.");
+  button.textContent="ورود تأیید شد؛ اتصال به هسته…";
   await start();
  }catch(error){errorBox.textContent=authErrorMessage(error)}
  finally{button.disabled=false;button.textContent="Sign in"}
 });
+let startInProgress=false;
 async function start(){
- let session=null;
+ if(startInProgress)return;
+ startInProgress=true;
  try{
-  const result=await sb.auth.getSession();
-  if(result.error)throw result.error;
-  session=result.data?.session||null;
- }catch(error){
-  $("auth").classList.remove("hidden");$("app").classList.add("hidden");
-  $("loginerr").textContent="بازیابی نشست ناموفق بود: "+authErrorMessage(error);
-  return;
- }
- if(!session){$("auth").classList.remove("hidden");$("app").classList.add("hidden");return}
- $("auth").classList.add("hidden");$("app").classList.remove("hidden");
- $("emailview").textContent=session.user?.email||"";
- await load();
+  let session=null;
+  try{
+   const result=await Promise.race([sb.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("مهلت بازیابی نشست تمام شد.")),12000))]);
+   if(result.error)throw result.error;
+   session=result.data?.session||null;
+  }catch(error){
+   $("auth").classList.remove("hidden");$("app").classList.add("hidden");
+   $("loginerr").textContent="بازیابی نشست ناموفق بود: "+authErrorMessage(error);
+   return;
+  }
+  if(!session){$("auth").classList.remove("hidden");$("app").classList.add("hidden");return}
+  $("auth").classList.add("hidden");$("app").classList.remove("hidden");
+  $("emailview").textContent=session.user?.email||"";
+  await load();
+ }finally{startInProgress=false}
 }
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();data=null;conversation=null;start()});document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));sb.auth.onAuthStateChange((_e)=>{if(!_e||_e==="SIGNED_OUT")start()});start();
 })();
