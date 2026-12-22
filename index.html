@@ -346,7 +346,7 @@ body[data-page="overview"] .entity-cgi{
 </nav><div class="sidefoot">IRIDIUM CORE · PRIVATE INSTANCE<br><span id="build">Connecting…</span></div></aside>
 <main class="main"><header class="top"><div><h1 id="pagetitle">داشبورد اصلی</h1><p>Central intelligence · Control plane</p></div><div class="user"><span id="emailview"></span><span class="avatar">A</span><button class="btn" id="logout">Sign out</button></div></header><div class="content" id="view"><div class="empty">Loading command center…</div></div></main></div>
 <script>
-(()=>{const URL="https://qvxlodifxnxzapyzmijh.supabase.co";const KEY="sb_publishable_iJBuaGXE6YZNdEX8zkqVgQ_v0uCqN7_";const CORE=URL+"/functions/v1/iridium-core";const VOICE=URL+"/functions/v1/iridium-voice";const sb=window.supabase.createClient(URL,KEY);let data=null,page="overview",conversation=null,newConversationId=null,voiceEnabled=true,recognition=null,voiceAudio=null,voiceConfigured=false;
+(()=>{const SUPABASE_URL="https://qvxlodifxnxzapyzmijh.supabase.co";const KEY="sb_publishable_iJBuaGXE6YZNdEX8zkqVgQ_v0uCqN7_";const CORE=SUPABASE_URL+"/functions/v1/iridium-core";const VOICE=SUPABASE_URL+"/functions/v1/iridium-voice";const sb=window.supabase.createClient(SUPABASE_URL,KEY);let data=null,page="overview",conversation=null,newConversationId=null,voiceEnabled=true,recognition=null,voiceAudio=null,voiceConfigured=false;
 const $=id=>document.getElementById(id);const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const pill=s=>'<span class="pill '+(["active","ready","completed","approved","succeeded"].includes(String(s).toLowerCase())?"ok":["pending","queued","waiting_approval","running"].includes(String(s).toLowerCase())?"warn":["failed","suspended","rejected","inactive","error"].includes(String(s).toLowerCase())?"off":"")+'">'+esc(s||"unknown")+'</span>';
 async function call(action,extra={}){const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("Session expired. Sign in again.");const r=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok)throw Error(j.message||j.detail||j.error||"Request failed ("+r.status+")");return j}
 function setPage(p){page=p;document.body.dataset.page=p;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("pagetitle").textContent=({overview:"داشبورد اصلی",agents:"ذهن کل",tasks:"وظایف",approvals:"تأیید و تصمیم‌گیری",models:"مدل‌های هوشمند",departments:"دپارتمان‌ها",integrations:"یکپارچه‌سازی‌ها",memory:"حافظه مرکزی",cora:"کارگاه توسعه Cora",chat:"فضای کار هوشمند"})[p];render()}
@@ -675,12 +675,12 @@ function tinyAvaStatus(message){const el=document.querySelector(".voice-status")
 function getTinyAvaWorker(){
  if(tinyAvaWorker)return tinyAvaWorker;
  tinyAvaWorker=new Worker(new window.URL("./voice/tiny-ava-worker.js",document.baseURI));
- tinyAvaWorker.onmessage=e=>{
+ tinyAvaWorker.onmessage=async e=>{
   const m=e.data||{};
   if(m.type==="status"){tinyAvaStatus(m.text||"در حال آماده‌سازی موتور صدا…");return}
   if(m.type==="ready"){tinyAvaStatus("موتور صدای آفلاین آماده است.");return}
   if(m.type==="chunk"&&m.id===tinyAvaRun){
-   const ctx=unlockVoiceAudio();if(!ctx)return;
+   const ctx=unlockVoiceAudio();if(!ctx){tinyAvaStatus("مرورگر اجازه پخش صدا نداد؛ در حال استفاده از صدای دستگاه…");fallbackDeviceSpeech(lastAssistantSpeech);return}if(ctx.state==="suspended"){try{await ctx.resume()}catch(err){tinyAvaStatus("فعال‌سازی صدای مرورگر ناموفق بود: "+err.message);fallbackDeviceSpeech(lastAssistantSpeech);return}}
    let energy=0;for(let i=0;i<m.audio.length;i+=Math.max(1,Math.floor(m.audio.length/1800)))energy+=m.audio[i]*m.audio[i];window.__iridiumVoiceLevel=Math.min(1,Math.sqrt(energy/1800)*2.8);
    const buf=ctx.createBuffer(1,m.audio.length,m.sampleRate);buf.getChannelData(0).set(m.audio);
    const src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);
@@ -701,14 +701,24 @@ function stopTinyAva(){
  tinyAvaNext=0;if(tinyAvaResolve)tinyAvaResolve(null);tinyAvaResolve=tinyAvaReject=null;
 }
 function tinyAvaLoad(){const w=getTinyAvaWorker();tinyAvaStatus("در حال دریافت مدل‌های صوتی (حدود ۴۶ مگابایت، فقط بار اول)…");w.postMessage({type:"load"})}
+function fallbackDeviceSpeech(text){
+ if(!text||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;
+ try{
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(String(text));u.lang="fa-IR";u.rate=.94;u.pitch=1;
+  const voices=window.speechSynthesis.getVoices();const fa=voices.find(v=>/^fa([_-]|$)/i.test(v.lang));if(fa)u.voice=fa;
+  u.onstart=()=>setCharacterState("speaking");u.onend=()=>{setCharacterState("ready");window.__iridiumVoiceLevel=0};u.onerror=()=>{setCharacterState("ready");tinyAvaStatus("صدای فارسی دستگاه در دسترس نیست.")};
+  window.speechSynthesis.speak(u);tinyAvaStatus(fa?"پخش با صدای فارسی دستگاه":"پخش با صدای پیش‌فرض دستگاه؛ صدای فارسی نصب‌شده پیدا نشد.");return true;
+ }catch(e){return false}
+}
 function speak(text){
  if(!voiceEnabled||!text)return;lastAssistantSpeech=String(text);stopTinyAva();
- const ctx=unlockVoiceAudio();if(!ctx){tinyAvaStatus("برای شروع صدا، یک بار دکمه بلندگو را لمس کن.");return}
+ const ctx=unlockVoiceAudio();if(!ctx){tinyAvaStatus("موتور صوتی مرورگر در دسترس نیست؛ استفاده از صدای دستگاه.");fallbackDeviceSpeech(text);return}
  const w=getTinyAvaWorker(),id=++tinyAvaRun;tinyAvaNext=ctx.currentTime+.03;
  const voice=document.querySelector("#tinyAvaVoice")?.value||"mana";
  tinyAvaStatus("در حال آماده‌سازی صدای فارسی؛ دریافت اولیه مدل ممکن است زمان ببرد…");
  return new Promise((resolve,reject)=>{tinyAvaResolve=resolve;tinyAvaReject=reject;w.postMessage({type:"speak",id,text:String(text).slice(0,6000),voice,speed:1.0,pitchShift:0,pitchRange:1.05})})
- .catch(err=>{tinyAvaStatus("موتور آفلاین: "+err.message);setCharacterState("ready")});
+ .catch(err=>{tinyAvaStatus("موتور آفلاین خطا داد: "+err.message+"؛ تلاش با صدای دستگاه.");if(!fallbackDeviceSpeech(lastAssistantSpeech))setCharacterState("ready")});
 }
 function bindVoiceControls(){
  const form=$("chatform");if(!form||form.dataset.voiceBound==="1")return;form.dataset.voiceBound="1";
