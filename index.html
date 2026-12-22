@@ -858,8 +858,47 @@ async function streamChat(prompt,conversationId,box,pending){
 }
 
 async function send(e){e.preventDefault();unlockVoiceAudio();const input=$("prompt"),text=input.value.trim();if(!text)return;const box=$("messages");if(box.querySelector(".empty"))box.innerHTML="";box.insertAdjacentHTML("beforeend",'<div class="msg user">'+esc(text)+'</div><div class="msg" id="pending">Thinking…</div>');input.value="";box.scrollTop=box.scrollHeight;$("send").disabled=true;setCharacterState("thinking");try{const r=await streamChat(text,conversation,box,$("pending"));conversation=r.conversation_id||r.data?.conversation_id||conversation;if(newConversationId&&conversation===newConversationId){call("conversation_rename",{conversation_id:conversation,title:text.replace(/\s+/g," ").slice(0,60)||"گفتگوی جدید"}).catch(()=>{});newConversationId=null}const answer=r.answer||r.reply||r.response||r.content||r.message||r.data?.answer||r.data?.reply||r.data?.response||JSON.stringify(r);$("pending").textContent=typeof answer==="string"?answer:JSON.stringify(answer,null,2);setCharacterEmotion(typeof answer==="string"?answer:JSON.stringify(answer));if(voiceEnabled)speak(typeof answer==="string"?answer:JSON.stringify(answer));else setCharacterState("ready");loadConversations(conversation).catch(()=>{})}catch(err){$("pending").textContent="Error: "+err.message;setCharacterState("ready")}finally{$("pending").removeAttribute("id");$("send").disabled=false;box.scrollTop=box.scrollHeight}}
-$("login").addEventListener("submit",async e=>{e.preventDefault();$("loginbtn").disabled=true;$("loginerr").textContent="";const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});$("loginbtn").disabled=false;if(error){$("loginerr").textContent=error.message;return}await start()});
-async function start(){const session=(await sb.auth.getSession()).data.session;if(!session){$("auth").classList.remove("hidden");$("app").classList.add("hidden");return}$("auth").classList.add("hidden");$("app").classList.remove("hidden");$("emailview").textContent=session.user.email||"";await load()}
+function authErrorMessage(error){
+ const code=String(error?.code||error?.name||"").toLowerCase();
+ const message=String(error?.message||"");
+ if(/invalid_login_credentials|invalid_credentials|invalid_grant/.test(code+" "+message.toLowerCase()))return "ایمیل یا گذرواژه صحیح نیست.";
+ if(/email_not_confirmed/.test(code+" "+message.toLowerCase()))return "ایمیل حساب هنوز تأیید نشده است.";
+ if(/too_many_requests|rate_limit/.test(code+" "+message.toLowerCase()))return "تعداد تلاش‌ها زیاد بوده؛ کمی بعد دوباره امتحان کن.";
+ if(/network|fetch|timeout|load failed/i.test(message))return "ارتباط با سرور ورود برقرار نشد؛ اتصال اینترنت یا VPN را بررسی کن.";
+ return message||"ورود انجام نشد. خطای نامشخص.";
+}
+$("login").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const button=$("loginbtn"),errorBox=$("loginerr");
+ if(button.disabled)return;
+ button.disabled=true;button.textContent="در حال ورود…";errorBox.textContent="";
+ try{
+  const email=$("email").value.trim().toLowerCase(),password=$("password").value;
+  const result=await sb.auth.signInWithPassword({email,password});
+  if(result.error)throw result.error;
+  let session=result.data?.session;
+  if(!session)session=(await sb.auth.getSession()).data?.session;
+  if(!session)throw new Error("ورود تأیید شد اما نشست کاربری ساخته نشد؛ دوباره تلاش کن.");
+  await start();
+ }catch(error){errorBox.textContent=authErrorMessage(error)}
+ finally{button.disabled=false;button.textContent="Sign in"}
+});
+async function start(){
+ let session=null;
+ try{
+  const result=await sb.auth.getSession();
+  if(result.error)throw result.error;
+  session=result.data?.session||null;
+ }catch(error){
+  $("auth").classList.remove("hidden");$("app").classList.add("hidden");
+  $("loginerr").textContent="بازیابی نشست ناموفق بود: "+authErrorMessage(error);
+  return;
+ }
+ if(!session){$("auth").classList.remove("hidden");$("app").classList.add("hidden");return}
+ $("auth").classList.add("hidden");$("app").classList.remove("hidden");
+ $("emailview").textContent=session.user?.email||"";
+ await load();
+}
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();data=null;conversation=null;start()});document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));sb.auth.onAuthStateChange((_e)=>{if(!_e||_e==="SIGNED_OUT")start()});start();
 })();
 </script></body></html>
