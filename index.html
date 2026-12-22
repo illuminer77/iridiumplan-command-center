@@ -384,7 +384,7 @@ body[data-page="overview"] .entity-cgi{
  transform:none!important;filter:none!important;backface-visibility:visible!important;contain:layout paint!important;
 }
 </style><style id="iridium-observer-face">.entity-portrait{overflow:visible!important;isolation:isolate}.entity-cgi{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:4!important;pointer-events:auto!important;touch-action:pan-y!important;cursor:crosshair}.entity-halo,.entity-scan{pointer-events:none!important}.entity-core{perspective:900px}.entity-identity{position:relative;z-index:7}.entity-core:has(.entity-cgi){--face-active:1}</style></head><body>
-<div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
+<div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button type="submit" class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
 <button class="active" data-page="overview"><span class="ico">◫</span><span class="txt">داشبورد اصلی</span></button>
 <button data-page="agents"><span class="ico">◎</span><span class="txt">ذهن کل</span></button>
@@ -396,7 +396,27 @@ body[data-page="overview"] .entity-cgi{
 <main class="main"><header class="top"><div><h1 id="pagetitle">داشبورد اصلی</h1><p>Central intelligence · Control plane</p></div><div class="user"><span id="emailview"></span><span class="avatar">A</span><button class="btn" id="logout">Sign out</button></div></header><div class="content" id="view"><div class="empty">Loading command center…</div></div></main></div>
 <script>
 (()=>{const SUPABASE_URL="https://qvxlodifxnxzapyzmijh.supabase.co";const KEY="sb_publishable_iJBuaGXE6YZNdEX8zkqVgQ_v0uCqN7_";const CORE=SUPABASE_URL+"/functions/v1/iridium-core";const VOICE=SUPABASE_URL+"/functions/v1/iridium-voice";if(!window.supabase?.createClient){const box=document.getElementById("loginerr");if(box)box.textContent="راه‌انداز داخلی ورود بارگذاری نشد؛ صفحه را تازه‌سازی کن.";return;}const sb=window.supabase.createClient(SUPABASE_URL,KEY);let data=null,page="overview",conversation=null,newConversationId=null,voiceEnabled=true,recognition=null,voiceAudio=null,voiceConfigured=false;
-const $=id=>document.getElementById(id);const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const pill=s=>'<span class="pill '+(["active","ready","completed","approved","succeeded"].includes(String(s).toLowerCase())?"ok":["pending","queued","waiting_approval","running"].includes(String(s).toLowerCase())?"warn":["failed","suspended","rejected","inactive","error"].includes(String(s).toLowerCase())?"off":"")+'">'+esc(s||"unknown")+'</span>';
+const $=id=>document.getElementById(id);
+/* Bind sign-in before the rest of the app initializes. */
+$("login").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const button=$("loginbtn"),errorBox=$("loginerr");
+ if(button.disabled)return;
+ button.disabled=true;button.textContent="در حال ورود…";errorBox.textContent="";
+ try{
+  const email=$("email").value.trim().toLowerCase(),password=$("password").value;
+  if(!email||!password)throw new Error("ایمیل و گذرواژه را کامل وارد کن.");
+  const result=await Promise.race([sb.auth.signInWithPassword({email,password}),new Promise((_,reject)=>setTimeout(()=>reject(new Error("پاسخ سرویس ورود بیش از ۲۰ ثانیه طول کشید؛ شبکه یا VPN را بررسی کن.")),20000))]);
+  if(result.error)throw result.error;
+  let session=result.data?.session;
+  if(!session)session=(await sb.auth.getSession()).data?.session;
+  if(!session)throw new Error("ورود پاسخ موفق داد اما نشست ذخیره نشد؛ ذخیره‌سازی سایت در مرورگر را بررسی کن.");
+  button.textContent="ورود تأیید شد؛ اتصال به هسته…";
+  await start();
+ }catch(error){errorBox.textContent=authErrorMessage(error)}
+ finally{button.disabled=false;button.textContent="Sign in"}
+});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const pill=s=>'<span class="pill '+(["active","ready","completed","approved","succeeded"].includes(String(s).toLowerCase())?"ok":["pending","queued","waiting_approval","running"].includes(String(s).toLowerCase())?"warn":["failed","suspended","rejected","inactive","error"].includes(String(s).toLowerCase())?"off":"")+'">'+esc(s||"unknown")+'</span>';
 async function call(action,extra={}){const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("نشست ورود پیدا نشد؛ دوباره وارد شو.");const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);try{const r=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...extra}),signal:controller.signal});const raw=await r.text();let j={};try{j=raw?JSON.parse(raw):{}}catch{throw Error("پاسخ سرور قابل‌خواندن نیست (HTTP "+r.status+").")}if(!r.ok)throw Error(j.message||j.detail||j.error||"خطای سرور ("+r.status+")");return j}catch(e){if(e.name==="AbortError")throw Error("پاسخ هسته مرکزی بیش از ۲۵ ثانیه طول کشید؛ اتصال Core را بررسی کن.");throw e}finally{clearTimeout(timer)}}
 function setPage(p){page=p;document.body.dataset.page=p;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("pagetitle").textContent=({overview:"داشبورد اصلی",agents:"ذهن کل",tasks:"وظایف",approvals:"تأیید و تصمیم‌گیری",models:"مدل‌های هوشمند",departments:"دپارتمان‌ها",integrations:"یکپارچه‌سازی‌ها",memory:"حافظه مرکزی",cora:"کارگاه توسعه Cora",chat:"فضای کار هوشمند"})[p];render()}
 function table(headers,rows){if(!rows.length)return '<div class="empty">هنوز موردی ثبت نشده است</div>';return '<div class="tablewrap"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>'}
@@ -916,24 +936,7 @@ function authErrorMessage(error){
  if(/network|fetch|timeout|load failed/i.test(message))return "ارتباط با سرور ورود برقرار نشد؛ اتصال اینترنت یا VPN را بررسی کن.";
  return message||"ورود انجام نشد. خطای نامشخص.";
 }
-$("login").addEventListener("submit",async e=>{
- e.preventDefault();
- const button=$("loginbtn"),errorBox=$("loginerr");
- if(button.disabled)return;
- button.disabled=true;button.textContent="در حال ورود…";errorBox.textContent="";
- try{
-  const email=$("email").value.trim().toLowerCase(),password=$("password").value;
-  if(!email||!password)throw new Error("ایمیل و گذرواژه را کامل وارد کن.");
-  const result=await Promise.race([sb.auth.signInWithPassword({email,password}),new Promise((_,reject)=>setTimeout(()=>reject(new Error("پاسخ سرویس ورود بیش از ۲۰ ثانیه طول کشید؛ شبکه یا VPN را بررسی کن.")),20000))]);
-  if(result.error)throw result.error;
-  let session=result.data?.session;
-  if(!session)session=(await sb.auth.getSession()).data?.session;
-  if(!session)throw new Error("ورود پاسخ موفق داد اما نشست ذخیره نشد؛ ذخیره‌سازی سایت در مرورگر را بررسی کن.");
-  button.textContent="ورود تأیید شد؛ اتصال به هسته…";
-  await start();
- }catch(error){errorBox.textContent=authErrorMessage(error)}
- finally{button.disabled=false;button.textContent="Sign in"}
-});
+
 let startInProgress=false;
 async function start(){
  if(startInProgress)return;
