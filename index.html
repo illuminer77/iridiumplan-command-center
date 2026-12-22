@@ -124,6 +124,9 @@ body[data-character-state="speaking"] .character-state .state-dot{background:#69
 .voice-btn{width:44px;min-width:44px;height:44px;border-radius:13px;border:1px solid #9f80ed44;background:#1a1934;color:#cdbaff;font-size:18px}
 .voice-btn.active{background:#633d9b;border-color:#c5a5ff;box-shadow:0 0 20px #9d6cff66}
 .voice-btn:disabled{opacity:.35}
+.voice-status{font-size:10px;color:#9290b8;padding:5px 8px 0;min-height:18px;text-align:right}
+.voice-status:before{content:"●";color:#6de5c4;margin-left:6px}
+@media(max-width:600px){.voice-status{font-size:9px;padding-top:3px}}
 #send{min-width:78px}
 .empty{font-size:12px;color:#a9a4c2}
 .tablewrap{max-width:100%;overflow:auto;border-radius:12px}
@@ -421,29 +424,64 @@ function setCharacterState(state,label){
  const el=document.querySelector(".character-state .label");
  if(el)el.textContent=label||({ready:"حاضر و آماده گفتگو",thinking:"در حال تحلیل درخواست…",speaking:"در حال صحبت با تو…",listening:"دارم گوش می‌دهم…"}[state]||"متصل");
 }
+let iridiumVoices=[],lastAssistantSpeech="",speechRun=0;
+function refreshIridiumVoices(){
+ if(!("speechSynthesis" in window))return [];
+ iridiumVoices=window.speechSynthesis.getVoices()||[];
+ document.querySelectorAll(".voice-status").forEach(el=>{
+  const fa=iridiumVoices.some(v=>/^fa([-_]|$)/i.test(v.lang)||/persian|farsi/i.test(v.name));
+  el.textContent=fa?"صدای فارسی آماده":"صدای فارسی دستگاه پیدا نشد · صدای پیش‌فرض";
+  el.title=iridiumVoices.map(v=>v.name+" ("+v.lang+")").join("\n");
+ });
+ return iridiumVoices;
+}
+function splitSpeechText(value){
+ const clean=String(value).replace(/https?:\/\/\S+/g,"لینک").replace(/[\x60*_#>]/g," ").replace(/\s+/g," ").trim();
+ const chunks=[];let rest=clean;
+ while(rest.length>220){
+  let cut=Math.max(rest.lastIndexOf("،",220),rest.lastIndexOf("؛",220),rest.lastIndexOf(". ",220),rest.lastIndexOf("؟",220),rest.lastIndexOf("! ",220),rest.lastIndexOf(" ",220));
+  if(cut<90)cut=220;
+  chunks.push(rest.slice(0,cut+1).trim());rest=rest.slice(cut+1).trim();
+ }
+ if(rest)chunks.push(rest);
+ return chunks;
+}
 function speak(text){
  if(!("speechSynthesis" in window)||!voiceEnabled||!text)return;
+ const chunks=splitSpeechText(text);if(!chunks.length)return;
+ lastAssistantSpeech=String(text);const run=++speechRun,engine=window.speechSynthesis;
  try{
-  window.speechSynthesis.cancel();
-  const clean=String(text).replace(/https?:\/\/\S+/g,"لینک").slice(0,1800);
-  const utterance=new SpeechSynthesisUtterance(clean);
-  utterance.lang="fa-IR";utterance.rate=.94;utterance.pitch=1.02;utterance.volume=1;
-  const voices=window.speechSynthesis.getVoices();
-  const voice=voices.find(v=>/^fa(-|_)/i.test(v.lang))||voices.find(v=>/persian|farsi/i.test(v.name));
-  if(voice)utterance.voice=voice;
-  utterance.onstart=()=>setCharacterState("speaking");
-  utterance.onend=()=>setCharacterState("ready");
-  utterance.onerror=()=>setCharacterState("ready");
-  window.speechSynthesis.speak(utterance);
+  engine.cancel();engine.resume();refreshIridiumVoices();
+  let index=0;
+  const next=()=>{
+   if(run!==speechRun||index>=chunks.length){if(run===speechRun)setCharacterState("ready");return}
+   const utterance=new SpeechSynthesisUtterance(chunks[index++]);
+   utterance.lang="fa-IR";utterance.rate=.91;utterance.pitch=1;utterance.volume=1;
+   const voice=iridiumVoices.find(v=>/^fa([-_]|$)/i.test(v.lang))||iridiumVoices.find(v=>/persian|farsi/i.test(v.name));
+   if(voice)utterance.voice=voice;
+   utterance.onstart=()=>setCharacterState("speaking");
+   utterance.onend=()=>{if(run===speechRun)next()};
+   utterance.onerror=()=>{if(run===speechRun){setCharacterState("ready");const status=document.querySelector(".voice-status");if(status)status.textContent="پخش صدا با خطا مواجه شد"}};
+   engine.speak(utterance);
+  };
+  next();
  }catch(e){setCharacterState("ready")}
+}
+if("speechSynthesis" in window){
+ refreshIridiumVoices();
+ window.speechSynthesis.addEventListener?.("voiceschanged",refreshIridiumVoices);
 }
 function bindVoiceControls(){
  const form=$("chatform");if(!form||form.dataset.voiceBound==="1")return;form.dataset.voiceBound="1";
  const sendButton=$("send");
  let mic=$("mic");if(!mic){mic=document.createElement("button");mic.type="button";mic.id="mic";mic.className="voice-btn";mic.textContent="🎙";mic.title="ورودی صوتی";form.insertBefore(mic,sendButton)}
  let speaker=$("voice");if(!speaker){speaker=document.createElement("button");speaker.type="button";speaker.id="voice";speaker.className="voice-btn active";speaker.textContent="🔊";speaker.title="صدای دستیار روشن";form.insertBefore(speaker,sendButton)}
- speaker.classList.toggle("active",voiceEnabled);
- speaker.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";speaker.title=voiceEnabled?"صدای دستیار روشن":"صدای دستیار خاموش";if(!voiceEnabled&&window.speechSynthesis)window.speechSynthesis.cancel()});
+ let replay=form.querySelector("#replayVoice");if(!replay){replay=document.createElement("button");replay.type="button";replay.id="replayVoice";replay.className="voice-btn";replay.textContent="↻";replay.title="پخش دوباره آخرین پاسخ";replay.setAttribute("aria-label","پخش دوباره آخرین پاسخ");form.insertBefore(replay,sendButton)}
+ let status=form.parentElement?.querySelector(".voice-status");if(!status){status=document.createElement("div");status.className="voice-status";status.textContent="در حال بررسی صدای دستگاه…";form.insertAdjacentElement("afterend",status)}
+ refreshIridiumVoices();
+ speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";
+ speaker.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";speaker.title=voiceEnabled?"صدای دستیار روشن":"صدای دستیار خاموش";if(!voiceEnabled){speechRun++;if(window.speechSynthesis)window.speechSynthesis.cancel()}else{window.speechSynthesis?.resume();if(lastAssistantSpeech)speak(lastAssistantSpeech)}});
+ replay.addEventListener("click",()=>{if(lastAssistantSpeech){voiceEnabled=true;speaker.classList.add("active");speaker.textContent="🔊";speak(lastAssistantSpeech)}});
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){mic.disabled=true;mic.title="ورودی صوتی در این مرورگر پشتیبانی نمی‌شود";mic.textContent="🎙";return}
  mic.addEventListener("click",()=>{
