@@ -566,7 +566,7 @@ function initEntityVisual(){
  let pal={a:[142,205,255],b:[177,158,255]};
  const rand=(()=>{let q=771903;return()=>{q=(q*1664525+1013904223)>>>0;return q/4294967296}})(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
  const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
- const widthAt=y=>.64+.24*smooth(-.98,.32,y)+.035*Math.exp(-((y+.05)/.34)**2);
+ const widthAt=y=>.64+.24*smooth(-.98,.32,y)+.035*Math.exp(-1*(((y+.05)/.34)**2));
  const inside=(x,y)=>y> -1.12&&y<1.12&&Math.abs(x)<widthAt(y)*Math.sqrt(Math.max(.02,1-(y/1.18)**2));
  const g=(x,y,cx,cy,sx,sy)=>Math.exp(-1.6*(((x-cx)/sx)**2+((y-cy)/sy)**2));
  const surface=(x,y)=>{
