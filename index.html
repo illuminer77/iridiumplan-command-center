@@ -334,7 +334,7 @@ body[data-page="overview"] .entity-world *::after{
 body[data-page="overview"] .entity-cgi{
  transform:none!important;filter:none!important;backface-visibility:visible!important;contain:layout paint!important;
 }
-</style><style id="iridium-observer-face">.entity-portrait{overflow:visible!important;isolation:isolate}.entity-cgi{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:4!important;touch-action:pan-y!important;cursor:crosshair}.entity-halo,.entity-scan{pointer-events:none!important}.entity-core{perspective:900px}.entity-identity{position:relative;z-index:7}.entity-core:has(.entity-cgi){--face-active:1}</style></head><body>
+</style><style id="iridium-observer-face">.entity-portrait{overflow:visible!important;isolation:isolate}.entity-cgi{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:4!important;pointer-events:auto!important;touch-action:pan-y!important;cursor:crosshair}.entity-halo,.entity-scan{pointer-events:none!important}.entity-core{perspective:900px}.entity-identity{position:relative;z-index:7}.entity-core:has(.entity-cgi){--face-active:1}</style></head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
 <button class="active" data-page="overview"><span class="ico">◫</span><span class="txt">داشبورد اصلی</span></button>
@@ -679,6 +679,7 @@ function getTinyAvaWorker(){
   if(m.type==="ready"){tinyAvaStatus("موتور صدای آفلاین آماده است.");return}
   if(m.type==="chunk"&&m.id===tinyAvaRun){
    const ctx=unlockVoiceAudio();if(!ctx)return;
+   let energy=0;for(let i=0;i<m.audio.length;i+=Math.max(1,Math.floor(m.audio.length/1800)))energy+=m.audio[i]*m.audio[i];window.__iridiumVoiceLevel=Math.min(1,Math.sqrt(energy/1800)*2.8);
    const buf=ctx.createBuffer(1,m.audio.length,m.sampleRate);buf.getChannelData(0).set(m.audio);
    const src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);
    const startAt=Math.max(ctx.currentTime+.015,tinyAvaNext);src.start(startAt);tinyAvaNext=startAt+buf.duration+.09;
@@ -686,7 +687,7 @@ function getTinyAvaWorker(){
    setCharacterState("speaking");tinyAvaStatus("در حال پخش صدای فارسی…");
    return;
   }
-  if(m.type==="done"&&m.id===tinyAvaRun){tinyAvaStatus("صدای Cora آماده و پخش شد.");setCharacterState("ready");if(tinyAvaResolve)tinyAvaResolve(m.stats);tinyAvaResolve=tinyAvaReject=null;return}
+  if(m.type==="done"&&m.id===tinyAvaRun){tinyAvaStatus("در حال پخش پاسخ صوتی…");const ctx=voiceContext;const wait=ctx?Math.max(0,(tinyAvaNext-ctx.currentTime)*1000):0;setTimeout(()=>{if(m.id===tinyAvaRun){setCharacterState("ready");window.__iridiumVoiceLevel=0}},wait+80);if(tinyAvaResolve)tinyAvaResolve(m.stats);tinyAvaResolve=tinyAvaReject=null;return}
   if(m.type==="error"&&m.id===tinyAvaRun){tinyAvaStatus("خطای موتور صدای آفلاین: "+m.message);setCharacterState("ready");if(tinyAvaReject)tinyAvaReject(new Error(m.message));tinyAvaResolve=tinyAvaReject=null}
  };
  tinyAvaWorker.onerror=e=>{tinyAvaStatus("بارگذاری موتور صدا ناموفق بود: "+(e.message||"Worker error"));if(tinyAvaReject)tinyAvaReject(new Error(e.message||"Worker error"));tinyAvaResolve=tinyAvaReject=null};
