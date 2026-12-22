@@ -5,7 +5,7 @@ const { chromium } = require("playwright");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const server = http.createServer((req, res) => {
-  if (req.url === "/") {
+  if (new URL(req.url, "http://127.0.0.1").pathname === "/") {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
     res.end(html);
   } else {
