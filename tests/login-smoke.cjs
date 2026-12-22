@@ -1,0 +1,99 @@
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const server = http.createServer((req, res) => {
+  if (req.url === "/") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    res.end(html);
+  } else {
+    res.writeHead(404); res.end("not found");
+  }
+});
+
+(async () => {
+  await new Promise(resolve => server.listen(4173, "127.0.0.1", resolve));
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const errors = [];
+  try {
+    // Successful sign-in: the test intercepts Supabase and Core, so no real account is used.
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    page.on("pageerror", e => errors.push(e.message));
+    await page.route("**/*", async route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const cors = {
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "GET, POST, OPTIONS",
+        "access-control-allow-headers": "authorization, apikey, content-type",
+      };
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
+        return route.fulfill({
+          status: 200, headers: { ...cors, "content-type": "application/json" },
+          body: JSON.stringify({
+            access_token: "smoke-test-access-token", refresh_token: "smoke-test-refresh-token",
+            token_type: "bearer", expires_in: 3600,
+            user: { id: "00000000-0000-4000-8000-000000000001", email: "smoke@example.test", role: "authenticated" }
+          })
+        });
+      }
+      if (url.pathname === "/functions/v1/iridium-core") {
+        const payload = JSON.parse(req.postData() || "{}");
+        if (payload.action !== "dashboard") throw new Error("Unexpected Core action during login: " + payload.action);
+        return route.fulfill({
+          status: 200, headers: { ...cors, "content-type": "application/json" },
+          body: JSON.stringify({ counts: {}, agents: [], departments: [], model_providers: [], tasks: [], pending_approvals: [], conversations: [] })
+        });
+      }
+      if (url.hostname === "127.0.0.1") return route.continue();
+      return route.abort();
+    });
+
+    await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
+    await page.locator("#email").fill("smoke@example.test");
+    await page.locator("#password").fill("fake-password-only");
+    await page.locator("#loginbtn").click();
+    await page.waitForFunction(() =>
+      document.querySelector("#auth")?.classList.contains("hidden") &&
+      !document.querySelector("#app")?.classList.contains("hidden") &&
+      document.querySelector("#build")?.textContent === "CORE ONLINE",
+      null, { timeout: 10000 }
+    );
+    if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
+    await context.close();
+
+    // Failed sign-in: verify the same button submits and exposes the server error.
+    const badContext = await browser.newContext();
+    const badPage = await badContext.newPage();
+    await badPage.route("**/*", async route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const cors = {
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "GET, POST, OPTIONS",
+        "access-control-allow-headers": "authorization, apikey, content-type",
+      };
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      if (url.pathname === "/auth/v1/token") return route.fulfill({
+        status: 400, headers: { ...cors, "content-type": "application/json" },
+        body: JSON.stringify({ code: "invalid_credentials", msg: "Invalid login credentials" })
+      });
+      if (url.hostname === "127.0.0.1") return route.continue();
+      return route.abort();
+    });
+    await badPage.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
+    await badPage.locator("#email").fill("wrong@example.test");
+    await badPage.locator("#password").fill("wrong-password");
+    await badPage.locator("#loginbtn").click();
+    await badPage.waitForFunction(() => document.querySelector("#loginerr")?.textContent.includes("ایمیل یا گذرواژه"), null, { timeout: 5000 });
+    console.log("PASS: login button submits; successful auth opens the app and loads Core; failed auth displays a clear error.");
+    await badContext.close();
+  } finally {
+    await browser.close();
+    server.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
