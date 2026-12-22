@@ -83,7 +83,21 @@ const server = http.createServer((req, res) => {
       })), { trace, errors });
       throw error;
     }
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector("#entityCgi");
+      return canvas && canvas.width > 0 && canvas.height > 0 && canvas.dataset.ready === "1";
+    }, null, { timeout: 8000 });
+    const particlePixels = await page.locator("#entityCgi").evaluate(canvas => {
+      const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+      let lit = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 8) lit++;
+      return lit;
+    });
+    if (particlePixels < 100) throw new Error("Particle face renderer produced too few visible pixels: " + particlePixels);
+    await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
+    if (await page.locator("body").getAttribute("data-character-emotion") !== "joy") throw new Error("Emotion reaction did not update");
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
+    console.log("PASS: login; Core dashboard; particle face canvas; visible particle rendering; emotion state reaction.");
     await context.close();
 
     // Failed sign-in: verify the same button submits and exposes the server error.
