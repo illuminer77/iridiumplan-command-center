@@ -506,7 +506,7 @@ function initEntityVisual(){
   surprise:{a:[205,157,255],b:[102,229,255],glow:[166,95,255]},
   focus:{a:[102,224,220],b:[111,150,255],glow:[56,196,210]}
  };
- let emotion="neutral",emotionMix=0;
+ let emotion="neutral",emotionMix=0,activePalette={a:[104,190,255],b:[151,111,255],glow:[67,130,255]};
  const rand=(()=>{let s=770177;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}})();
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -579,8 +579,9 @@ function initEntityVisual(){
   const state=document.body.dataset.characterState||"ready",speaking=state==="speaking";
   const voice=clamp(Number(window.__iridiumVoiceLevel)||0,0,1);
   const currentEmotion=document.body.dataset.characterEmotion||emotion;
-  const pal=palettes[currentEmotion]||palettes.neutral;
-  emotionMix=mix(emotionMix,1,.035);
+  const targetPalette=palettes[currentEmotion]||palettes.neutral;
+  for(const key of ["a","b","glow"])for(let i=0;i<3;i++)activePalette[key][i]=mix(activePalette[key][i],targetPalette[key][i],.045);
+  const pal=activePalette;
   if(now-lastBlink>3000+Math.sin(now*.001)*650){blink=1;lastBlink=now}
   blink=Math.max(0,blink-.105);
   const breath=Math.sin(now*.00125)*.008;
