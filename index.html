@@ -373,8 +373,7 @@ if(page==="overview"){
  initEntityVisual();
  document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
  $("chatform")?.addEventListener("submit",send);bindVoiceControls();if(page==="cora")bindCoraStudio();
- let phase=0;const states=["PRESENT / AWARE","LISTENING / ATTENDING","THINKING / SYNTHESIZING","READY / TO ACT"];
- const stateTimer=setInterval(()=>{if(page!=="overview"){clearInterval(stateTimer);return}phase=(phase+1)%states.length;const el=$("entityState");if(el)el.textContent=states[phase]},3900);
+ const entityState=$("entityState");if(entityState)entityState.textContent="PRESENT / AWARE";
  return;
 }
 document.body.dataset.page=page;
@@ -609,13 +608,21 @@ async function speak(text){
   for(const chunk of splitSpeechText(text)){
    if(run!==speechRun||!voiceEnabled)return;
    const blob=await requestVoiceAudio(chunk);if(run!==speechRun||!voiceEnabled)return;
-   const bytes=await blob.arrayBuffer();const decoded=await audioCtx.decodeAudioData(bytes.slice(0));
    if(audioCtx.state==="suspended")await audioCtx.resume();
-   await new Promise((resolve,reject)=>{
-    const source=audioCtx.createBufferSource();source.buffer=decoded;source.connect(audioCtx.destination);voiceSource=source;
-    source.onended=()=>{if(voiceSource===source)voiceSource=null;resolve()};
-    try{source.start(0);setCharacterState("speaking")}catch(err){voiceSource=null;reject(err)}
-   });
+   try{
+    const bytes=await blob.arrayBuffer();
+    const decoded=await audioCtx.decodeAudioData(bytes.slice(0));
+    await new Promise((resolve,reject)=>{
+     const source=audioCtx.createBufferSource();source.buffer=decoded;source.connect(audioCtx.destination);voiceSource=source;
+     source.onended=()=>{if(voiceSource===source)voiceSource=null;resolve()};
+     try{source.start(0);setCharacterState("speaking")}catch(err){voiceSource=null;reject(err)}
+    });
+   }catch(decodeError){
+    const objectUrl=URL.createObjectURL(blob),audio=new Audio(objectUrl);voiceAudio=audio;audio.volume=1;
+    setCharacterState("speaking");
+    try{await audio.play();await new Promise((resolve,reject)=>{audio.onended=resolve;audio.onerror=()=>reject(new Error("پخش فایل صوتی در مرورگر شکست خورد"))})}
+    finally{if(voiceAudio===audio)voiceAudio=null;URL.revokeObjectURL(objectUrl)}
+   }
   }
   if(run===speechRun)setCharacterState("ready");
  }catch(e){
