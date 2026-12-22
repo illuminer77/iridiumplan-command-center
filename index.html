@@ -124,7 +124,7 @@ body[data-character-state="speaking"] .character-state .state-dot{background:#69
 .voice-btn{width:44px;min-width:44px;height:44px;border-radius:13px;border:1px solid #9f80ed44;background:#1a1934;color:#cdbaff;font-size:18px}
 .voice-btn.active{background:#633d9b;border-color:#c5a5ff;box-shadow:0 0 20px #9d6cff66}
 .voice-btn:disabled{opacity:.35}
-.voice-status{font-size:10px;color:#9290b8;padding:5px 8px 0;min-height:18px;text-align:right}
+.voice-setup{margin:8px 0 0;padding:12px;border:1px solid rgba(133,160,220,.22);border-radius:12px;background:rgba(9,14,30,.94);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.voice-setup[hidden]{display:none}.voice-setup-title,.voice-setup-copy{width:100%}.voice-setup-title{font-size:12px;color:#e8edff;font-weight:700}.voice-setup-copy{font-size:10px;color:#9da9c5;line-height:1.6}.voice-setup input{flex:1;min-width:180px;background:#090e1b;border:1px solid #35405e;border-radius:8px;color:#fff;padding:9px;font-size:12px}.voice-setup button{border:1px solid #6079bb;background:#1a2c50;color:#fff;border-radius:8px;padding:9px 12px;font-size:11px}.voice-setup button:disabled{opacity:.5}.voice-status{font-size:10px;color:#9290b8;padding:5px 8px 0;min-height:18px;text-align:right}
 .voice-status:before{content:"●";color:#6de5c4;margin-left:6px}
 @media(max-width:600px){.voice-status{font-size:9px;padding-top:3px}}
 #send{min-width:78px}
@@ -329,7 +329,7 @@ body[data-page]:not([data-page="overview"]) .content>.welcome{margin-top:5px}
 </nav><div class="sidefoot">IRIDIUM CORE · PRIVATE INSTANCE<br><span id="build">Connecting…</span></div></aside>
 <main class="main"><header class="top"><div><h1 id="pagetitle">داشبورد اصلی</h1><p>Central intelligence · Control plane</p></div><div class="user"><span id="emailview"></span><span class="avatar">A</span><button class="btn" id="logout">Sign out</button></div></header><div class="content" id="view"><div class="empty">Loading command center…</div></div></main></div>
 <script>
-(()=>{const URL="https://qvxlodifxnxzapyzmijh.supabase.co";const KEY="sb_publishable_iJBuaGXE6YZNdEX8zkqVgQ_v0uCqN7_";const CORE=URL+"/functions/v1/iridium-core";const sb=window.supabase.createClient(URL,KEY);let data=null,page="overview",conversation=null,newConversationId=null,voiceEnabled=true,recognition=null;
+(()=>{const URL="https://qvxlodifxnxzapyzmijh.supabase.co";const KEY="sb_publishable_iJBuaGXE6YZNdEX8zkqVgQ_v0uCqN7_";const CORE=URL+"/functions/v1/iridium-core";const VOICE=URL+"/functions/v1/iridium-voice";const sb=window.supabase.createClient(URL,KEY);let data=null,page="overview",conversation=null,newConversationId=null,voiceEnabled=true,recognition=null,voiceAudio=null,voiceConfigured=false;
 const $=id=>document.getElementById(id);const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const pill=s=>'<span class="pill '+(["active","ready","completed","approved","succeeded"].includes(String(s).toLowerCase())?"ok":["pending","queued","waiting_approval","running"].includes(String(s).toLowerCase())?"warn":["failed","suspended","rejected","inactive","error"].includes(String(s).toLowerCase())?"off":"")+'">'+esc(s||"unknown")+'</span>';
 async function call(action,extra={}){const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("Session expired. Sign in again.");const r=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok)throw Error(j.message||j.error||"Request failed ("+r.status+")");return j}
 function setPage(p){page=p;document.body.dataset.page=p;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("pagetitle").textContent=({overview:"داشبورد اصلی",agents:"ذهن کل",tasks:"وظایف",approvals:"تأیید و تصمیم‌گیری",models:"مدل‌های هوشمند",departments:"دپارتمان‌ها",integrations:"یکپارچه‌سازی‌ها",memory:"حافظه مرکزی",chat:"فضای کار هوشمند"})[p];render()}
@@ -438,38 +438,50 @@ function refreshIridiumVoices(){
 function splitSpeechText(value){
  const clean=String(value).replace(/https?:\/\/\S+/g,"لینک").replace(/[\x60*_#>]/g," ").replace(/\s+/g," ").trim();
  const chunks=[];let rest=clean;
- while(rest.length>220){
+ while(rest.length>600){
   let cut=Math.max(rest.lastIndexOf("،",220),rest.lastIndexOf("؛",220),rest.lastIndexOf(". ",220),rest.lastIndexOf("؟",220),rest.lastIndexOf("! ",220),rest.lastIndexOf(" ",220));
-  if(cut<90)cut=220;
+  if(cut<90)cut=600;
   chunks.push(rest.slice(0,cut+1).trim());rest=rest.slice(cut+1).trim();
  }
  if(rest)chunks.push(rest);
  return chunks;
 }
-function speak(text){
- if(!("speechSynthesis" in window)||!voiceEnabled||!text)return;
- const chunks=splitSpeechText(text);if(!chunks.length)return;
- lastAssistantSpeech=String(text);const run=++speechRun,engine=window.speechSynthesis;
- try{
-  engine.cancel();engine.resume();refreshIridiumVoices();
-  let index=0;
-  const next=()=>{
-   if(run!==speechRun||index>=chunks.length){if(run===speechRun)setCharacterState("ready");return}
-   const utterance=new SpeechSynthesisUtterance(chunks[index++]);
-   utterance.lang="fa-IR";utterance.rate=.91;utterance.pitch=1;utterance.volume=1;
-   const voice=iridiumVoices.find(v=>/^fa([-_]|$)/i.test(v.lang))||iridiumVoices.find(v=>/persian|farsi/i.test(v.name));
-   if(voice)utterance.voice=voice;
-   utterance.onstart=()=>setCharacterState("speaking");
-   utterance.onend=()=>{if(run===speechRun)next()};
-   utterance.onerror=()=>{if(run===speechRun){setCharacterState("ready");const status=document.querySelector(".voice-status");if(status)status.textContent="پخش صدا با خطا مواجه شد"}};
-   engine.speak(utterance);
-  };
-  next();
- }catch(e){setCharacterState("ready")}
-}
-if("speechSynthesis" in window){
+function fallbackSpeak(text,run){
+ if(!("speechSynthesis" in window))throw Error("مرورگر قابلیت پخش صدا ندارد");
  refreshIridiumVoices();
- window.speechSynthesis.addEventListener?.("voiceschanged",refreshIridiumVoices);
+ const voice=iridiumVoices.find(v=>/^fa([-_]|$)/i.test(v.lang))||iridiumVoices.find(v=>/persian|farsi/i.test(v.name));
+ if(!voice)throw Error("صدای فارسی دستگاه در دسترس نیست؛ کلید موتور آنلاین را تنظیم کن");
+ const chunks=splitSpeechText(text);let index=0;
+ const next=()=>{if(run!==speechRun||index>=chunks.length){if(run===speechRun)setCharacterState("ready");return}
+ const u=new SpeechSynthesisUtterance(chunks[index++]);u.lang="fa-IR";u.voice=voice;u.rate=.92;u.volume=1;
+ u.onstart=()=>setCharacterState("speaking");u.onend=()=>{if(run===speechRun)next()};u.onerror=()=>{if(run===speechRun)setCharacterState("ready")};window.speechSynthesis.speak(u)};
+ window.speechSynthesis.cancel();next();
+}
+async function requestVoiceAudio(text){
+ const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("نشست کاربری منقضی شده است");
+ const r=await fetch(VOICE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({text,language:"fa",voice:"Adrian",speed:.94})});
+ if(!r.ok){const j=await r.json().catch(()=>({}));throw Error(j.message||j.error||("خطای موتور صوتی: "+r.status))}return await r.blob();
+}
+async function checkVoiceStatus(){
+ const status=document.querySelector(".voice-status");if(!status)return;
+ try{const session=(await sb.auth.getSession()).data.session;if(!session){status.textContent="برای فعال‌سازی صدا وارد حساب شو";return}
+ const r=await fetch(VOICE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"status"})});
+ const j=await r.json();voiceConfigured=!!j.configured;status.textContent=voiceConfigured?"موتور صدای فارسی آنلاین آماده است":"موتور آنلاین فارسی هنوز کلید API ندارد";
+ }catch(e){status.textContent="وضعیت موتور صدا قابل بررسی نیست"}
+}
+async function speak(text){
+ if(!voiceEnabled||!text)return;lastAssistantSpeech=String(text);const run=++speechRun;
+ if(voiceAudio){try{voiceAudio.pause();voiceAudio.src=""}catch(e){}voiceAudio=null}
+ if(window.speechSynthesis)window.speechSynthesis.cancel();
+ try{for(const chunk of splitSpeechText(text)){if(run!==speechRun||!voiceEnabled)return;
+ const blob=await requestVoiceAudio(chunk);if(run!==speechRun||!voiceEnabled)return;const url=URL.createObjectURL(blob);
+ await new Promise((resolve,reject)=>{const audio=new Audio(url);voiceAudio=audio;audio.preload="auto";audio.onplay=()=>setCharacterState("speaking");
+ audio.onended=()=>{URL.revokeObjectURL(url);if(voiceAudio===audio)voiceAudio=null;resolve()};
+ audio.onerror=()=>{URL.revokeObjectURL(url);if(voiceAudio===audio)voiceAudio=null;reject(Error("پخش فایل صوتی ناموفق بود"))};
+ audio.play().catch(err=>{URL.revokeObjectURL(url);if(voiceAudio===audio)voiceAudio=null;reject(err)})})}
+ if(run===speechRun)setCharacterState("ready");
+ }catch(e){if(run!==speechRun)return;const status=document.querySelector(".voice-status");if(status)status.textContent=String(e.message||e);
+ try{fallbackSpeak(text,run)}catch(f){if(status)status.textContent=String(f.message||f);setCharacterState("ready")}}
 }
 function bindVoiceControls(){
  const form=$("chatform");if(!form||form.dataset.voiceBound==="1")return;form.dataset.voiceBound="1";
@@ -478,9 +490,22 @@ function bindVoiceControls(){
  let speaker=$("voice");if(!speaker){speaker=document.createElement("button");speaker.type="button";speaker.id="voice";speaker.className="voice-btn active";speaker.textContent="🔊";speaker.title="صدای دستیار روشن";form.insertBefore(speaker,sendButton)}
  let replay=form.querySelector("#replayVoice");if(!replay){replay=document.createElement("button");replay.type="button";replay.id="replayVoice";replay.className="voice-btn";replay.textContent="↻";replay.title="پخش دوباره آخرین پاسخ";replay.setAttribute("aria-label","پخش دوباره آخرین پاسخ");form.insertBefore(replay,sendButton)}
  let status=form.parentElement?.querySelector(".voice-status");if(!status){status=document.createElement("div");status.className="voice-status";status.textContent="در حال بررسی صدای دستگاه…";form.insertAdjacentElement("afterend",status)}
+ let setup=form.querySelector("#voiceSetup");if(!setup){setup=document.createElement("button");setup.type="button";setup.id="voiceSetup";setup.className="voice-btn";setup.textContent="⚙";setup.title="تنظیم موتور صدای فارسی";form.insertBefore(setup,sendButton)}
+ let panel=form.parentElement?.querySelector(".voice-setup");if(!panel){panel=document.createElement("div");panel.className="voice-setup";panel.hidden=true;panel.innerHTML='<div class="voice-setup-title">موتور صدای فارسی Iridiumplan</div><div class="voice-setup-copy">کلید API سرویس Soniox به‌صورت امن در سرور ذخیره می‌شود.</div><input id="voiceApiKey" type="password" autocomplete="off" placeholder="Soniox API Key"><button type="button" id="saveVoiceKey">ذخیره و فعال‌سازی</button>';status.insertAdjacentElement("afterend",panel)}
+ setup.addEventListener("click",()=>{panel.hidden=!panel.hidden});
+ panel.querySelector("#saveVoiceKey").addEventListener("click",async()=>{
+ const btn=panel.querySelector("#saveVoiceKey"),key=panel.querySelector("#voiceApiKey").value.trim();if(!key){status.textContent="کلید API را وارد کن";return}
+ btn.disabled=true;btn.textContent="در حال ذخیره…";
+ const configuration={method:"POST",path:"/tts",body_type:"json",content_type:"application/json",auth_header:"Authorization",auth_prefix:"Bearer ",timeout_ms:45000,accept:"audio/mpeg"};
+ try{try{await call("api_connector_update",{connector_code:"soniox_tts",api_key:key,enabled:true,configuration,base_url:"https://tts-rt.soniox.com",display_name:"Soniox Persian Voice"})}
+ catch(e){if(!String(e.message).includes("CONNECTOR_NOT_FOUND"))throw e;await call("api_connector_create",{connector_code:"soniox_tts",display_name:"Soniox Persian Voice",base_url:"https://tts-rt.soniox.com",api_key:key,configuration})}
+ panel.querySelector("#voiceApiKey").value="";panel.hidden=true;status.textContent="کلید ذخیره شد؛ در حال بررسی…";await checkVoiceStatus();
+ }catch(e){status.textContent="ذخیره کلید ناموفق بود: "+String(e.message||e)}
+ finally{btn.disabled=false;btn.textContent="ذخیره و فعال‌سازی"}
+ });
  refreshIridiumVoices();
- speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";
- speaker.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";speaker.title=voiceEnabled?"صدای دستیار روشن":"صدای دستیار خاموش";if(!voiceEnabled){speechRun++;if(window.speechSynthesis)window.speechSynthesis.cancel()}else{window.speechSynthesis?.resume();if(lastAssistantSpeech)speak(lastAssistantSpeech)}});
+ speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";checkVoiceStatus();
+ speaker.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";speaker.title=voiceEnabled?"صدای دستیار روشن":"صدای دستیار خاموش";if(!voiceEnabled){speechRun++;if(window.speechSynthesis)window.speechSynthesis.cancel();if(voiceAudio){voiceAudio.pause();voiceAudio=null}}else{window.speechSynthesis?.resume();if(lastAssistantSpeech)speak(lastAssistantSpeech)}});
  replay.addEventListener("click",()=>{if(lastAssistantSpeech){voiceEnabled=true;speaker.classList.add("active");speaker.textContent="🔊";speak(lastAssistantSpeech)}});
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){mic.disabled=true;mic.title="ورودی صوتی در این مرورگر پشتیبانی نمی‌شود";mic.textContent="🎙";return}
