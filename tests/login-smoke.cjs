@@ -70,15 +70,17 @@ const server = http.createServer((req, res) => {
         null, { timeout: 10000 }
       );
     } catch (error) {
-      console.error("LOGIN DIAGNOSTICS", {
-        authHidden: await page.locator("#auth").evaluate(e => e.classList.contains("hidden")),
-        appVisible: await page.locator("#app").evaluate(e => !e.classList.contains("hidden")),
-        loginError: await page.locator("#loginerr").innerText(),
-        buttonText: await page.locator("#loginbtn").innerText(),
-        buildText: await page.locator("#build").count() ? await page.locator("#build").innerText() : "missing",
-        trace, errors,
-        body: (await page.locator("body").innerText()).slice(0, 1400)
-      });
+      console.error("LOGIN DIAGNOSTICS", await page.evaluate(() => ({
+        url: location.href, title: document.title,
+        auth: !!document.querySelector("#auth"), app: !!document.querySelector("#app"),
+        authHidden: document.querySelector("#auth")?.classList.contains("hidden"),
+        appVisible: document.querySelector("#app") && !document.querySelector("#app").classList.contains("hidden"),
+        loginError: document.querySelector("#loginerr")?.textContent,
+        buttonText: document.querySelector("#loginbtn")?.textContent,
+        buildText: document.querySelector("#build")?.textContent,
+        body: document.body?.innerText?.slice(0, 1400),
+        html: document.documentElement?.outerHTML?.slice(0, 800)
+      })), { trace, errors });
       throw error;
     }
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
