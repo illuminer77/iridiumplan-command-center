@@ -324,7 +324,7 @@ body[data-page]:not([data-page="overview"]) .content>.welcome{margin-top:5px}
 .cora-panel textarea:focus,.cora-panel input:focus{outline:1px solid #a98aff}.cora-editor{min-height:390px;resize:vertical;tab-size:2}.cora-result{min-height:210px;resize:vertical}.cora-prompt{direction:rtl!important;text-align:right!important;font:13px/1.8 Inter,system-ui,sans-serif!important;min-height:95px;resize:vertical}
 .cora-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.cora-status{font-size:12px;color:#b9afd8;min-height:22px;white-space:pre-wrap;overflow-wrap:anywhere}.cora-note{font-size:11px;color:#b9afd8;line-height:1.9}.cora-label{font-size:11px;color:#bda8ff;display:block;margin:10px 0 6px}.cora-token{direction:ltr!important;text-align:left!important}
 @media(max-width:850px){.cora-layout{grid-template-columns:1fr}.cora-editor{min-height:300px}}
-</style></head><body>
+</style>\n<style id="iridium-stability-hotfix">\n@media(max-width:900px){.entity-ring,.entity-aura,.entity-online i,.entity-portrait:before,.entity-portrait:after,.entity-scan{animation:none!important}.entity-aura{opacity:.55;filter:blur(10px)}.entity-cgi{filter:none!important}}\n.entity-cgi{contain:strict;backface-visibility:hidden;transform:translateZ(0)}\n.voice-setup-actions{display:flex;gap:8px;flex-wrap:wrap}.voice-setup-actions button{min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid #8e7cdb66;background:#292444;color:#f4efff;font:inherit;cursor:pointer}.voice-setup-actions #testVoice{background:#173746;border-color:#62d8ef66}\n</style>\n</head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
 <button class="active" data-page="overview"><span class="ico">◫</span><span class="txt">داشبورد اصلی</span></button>
@@ -480,40 +480,42 @@ function bindCoraStudio(){
 
 function initEntityVisual(){
  const canvas=document.getElementById("entityCgi");if(!canvas||canvas.dataset.ready==="1")return;canvas.dataset.ready="1";
- const ctx=canvas.getContext("2d",{alpha:true});if(!ctx)return;
+ const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!ctx)return;
  const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- const points=[];let w=0,h=0,dpr=1,raf=0,last=0;
+ const compact=window.matchMedia&&window.matchMedia("(max-width: 900px)").matches;
+ const points=[];let w=0,h=0,dpr=1,raf=0,last=0,stopped=false;
  let seed=77;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
- const N=560,golden=Math.PI*(3-Math.sqrt(5));
- for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(1-y*y),a=golden*i;points.push({x:Math.cos(a)*r,y,z:Math.sin(a)*r,phase:rand()*6.28,size:.45+rand()*1.5})}
- function resize(){const b=canvas.getBoundingClientRect();w=Math.max(1,b.width);h=Math.max(1,b.height);dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+ const N=compact?180:300,golden=Math.PI*(3-Math.sqrt(5));
+ for(let i=0;i<N;i++){const y=1-(i/(N-1))*2,r=Math.sqrt(1-y*y),a=golden*i;points.push({x:Math.cos(a)*r,y,z:Math.sin(a)*r,phase:rand()*6.28,size:.55+rand()*1.25})}
+ function resize(){const box=canvas.getBoundingClientRect();w=Math.max(1,box.width);h=Math.max(1,box.height);dpr=Math.min(compact?1.25:1.5,window.devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw(performance.now(),true)}
  const ro=window.ResizeObserver?new ResizeObserver(resize):null;if(ro)ro.observe(canvas);else window.addEventListener("resize",resize);resize();
- function draw(t){if(!document.body.contains(canvas)){if(ro)ro.disconnect();return}
-  const time=reduced?0:t*.00022;ctx.clearRect(0,0,w,h);
+ function draw(t,force=false){
+  if(!document.body.contains(canvas)){stopped=true;if(ro)ro.disconnect();return}
+  if(!force&&!reduced&&t-last<42){raf=requestAnimationFrame(draw);return}last=t;
+  const time=reduced?0:t*.00012;ctx.clearRect(0,0,w,h);
   const cx=w*.5,cy=h*.49,R=Math.min(w*.37,h*.39);
-  const bg=ctx.createRadialGradient(cx,cy,0,cx,cy,R*1.65);bg.addColorStop(0,"rgba(71,92,190,.19)");bg.addColorStop(.55,"rgba(32,44,105,.09)");bg.addColorStop(1,"rgba(4,8,24,0)");ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+  const bg=ctx.createRadialGradient(cx,cy,0,cx,cy,R*1.65);bg.addColorStop(0,"rgba(71,92,190,.16)");bg.addColorStop(.58,"rgba(32,44,105,.07)");bg.addColorStop(1,"rgba(4,8,24,0)");ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
   ctx.save();ctx.translate(cx,cy);
-  for(let k=0;k<3;k++){ctx.save();ctx.rotate(time*(k%2?-.7:.45)+k*1.1);ctx.scale(1,k===1?.34:.21);ctx.beginPath();ctx.ellipse(0,0,R*(1.22+k*.13),R*(1.22+k*.13),0,0,Math.PI*2);ctx.strokeStyle=k===1?"rgba(91,220,255,.32)":"rgba(177,145,255,.28)";ctx.lineWidth=1;ctx.stroke();ctx.restore()}
-  const rot=time*.8,tilt=-.2;const projected=[];
-  for(const p of points){const x=p.x*Math.cos(rot)-p.z*Math.sin(rot),z=p.x*Math.sin(rot)+p.z*Math.cos(rot),yy=p.y*Math.cos(tilt)-z*Math.sin(tilt),zz=p.y*Math.sin(tilt)+z*Math.cos(tilt),pers=2.8/(2.8+zz*.48),px=x*R*pers,py=yy*R*pers,depth=(zz+1)/2;projected.push({x:px,y:py,z:zz,depth,size:p.size*pers})}
-  const sorted=projected.slice().sort((a,b)=>a.z-b.z);
-  ctx.lineWidth=.65;
-  for(let i=0;i<sorted.length;i+=2){const a=sorted[i];for(let j=i+1;j<Math.min(i+8,sorted.length);j++){const b=sorted[j],dx=a.x-b.x,dy=a.y-b.y;if(dx*dx+dy*dy<(R*.25)**2){ctx.strokeStyle="rgba(111,173,255,"+(.045+Math.min(a.depth,b.depth)*.11)+")";ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}}
-  for(const p of sorted){const alpha=.23+p.depth*.7;ctx.fillStyle=p.depth>.58?"rgba(142,222,255,"+alpha+")":"rgba(188,163,255,"+alpha+")";ctx.beginPath();ctx.arc(p.x,p.y,p.size*(.6+p.depth*.6),0,Math.PI*2);ctx.fill()}
-  const core=ctx.createRadialGradient(-R*.22,-R*.28,1,0,0,R*.82);core.addColorStop(0,"rgba(191,224,255,.23)");core.addColorStop(.28,"rgba(85,123,220,.13)");core.addColorStop(.72,"rgba(20,29,76,.18)");core.addColorStop(1,"rgba(4,8,22,.04)");ctx.fillStyle=core;ctx.beginPath();ctx.arc(0,0,R*.83,0,Math.PI*2);ctx.fill();
-  ctx.restore();
-  const sweep=(t*.035)% (h+100)-50;const grad=ctx.createLinearGradient(0,sweep-45,0,sweep+45);grad.addColorStop(0,"rgba(91,210,255,0)");grad.addColorStop(.5,"rgba(120,190,255,.12)");grad.addColorStop(1,"rgba(91,210,255,0)");ctx.fillStyle=grad;ctx.fillRect(0,sweep-45,w,90);
-  if(!reduced)raf=requestAnimationFrame(draw);
+  for(let k=0;k<2;k++){ctx.save();ctx.rotate(time*(k===0?.35:-.25)+k*1.1);ctx.scale(1,k===0?.28:.18);ctx.beginPath();ctx.ellipse(0,0,R*(1.2+k*.13),R*(1.2+k*.13),0,0,Math.PI*2);ctx.strokeStyle=k===0?"rgba(91,220,255,.25)":"rgba(177,145,255,.2)";ctx.lineWidth=1;ctx.stroke();ctx.restore()}
+  const rot=time*.8,tilt=-.2,projected=[];
+  for(const p of points){const x=p.x*Math.cos(rot)-p.z*Math.sin(rot),z=p.x*Math.sin(rot)+p.z*Math.cos(rot),yy=p.y*Math.cos(tilt)-z*Math.sin(tilt),zz=p.y*Math.sin(tilt)+z*Math.cos(tilt),pers=2.8/(2.8+zz*.48);projected.push({x:x*R*pers,y:yy*R*pers,z:zz,depth:(zz+1)/2,size:p.size*pers})}
+  projected.sort((a,b)=>a.z-b.z);ctx.lineWidth=.55;
+  for(let i=0;i<projected.length;i+=3){const p=projected[i];for(let j=i+1;j<Math.min(i+5,projected.length);j++){const q=projected[j],dx=p.x-q.x,dy=p.y-q.y;if(dx*dx+dy*dy<(R*.19)**2){ctx.strokeStyle="rgba(111,173,255,"+(.035+Math.min(p.depth,q.depth)*.075)+")";ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()}}}
+  for(const p of projected){ctx.fillStyle=p.depth>.58?"rgba(142,222,255,"+(.2+p.depth*.65)+")":"rgba(188,163,255,"+(.18+p.depth*.55)+")";ctx.beginPath();ctx.arc(p.x,p.y,p.size*(.6+p.depth*.55),0,Math.PI*2);ctx.fill()}
+  const core=ctx.createRadialGradient(-R*.22,-R*.28,1,0,0,R*.82);core.addColorStop(0,"rgba(191,224,255,.2)");core.addColorStop(.3,"rgba(85,123,220,.12)");core.addColorStop(.75,"rgba(20,29,76,.16)");core.addColorStop(1,"rgba(4,8,22,.03)");ctx.fillStyle=core;ctx.beginPath();ctx.arc(0,0,R*.83,0,Math.PI*2);ctx.fill();ctx.restore();
+  if(!reduced&&!stopped&&!document.hidden)raf=requestAnimationFrame(draw);
  }
- raf=requestAnimationFrame(draw);
+ function resume(){if(stopped||reduced||document.hidden)return;if(!raf)raf=requestAnimationFrame(draw)}
+ function pause(){if(raf)cancelAnimationFrame(raf);raf=0}
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();else resume()});
+ if(!reduced)resume();
 }
-
 function setCharacterState(state,label){
  document.body.dataset.characterState=state;
  const el=document.querySelector(".character-state .label");
  if(el)el.textContent=label||({ready:"حاضر و آماده گفتگو",thinking:"در حال تحلیل درخواست…",speaking:"در حال صحبت با تو…",listening:"دارم گوش می‌دهم…"}[state]||"متصل");
 }
-let iridiumVoices=[],lastAssistantSpeech="",speechRun=0;
+let iridiumVoices=[],lastAssistantSpeech="",speechRun=0,voiceContext=null,voiceSource=null;
 function refreshIridiumVoices(){
  if(!("speechSynthesis" in window))return [];
  iridiumVoices=window.speechSynthesis.getVoices()||[];
@@ -558,19 +560,32 @@ async function checkVoiceStatus(){
  const j=await r.json();voiceConfigured=!!j.configured;status.textContent=voiceConfigured?"موتور صدای فارسی آنلاین آماده است":"موتور آنلاین فارسی هنوز کلید API ندارد";
  }catch(e){status.textContent="وضعیت موتور صدا قابل بررسی نیست"}
 }
+function unlockVoiceAudio(){
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;if(!voiceContext)voiceContext=new AC();if(voiceContext.state==="suspended")voiceContext.resume().catch(()=>{});return voiceContext}catch(e){return null}
+}
 async function speak(text){
  if(!voiceEnabled||!text)return;lastAssistantSpeech=String(text);const run=++speechRun;
- if(voiceAudio){try{voiceAudio.pause();voiceAudio.src=""}catch(e){}voiceAudio=null}
+ if(voiceSource){try{voiceSource.stop()}catch(e){}voiceSource=null}
  if(window.speechSynthesis)window.speechSynthesis.cancel();
- try{for(const chunk of splitSpeechText(text)){if(run!==speechRun||!voiceEnabled)return;
- const blob=await requestVoiceAudio(chunk);if(run!==speechRun||!voiceEnabled)return;const url=URL.createObjectURL(blob);
- await new Promise((resolve,reject)=>{const audio=new Audio(url);voiceAudio=audio;audio.preload="auto";audio.onplay=()=>setCharacterState("speaking");
- audio.onended=()=>{URL.revokeObjectURL(url);if(voiceAudio===audio)voiceAudio=null;resolve()};
- audio.onerror=()=>{URL.revokeObjectURL(url);if(voiceAudio===audio)voiceAudio=null;reject(Error("پخش فایل صوتی ناموفق بود"))};
- audio.play().catch(err=>{URL.revokeObjectURL(url);if(voiceAudio===audio)voiceAudio=null;reject(err)})})}
- if(run===speechRun)setCharacterState("ready");
- }catch(e){if(run!==speechRun)return;const status=document.querySelector(".voice-status");if(status)status.textContent=String(e.message||e);
- try{fallbackSpeak(text,run)}catch(f){if(status)status.textContent=String(f.message||f);setCharacterState("ready")}}
+ const audioCtx=unlockVoiceAudio();
+ try{
+  if(!audioCtx)throw Error("مرورگر اجازه پخش صوت را نداده است؛ دکمه آزمایش صدا را لمس کن");
+  for(const chunk of splitSpeechText(text)){
+   if(run!==speechRun||!voiceEnabled)return;
+   const blob=await requestVoiceAudio(chunk);if(run!==speechRun||!voiceEnabled)return;
+   const bytes=await blob.arrayBuffer();const decoded=await audioCtx.decodeAudioData(bytes.slice(0));
+   if(audioCtx.state==="suspended")await audioCtx.resume();
+   await new Promise((resolve,reject)=>{
+    const source=audioCtx.createBufferSource();source.buffer=decoded;source.connect(audioCtx.destination);voiceSource=source;
+    source.onended=()=>{if(voiceSource===source)voiceSource=null;resolve()};
+    try{source.start(0);setCharacterState("speaking")}catch(err){voiceSource=null;reject(err)}
+   });
+  }
+  if(run===speechRun)setCharacterState("ready");
+ }catch(e){
+  if(run!==speechRun)return;const status=document.querySelector(".voice-status");if(status)status.textContent="خطای صدا: "+String(e.message||e);
+  try{fallbackSpeak(text,run)}catch(f){if(status)status.textContent="صدای آنلاین و صدای دستگاه در دسترس نیست: "+String(f.message||f);setCharacterState("ready")}
+ }
 }
 function bindVoiceControls(){
  const form=$("chatform");if(!form||form.dataset.voiceBound==="1")return;form.dataset.voiceBound="1";
@@ -580,8 +595,9 @@ function bindVoiceControls(){
  let replay=form.querySelector("#replayVoice");if(!replay){replay=document.createElement("button");replay.type="button";replay.id="replayVoice";replay.className="voice-btn";replay.textContent="↻";replay.title="پخش دوباره آخرین پاسخ";replay.setAttribute("aria-label","پخش دوباره آخرین پاسخ");form.insertBefore(replay,sendButton)}
  let status=form.parentElement?.querySelector(".voice-status");if(!status){status=document.createElement("div");status.className="voice-status";status.textContent="در حال بررسی صدای دستگاه…";form.insertAdjacentElement("afterend",status)}
  let setup=form.querySelector("#voiceSetup");if(!setup){setup=document.createElement("button");setup.type="button";setup.id="voiceSetup";setup.className="voice-btn";setup.textContent="⚙";setup.title="تنظیم موتور صدای فارسی";form.insertBefore(setup,sendButton)}
- let panel=form.parentElement?.querySelector(".voice-setup");if(!panel){panel=document.createElement("div");panel.className="voice-setup";panel.hidden=true;panel.innerHTML='<div class="voice-setup-title">موتور صدای فارسی Iridiumplan</div><div class="voice-setup-copy">برای دریافت کلید، وارد <a href="https://console.soniox.com" target="_blank" rel="noopener noreferrer">Soniox Console</a> شو. کلید فقط در سرور امن ذخیره می‌شود؛ استفاده از سرویس ممکن است هزینه داشته باشد.</div><input id="voiceApiKey" type="password" autocomplete="off" placeholder="Soniox API Key"><button type="button" id="saveVoiceKey">ذخیره و فعال‌سازی</button>';status.insertAdjacentElement("afterend",panel)}
+ let panel=form.parentElement?.querySelector(".voice-setup");if(!panel){panel=document.createElement("div");panel.className="voice-setup";panel.hidden=true;panel.innerHTML='<div class="voice-setup-title">موتور صدای فارسی Iridiumplan</div><div class="voice-setup-copy">برای دریافت کلید، وارد <a href="https://console.soniox.com" target="_blank" rel="noopener noreferrer">Soniox Console</a> شو. کلید فقط در سرور امن ذخیره می‌شود؛ استفاده از سرویس ممکن است هزینه داشته باشد.</div><input id="voiceApiKey" type="password" autocomplete="off" placeholder="Soniox API Key"><div class="voice-setup-actions"><button type="button" id="saveVoiceKey">ذخیره و فعال‌سازی</button><button type="button" id="testVoice">آزمایش صدا</button></div>';status.insertAdjacentElement("afterend",panel)}
  setup.addEventListener("click",()=>{panel.hidden=!panel.hidden});
+ panel.querySelector("#testVoice")?.addEventListener("click",()=>{unlockVoiceAudio();voiceEnabled=true;speaker.classList.add("active");speaker.textContent="🔊";speak("سلام. صدای فارسی مرکز هوشمند ایریدیوم فعال است.");});
  panel.querySelector("#saveVoiceKey").addEventListener("click",async()=>{
  const btn=panel.querySelector("#saveVoiceKey"),key=panel.querySelector("#voiceApiKey").value.trim();if(!key){status.textContent="کلید API را وارد کن";return}
  btn.disabled=true;btn.textContent="در حال ذخیره…";
@@ -594,8 +610,8 @@ function bindVoiceControls(){
  });
  refreshIridiumVoices();
  speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";checkVoiceStatus();
- speaker.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";speaker.title=voiceEnabled?"صدای دستیار روشن":"صدای دستیار خاموش";if(!voiceEnabled){speechRun++;if(window.speechSynthesis)window.speechSynthesis.cancel();if(voiceAudio){voiceAudio.pause();voiceAudio=null}}else{window.speechSynthesis?.resume();if(lastAssistantSpeech)speak(lastAssistantSpeech)}});
- replay.addEventListener("click",()=>{if(lastAssistantSpeech){voiceEnabled=true;speaker.classList.add("active");speaker.textContent="🔊";speak(lastAssistantSpeech)}});
+ speaker.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;if(voiceEnabled)unlockVoiceAudio();speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";speaker.title=voiceEnabled?"صدای دستیار روشن":"صدای دستیار خاموش";if(!voiceEnabled){speechRun++;if(window.speechSynthesis)window.speechSynthesis.cancel();if(voiceAudio){voiceAudio.pause();voiceAudio=null}if(voiceSource){try{voiceSource.stop()}catch(e){}voiceSource=null}}else{window.speechSynthesis?.resume();if(lastAssistantSpeech)speak(lastAssistantSpeech)}});
+ replay.addEventListener("click",()=>{unlockVoiceAudio();if(lastAssistantSpeech){voiceEnabled=true;speaker.classList.add("active");speaker.textContent="🔊";speak(lastAssistantSpeech)}});
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){mic.disabled=true;mic.title="ورودی صوتی در این مرورگر پشتیبانی نمی‌شود";mic.textContent="🎙";return}
  mic.addEventListener("click",()=>{
@@ -657,7 +673,7 @@ async function streamChat(prompt,conversationId,box,pending){
  return {answer,conversation_id:id,streamed:true};
 }
 
-async function send(e){e.preventDefault();const input=$("prompt"),text=input.value.trim();if(!text)return;const box=$("messages");if(box.querySelector(".empty"))box.innerHTML="";box.insertAdjacentHTML("beforeend",'<div class="msg user">'+esc(text)+'</div><div class="msg" id="pending">Thinking…</div>');input.value="";box.scrollTop=box.scrollHeight;$("send").disabled=true;setCharacterState("thinking");try{const r=await streamChat(text,conversation,box,$("pending"));conversation=r.conversation_id||r.data?.conversation_id||conversation;if(newConversationId&&conversation===newConversationId){call("conversation_rename",{conversation_id:conversation,title:text.replace(/\s+/g," ").slice(0,60)||"گفتگوی جدید"}).catch(()=>{});newConversationId=null}const answer=r.answer||r.reply||r.response||r.content||r.message||r.data?.answer||r.data?.reply||r.data?.response||JSON.stringify(r);$("pending").textContent=typeof answer==="string"?answer:JSON.stringify(answer,null,2);if(voiceEnabled)speak(typeof answer==="string"?answer:JSON.stringify(answer));else setCharacterState("ready");loadConversations(conversation).catch(()=>{})}catch(err){$("pending").textContent="Error: "+err.message;setCharacterState("ready")}finally{$("pending").removeAttribute("id");$("send").disabled=false;box.scrollTop=box.scrollHeight}}
+async function send(e){e.preventDefault();unlockVoiceAudio();const input=$("prompt"),text=input.value.trim();if(!text)return;const box=$("messages");if(box.querySelector(".empty"))box.innerHTML="";box.insertAdjacentHTML("beforeend",'<div class="msg user">'+esc(text)+'</div><div class="msg" id="pending">Thinking…</div>');input.value="";box.scrollTop=box.scrollHeight;$("send").disabled=true;setCharacterState("thinking");try{const r=await streamChat(text,conversation,box,$("pending"));conversation=r.conversation_id||r.data?.conversation_id||conversation;if(newConversationId&&conversation===newConversationId){call("conversation_rename",{conversation_id:conversation,title:text.replace(/\s+/g," ").slice(0,60)||"گفتگوی جدید"}).catch(()=>{});newConversationId=null}const answer=r.answer||r.reply||r.response||r.content||r.message||r.data?.answer||r.data?.reply||r.data?.response||JSON.stringify(r);$("pending").textContent=typeof answer==="string"?answer:JSON.stringify(answer,null,2);if(voiceEnabled)speak(typeof answer==="string"?answer:JSON.stringify(answer));else setCharacterState("ready");loadConversations(conversation).catch(()=>{})}catch(err){$("pending").textContent="Error: "+err.message;setCharacterState("ready")}finally{$("pending").removeAttribute("id");$("send").disabled=false;box.scrollTop=box.scrollHeight}}
 $("login").addEventListener("submit",async e=>{e.preventDefault();$("loginbtn").disabled=true;$("loginerr").textContent="";const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});$("loginbtn").disabled=false;if(error){$("loginerr").textContent=error.message;return}await start()});
 async function start(){const session=(await sb.auth.getSession()).data.session;if(!session){$("auth").classList.remove("hidden");$("app").classList.add("hidden");return}$("auth").classList.add("hidden");$("app").classList.remove("hidden");$("emailview").textContent=session.user.email||"";await load()}
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();data=null;conversation=null;start()});document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));sb.auth.onAuthStateChange((_e)=>{if(!_e||_e==="SIGNED_OUT")start()});start();
