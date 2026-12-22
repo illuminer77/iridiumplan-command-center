@@ -549,14 +549,16 @@ function initEntityVisual(){
   pointerMove(e);touchPulse=1;
   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1;
   canvas.dataset.touchX=String(x);canvas.dataset.touchY=String(y);
-  setCharacterState("listening","لمس تو را حس کردم");
+  setCharacterState("listening","لمس تو را حس کردم");setTimeout(()=>{if((document.body.dataset.characterState||"")==="listening")setCharacterState("ready")},650);
  }
  canvas.addEventListener("pointermove",pointerMove,{passive:true});
  canvas.addEventListener("pointerleave",pointerLeave,{passive:true});
  canvas.addEventListener("pointerdown",pointerDown,{passive:true});
  function draw(now){
+  if(!canvas.isConnected){active=false;cancelAnimationFrame(raf);observer.disconnect();return}
   raf=requestAnimationFrame(draw);
   if(!active||document.hidden||now-last<32)return;last=now;
+  window.__iridiumVoiceLevel=(window.__iridiumVoiceLevel||0)*.91;
   resize();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const cx=w*.5,cy=h*.49,scale=Math.min(w*.47,h*.43);
   yaw+=(targetYaw-yaw)*.075;pitch+=(targetPitch-pitch)*.075;touchPulse*=.94;
