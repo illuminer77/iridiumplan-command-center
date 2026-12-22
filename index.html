@@ -578,7 +578,8 @@ function initEntityVisual(){
   touchPulse*=.94;
   const state=document.body.dataset.characterState||"ready",speaking=state==="speaking";
   const voice=clamp(Number(window.__iridiumVoiceLevel)||0,0,1);
-  const currentEmotion=document.body.dataset.characterEmotion||emotion;\n  const pal=palettes[currentEmotion]||palettes.neutral;
+  const currentEmotion=document.body.dataset.characterEmotion||emotion;
+  const pal=palettes[currentEmotion]||palettes.neutral;
   emotionMix=mix(emotionMix,1,.035);
   if(now-lastBlink>3000+Math.sin(now*.001)*650){blink=1;lastBlink=now}
   blink=Math.max(0,blink-.105);
