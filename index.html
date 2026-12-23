@@ -968,6 +968,7 @@ function initEntityVisual(){
    audio=clamp(Math.sqrt(sum/buf.length)*4.0,0,1);window.__iridiumVoiceLevel=audio;
   }
   mouth.open=mix(mouth.open,speaking?.012+audio*.20+(audio>.06?Math.abs(Math.sin(now*.014))*.018:0):listening?.008:0,.34);
+  canvas.dataset.mouthOpen=mouth.open.toFixed(3);
   const aura=ctx.createRadialGradient(cx,cy,scale*.05,cx,cy,scale*.94);
   aura.addColorStop(0,"rgba("+palette.a.join(",")+",.075)");aura.addColorStop(.52,"rgba("+palette.b.join(",")+",.035)");aura.addColorStop(1,"rgba(2,5,14,0)");
   ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
