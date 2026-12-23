@@ -84,6 +84,46 @@ function initEntityVisual(){
    const particleSize=.78+lum*.72+hash(px+31,py+13)*.42;
    arr.push(x,y,z,r,g,b,a,particleSize,eye,mouth,x<.035?-1:1,lum);
   }
+  const featureStart=arr.length/12;
+  const addFeature=(x,y,color,alpha,size,eye=0,mouth=0)=>{
+   const z=faceDepth(x,y)+.055;
+   arr.push(x,y,z,color[0],color[1],color[2],alpha,size,eye,mouth,x<.035?-1:1,.72);
+  };
+  // Almond eyelids and brows are point clusters, not vector strokes.
+  for(const side of [-1,1]){
+   for(let j=0;j<52;j++){
+    const t=j/51,arch=Math.sin(Math.PI*t),x=side*(.205+(t-.5)*.205);
+    addFeature(x,-.13-.031*arch,[.78,.82,.90],.76,.92,1,0);
+    if(j%2===0)addFeature(x,-.13+.019*arch,[.68,.74,.84],.54,.72,1,0);
+   }
+   for(let j=0;j<32;j++){
+    const t=j/31,x=side*(.12+t*.18),y=-.235-.034*Math.sin(Math.PI*t);
+    addFeature(x,y,[.47,.49,.58],.62,.82,0,0);
+   }
+   for(let j=0;j<38;j++){
+    const a=j/38*Math.PI*2,x=side*.205+Math.cos(a)*.026,y=-.13+Math.sin(a)*.023;
+    addFeature(x,y,[.48,.57,.72],.68,.78,1,0);
+   }
+   for(let j=0;j<18;j++){
+    const x=side*.205+(hash(j+41,side+9)-.5)*.018,y=-.13+(hash(j+3,side+19)-.5)*.018;
+    addFeature(x,y,[.045,.055,.075],.96,1.08,1,0);
+   }
+   for(let j=0;j<15;j++){
+    const t=j/14,x=side*(.035+t*.025),y=.175+.012*Math.sin(Math.PI*t);
+    addFeature(x,y,[.82,.73,.72],.64,.72,0,0);
+   }
+  }
+  // Nose ridge and philtrum remain centered on the face's vertical axis.
+  for(let j=0;j<56;j++){
+   const t=j/55,y=-.045+t*.225,x=.025+Math.sin(t*Math.PI)*.014;
+   addFeature(x,y,[.88,.82,.78],.54,.76,0,0);
+  }
+  for(let j=0;j<44;j++){
+   const t=j/43,x=.035+(t-.5)*.215,arch=Math.sin(Math.PI*t);
+   addFeature(x,.355-.024*arch,[.88,.64,.66],.82,.88,0,1);
+   if(j%2===0)addFeature(x,.355+.018*arch,[.94,.76,.75],.76,.84,0,1);
+  }
+  canvas.dataset.facialFeatureParticles=String(arr.length/12-featureStart);
   points=new Float32Array(arr);count=arr.length/12;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,points,gl.STATIC_DRAW);
   canvas.dataset.referenceParticles=String(count);canvas.dataset.referenceCoverage=(count/(iw*ih/(step*step))).toFixed(3);
   canvas.dataset.referenceAspect=(iw/ih).toFixed(3);canvas.dataset.faceSource="approved-iridium-portrait";
