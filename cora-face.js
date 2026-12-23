@@ -122,7 +122,7 @@ function initEntityVisual(){
   };
   resize();observer=new ResizeObserver(resize);observer.observe(host);raf=requestAnimationFrame(frame);
  }
- img.onload=buildPoints;img.onerror=()=>{canvas.dataset.error="reference-image-load-failed"};img.src=IMAGE;
+ img.onload=()=>{canvas.dataset.imageLoaded="1";try{buildPoints()}catch(e){canvas.dataset.error=String(e);console.error("CORA_FACE_BUILD",e)}};img.onerror=()=>{canvas.dataset.error="reference-image-load-failed"};img.src=IMAGE;
 }
 window.initEntityVisual=initEntityVisual;
 })();
