@@ -96,6 +96,33 @@ const server = http.createServer((req, res) => {
     if (particlePixels < 100) throw new Error("Particle face renderer produced too few visible pixels: " + particlePixels);
     await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
     if (await page.locator("body").getAttribute("data-character-emotion") !== "joy") throw new Error("Emotion reaction did not update");
+    // Tilt the device: the particle face must rotate and change apparent scale.
+    await page.evaluate(() => {
+      const first = new Event("deviceorientation");
+      Object.defineProperties(first, { beta: { value: 40 }, gamma: { value: 0 } });
+      window.dispatchEvent(first);
+      const tilted = new Event("deviceorientation");
+      Object.defineProperties(tilted, { beta: { value: 88 }, gamma: { value: 34 } });
+      window.dispatchEvent(tilted);
+    });
+    await page.waitForTimeout(180);
+    const tiltState = await page.locator("#entityCgi").evaluate(c => ({ zoom: Number(c.dataset.zoom), yaw: Number(c.dataset.yaw) }));
+    if (!(tiltState.zoom > 1.05) || !(Math.abs(tiltState.yaw) > .05)) throw new Error("Device tilt did not change face zoom/orientation: " + JSON.stringify(tiltState));
+    // Two-finger pinch changes the scale.
+    await page.evaluate(() => {
+      const c = document.querySelector("#entityCgi"), r = c.getBoundingClientRect();
+      c.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 11, clientX: r.left + r.width*.40, clientY: r.top + r.height*.50, bubbles: true }));
+      c.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 12, clientX: r.left + r.width*.60, clientY: r.top + r.height*.50, bubbles: true }));
+      c.dispatchEvent(new PointerEvent("pointermove", { pointerId: 12, clientX: r.left + r.width*.88, clientY: r.top + r.height*.50, bubbles: true }));
+    });
+    await page.waitForTimeout(180);
+    const pinchZoom = Number(await page.locator("#entityCgi").getAttribute("data-zoom"));
+    if (!(pinchZoom > 1.05)) throw new Error("Pinch gesture did not enlarge the face: " + pinchZoom);
+    await page.evaluate(() => {
+      const c = document.querySelector("#entityCgi");
+      for (const id of [11,12]) c.dispatchEvent(new PointerEvent("pointerup", { pointerId: id, bubbles: true }));
+    });
+    if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
     console.log("PASS: login; Core dashboard; particle face canvas; visible particle rendering; emotion state reaction.");
     await context.close();
