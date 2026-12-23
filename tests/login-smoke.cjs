@@ -135,6 +135,7 @@ const server = http.createServer((req, res) => {
     }, null, {timeout:3000});
     await page.evaluate(() => {
       document.body.dataset.characterState = "ready";
+      document.body.dataset.characterEmotion = "neutral";
       window.__iridiumVoiceLevel = 0;
     });
     // Forty complete visual tuning passes: render each particle-density/depth/color/glow preset.
