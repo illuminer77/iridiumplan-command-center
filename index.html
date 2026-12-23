@@ -777,8 +777,8 @@ function initEntityVisual(){
  // A defined upper and lower lip. Their movement is symmetric around the facial midline.
  for(let i=0;i<76;i++){
   const t=-1+i/75*2,ax=Math.abs(t),x=t*.195;
-  const upper=.385+.027*ax-.030*Math.exp(-Math.pow((ax-.24)/.16,2));
-  const lower=.397+.068*Math.sqrt(Math.max(0,1-t*t));
+  const upper=.405-.008*Math.exp(-Math.pow((ax-.22)/.15,2))+.008*ax;
+  const lower=.405+.012*Math.sqrt(Math.max(0,1-t*t));
   features.push({x,y:upper,z:depth(x,upper)+.075,r:.62+rand()*.48,phase:rand()*6.28,kind:"upperLip",t});
   features.push({x,y:lower,z:depth(x,lower)+.075,r:.62+rand()*.48,phase:rand()*6.28,kind:"lowerLip",t});
  }
@@ -843,7 +843,7 @@ function initEntityVisual(){
   const target=palettes[emotion]||palettes.neutral;
   zoom=mix(zoom,targetZoom,.22);canvas.dataset.zoom=zoom.toFixed(3);canvas.dataset.yaw=yaw.toFixed(3);
   canvas.dataset.eyeScreenY=(cy-.285*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.41*scale).toFixed(2);canvas.dataset.faceAnatomy="upright-v2";canvas.dataset.emotion=emotion;
-  palette.a=palette.a.map((v,i)=>mix(v,target.a[i],.065));palette.b=palette.b.map((v,i)=>mix(v,target.b[i],.065));palette.c=palette.c.map((v,i)=>mix(v,target.c[i],.065));
+  palette.a=palette.a.map((v,i)=>mix(v,target.a[i],.12));palette.b=palette.b.map((v,i)=>mix(v,target.b[i],.12));palette.c=palette.c.map((v,i)=>mix(v,target.c[i],.12));
   yaw+=(targetYaw-yaw)*(gaze.inside?.22:.07);pitch+=(targetPitch-pitch)*.18;rotation+=.00010;pulse*=.91;
   if(now-lastBlink>4200+Math.sin(now*.0006)*420){blink=1;lastBlink=now}blink=Math.max(0,blink-.13);
   const joy=emotion==="joy"?.18:emotion==="empathy"?.07:emotion==="sad"?-.12:0;
@@ -870,8 +870,8 @@ function initEntityVisual(){
    if(p.kind==="pupil"){const eyeScale=1-blink*.96;x+=clamp(gaze.x,-1,1)*scale*.018;y=cy+(p.y+pitch)*scale*eyeScale+clamp(gaze.y,-1,1)*scale*.010;alpha=.82*eyeScale;color=palette.a}
    if(p.kind==="brow"){const lift=emotion==="surprise"?.055:emotion==="anger"?-.045:emotion==="sad"&&p.t<.5?.035:0;y=cy+(p.y+pitch+lift)*scale;alpha=.72;color=palette.c}
    if(p.kind==="nose"||p.kind==="nostril"){alpha=.72;color=palette.b}
-   if(p.kind==="upperLip"){y+=mouth.smile*scale*.035-mouth.open*scale*.34;alpha=.98;color=palette.c}
-   if(p.kind==="lowerLip"){y+=mouth.smile*scale*-.025+mouth.open*scale*.58;alpha=.98;color=palette.a}
+   if(p.kind==="upperLip"){y-=mouth.smile*scale*.035*Math.abs(p.t)+mouth.open*scale*.30*(1-Math.abs(p.t));alpha=.98;color=palette.c}
+   if(p.kind==="lowerLip"){y-=mouth.smile*scale*.030*Math.abs(p.t);y+=mouth.open*scale*.48*(1-Math.abs(p.t));alpha=.98;color=palette.a}
    dot(x,y,r,alpha,color);
   }
   const projected=neck.map(p=>{const q=project(p,cx,cy,scale);q.x+=Math.sin(now*.0007+p.phase)*p.drift*scale;q.y+=Math.cos(now*.0006+p.phase)*p.drift*scale;return q});
