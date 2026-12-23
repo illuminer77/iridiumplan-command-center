@@ -559,71 +559,87 @@ function bindCoraStudio(){
 function initEntityVisual(){
  const canvas=document.getElementById("entityCgi");if(!canvas||canvas.dataset.ready==="1")return;
  const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!ctx)return;canvas.dataset.ready="1";
- const host=canvas.parentElement||canvas,compact=matchMedia("(max-width:900px)").matches,points=[],details=[],lips=[];
- let w=1,h=1,dpr=1,last=0,raf=0,observer,yaw=0,tyaw=0,pitch=0,tpitch=0,rotation=0,pulse=0,blink=0,lastBlink=0;
- let gaze={x:0,y:0,inside:false},morph={smile:0,brow:0,open:0,eyes:1};
- const palettes={neutral:{a:[142,205,255],b:[177,158,255]},joy:{a:[255,205,137],b:[119,236,215]},sad:{a:[105,165,255],b:[133,146,238]},empathy:{a:[194,165,255],b:[127,211,255]},anger:{a:[255,126,133],b:[255,185,120]},surprise:{a:[220,180,255],b:[117,232,255]},focus:{a:[117,229,224],b:[133,169,255]}};
- let pal={a:[142,205,255],b:[177,158,255]};
- const rand=(()=>{let q=771903;return()=>{q=(q*1664525+1013904223)>>>0;return q/4294967296}})(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
- const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
- const widthAt=y=>.64+.24*smooth(-.98,.32,y)+.035*Math.exp(-1*(((y+.05)/.34)**2));
- const inside=(x,y)=>y> -1.12&&y<1.12&&Math.abs(x)<widthAt(y)*Math.sqrt(Math.max(.02,1-(y/1.18)**2));
- const g=(x,y,cx,cy,sx,sy)=>Math.exp(-1.6*(((x-cx)/sx)**2+((y-cy)/sy)**2));
- const surface=(x,y)=>{
-  const width=widthAt(y);let z=Math.sqrt(Math.max(0,1-(x/width)**2-(y/1.2)**2))*.39;
-  z+=.115*g(x,y,0,.03,.095,.43)+.16*g(x,y,0,-.17,.145,.12)+.075*g(x,y,0,-.28,.19,.09);
-  z+=.055*g(x,y,-.31,-.13,.22,.24)+.055*g(x,y,.31,-.13,.22,.24)+.035*g(x,y,-.29,.40,.25,.10)+.035*g(x,y,.29,.40,.25,.10);
-  z-=.075*g(x,y,-.285,.245,.19,.115)+.075*g(x,y,.285,.245,.19,.115)+.045*g(x,y,0,-.48,.24,.065);
-  return z+.035*g(x,y,0,-.76,.25,.17);
+ const host=canvas.parentElement||canvas,compact=matchMedia("(max-width:900px)").matches,head=[],features=[],web=[],links=[];
+ let w=1,h=1,dpr=1,raf=0,observer,last=0,yaw=0,tyaw=0,pitch=0,tpitch=0,turn=0,pulse=0,blink=0,lastBlink=0;
+ let gaze={x:0,y:0,inside:false},mouth={open:0,smile:0};
+ const palettes={neutral:{a:[183,218,255],b:[91,145,255]},joy:{a:[255,220,170],b:[106,222,255]},sad:{a:[132,166,255],b:[110,116,232]},empathy:{a:[205,183,255],b:[116,194,255]},anger:{a:[255,137,153],b:[255,183,120]},surprise:{a:[226,205,255],b:[113,225,255]},focus:{a:[135,235,229],b:[110,157,255]}};
+ let pal={a:[183,218,255],b:[91,145,255]};
+ const rand=(()=>{let q=912731;return()=>{q=(q*1664525+1013904223)>>>0;return q/4294967296}})(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
+ const gauss=(x,y,cx,cy,sx,sy)=>Math.exp(-1.7*(((x-cx)/sx)**2+((y-cy)/sy)**2));
+ const contour=y=>.52+.19*Math.exp(-((y+.38)/.52)**2)-.13*Math.max(0,y+.15);
+ const inside=(x,y)=>y> -1.12&&y<.83&&Math.abs(x)<contour(y)*Math.sqrt(Math.max(.02,1-(y/1.2)**2));
+ const depth=(x,y)=>{
+  let z=.28*Math.sqrt(Math.max(0,1-(x/Math.max(.1,contour(y)))**2-(y/1.2)**2));
+  z+=.17*gauss(x,y,0,-.02,.085,.36)+.18*gauss(x,y,0,-.19,.13,.11);
+  z+=.07*gauss(x,y,-.29,-.03,.18,.22)+.07*gauss(x,y,.29,-.03,.18,.22);
+  z-=.11*gauss(x,y,-.235,-.19,.17,.10)+.11*gauss(x,y,.235,-.19,.17,.10);
+  z-=.035*gauss(x,y,0,.24,.21,.07);
+  return z;
  };
- const step=compact?.019:.0145;
- for(let y=-1.105;y<=1.105;y+=step)for(let x=-.88;x<=.88;x+=step)if(inside(x,y)){
-  const eye=Math.max(g(x,y,-.285,.245,.19,.105),g(x,y,.285,.245,.19,.105)),brow=Math.max(g(x,y,-.29,.405,.22,.065),g(x,y,.29,.405,.22,.065)),lip=g(x,y,0,-.49,.23,.06);
-  if(rand()<.58+eye*.55+brow*.26+lip*.32+rand()*.46)points.push({x,y,z:surface(x,y),size:.48+rand()*.88,phase:rand()*6.28,seed:rand()*6.28});
+ const spacing=compact?.019:.014;
+ for(let y=-1.09;y<.76;y+=spacing)for(let x=-.66;x<=.66;x+=spacing){
+  if(!inside(x,y))continue;
+  const sockets=Math.max(gauss(x,y,-.235,-.19,.18,.105),gauss(x,y,.235,-.19,.18,.105));
+  const nose=gauss(x,y,0,-.02,.075,.29),cheek=Math.max(gauss(x,y,-.34,.04,.12,.19),gauss(x,y,.34,.04,.12,.19));
+  const mouth=gauss(x,y,0,.25,.20,.065);
+  const density=.62+sockets*.23+nose*.08+cheek*.1+mouth*.08;
+  if(rand()<density)head.push({x,y,z:depth(x,y),r:.48+rand()*.78,phase:rand()*6.28,seed:rand()*6.28});
  }
- const add=(fn,n,size,depth=.02)=>{for(let i=0;i<n;i++){const p=fn(i/(n-1));details.push({x:p[0],y:p[1],z:surface(p[0],p[1])+depth,size:size*(.72+rand()*.58),phase:rand()*6.28})}};
+ // Facial structure is formed by particle density and depth, never drawn as cartoon outlines.
  for(const side of [-1,1]){
-  add(t=>[side*(.16+.255*t),.245+.042*Math.sin(t*Math.PI)],34,.78,.024);
-  add(t=>[side*(.17+.245*t),.405+.048*Math.sin(t*Math.PI)],27,.66,.012);
-  for(let i=0;i<36;i++){const an=rand()*Math.PI*2,r=Math.sqrt(rand()),x=side*.285+Math.cos(an)*r*.078,y=.245+Math.sin(an)*r*.031;details.push({x,y,z:surface(x,y)+.034,size:.45+rand()*.68,phase:rand()*6.28,eye:1})}
+  for(let i=0;i<42;i++){const t=i/41,x=side*(.12+t*.245),y=-.19+.035*Math.sin(t*Math.PI);features.push({x,y,z:depth(x,y)+.018,r:.42+rand()*.48,phase:rand()*6.28,kind:"brow"})}
+  for(let i=0;i<56;i++){const t=i/55,an=rand()*Math.PI*2,rr=Math.sqrt(rand()),x=side*.235+Math.cos(an)*rr*.085,y=-.19+Math.sin(an)*rr*.034;features.push({x,y,z:depth(x,y)+.028,r:.45+rand()*.55,phase:rand()*6.28,kind:"eye"})}
  }
- add(t=>[Math.sin(t*Math.PI)*.035,-.015-t*.30],25,.68,.027);
- add(t=>[-.095+t*.19,-.17-.035*Math.sin(t*Math.PI)],20,.7,.035);
- for(let i=0;i<58;i++){const t=i/57;lips.push({t,upper:true,size:.62+rand()*.35});lips.push({t,upper:false,size:.62+rand()*.35})}
+ for(let i=0;i<44;i++){const t=i/43,x=Math.sin(t*Math.PI)*.035,y=-.34+t*.48;features.push({x,y,z:depth(x,y)+.025,r:.42+rand()*.52,phase:rand()*6.28,kind:"nose"})}
+ // Fine particle lips remain understated; the audio waveform changes their aperture.
+ for(let i=0;i<66;i++){const t=i/65,x=(t-.5)*.34,arc=Math.sin(t*Math.PI);features.push({x,y:.255-.018*arc,z:depth(x,.255)+.035,r:.48+rand()*.42,phase:rand()*6.28,kind:"lip",t})}
+ // The neck dissolves into a connected field of drifting nodes and filaments.
+ const nodes=[];const count=compact?155:245;
+ for(let i=0;i<count;i++){
+  const t=rand(),y=.36+t*1.12,width=.20+.19*t;
+  const x=(rand()*2-1)*width;
+  const z=(rand()-.5)*.28;
+  const n={x,y,z,r:.45+rand()*1.05,phase:rand()*6.28,drift:.006+rand()*.018};
+  nodes.push(n);
+ }
+ for(let i=0;i<nodes.length;i++){
+  const p=nodes[i],near=[];
+  for(let j=0;j<nodes.length;j++){if(i===j)continue;const q=nodes[j],dx=p.x-q.x,dy=p.y-q.y,dz=p.z-q.z,d=dx*dx+dy*dy+dz*dz;if(d<.032)near.push({j,d})}
+  near.sort((a,b)=>a.d-b.d);for(const q of near.slice(0,2))if(q.j>i&&rand()<.72)links.push([i,q.j]);
+ }
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(compact?1.35:1.65,devicePixelRatio||1);const pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}}
- const project=(p,now,cx,cy,scale)=>{const an=yaw+rotation,x=p.x*Math.cos(an)-p.z*Math.sin(an),z=p.x*Math.sin(an)+p.z*Math.cos(an),pers=2.8/(2.8+z*.2);return{x:cx+x*scale*pers,y:cy-(p.y+pitch)*scale*pers,z,size:p.size*pers}};
- const dot=(x,y,r,alpha,color)=>{ctx.fillStyle="rgba("+color[0]+","+color[1]+","+color[2]+","+alpha+")";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()};
- function pointerMove(e){const r=canvas.getBoundingClientRect();gaze.x=(e.clientX-r.left)/r.width*2-1;gaze.y=(e.clientY-r.top)/r.height*2-1;gaze.inside=true;tyaw=clamp(gaze.x*.2,-.22,.22);tpitch=clamp(gaze.y*.12,-.12,.12)}
+ const project=(p,cx,cy,scale,now)=>{const a=yaw+turn+Math.sin(now*.00032+p.phase)*.012,x=p.x*Math.cos(a)-p.z*Math.sin(a),z=p.x*Math.sin(a)+p.z*Math.cos(a),pers=2.7/(2.7+z*.18);return{x:cx+x*scale*pers,y:cy-(p.y+pitch)*scale*pers,z,size:p.r*pers}};
+ const dot=(x,y,r,alpha,color)=>{ctx.fillStyle="rgba("+color[0]+","+color[1]+","+color[2]+","+alpha+")";ctx.beginPath();ctx.arc(x,y,Math.max(.35,r),0,Math.PI*2);ctx.fill()};
+ function pointerMove(e){const r=canvas.getBoundingClientRect();gaze.x=(e.clientX-r.left)/r.width*2-1;gaze.y=(e.clientY-r.top)/r.height*2-1;gaze.inside=true;tyaw=clamp(gaze.x*.16,-.16,.16);tpitch=clamp(gaze.y*.10,-.1,.1)}
  function pointerLeave(){gaze.inside=false;tyaw=tpitch=0}
  function pointerDown(e){pointerMove(e);pulse=1;canvas.dataset.touchX=gaze.x;canvas.dataset.touchY=gaze.y;setCharacterState("listening","لمس تو را حس کردم");setTimeout(()=>{if(document.body.dataset.characterState==="listening")setCharacterState("ready")},650)}
  canvas.addEventListener("pointermove",pointerMove,{passive:true});canvas.addEventListener("pointerleave",pointerLeave,{passive:true});canvas.addEventListener("pointerdown",pointerDown,{passive:true});
  function draw(now){
   if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(draw);if(document.hidden||now-last<16)return;last=now;
   resize();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const cx=w*.5,cy=h*.49,scale=Math.min(w*.53,h*.49),state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening",thinking=state==="thinking",target=palettes[emotion]||palettes.neutral;
-  pal.a=pal.a.map((v,i)=>mix(v,target.a[i],.11));pal.b=pal.b.map((v,i)=>mix(v,target.b[i],.11));
-  yaw+=(tyaw-yaw)*(gaze.inside?.16:.085);pitch+=(tpitch-pitch)*.12;rotation+=.00016;pulse*=.91;
-  if(now-lastBlink>3200+Math.sin(now*.0008)*450){blink=1;lastBlink=now}blink=Math.max(0,blink-.17);
-  morph.smile=mix(morph.smile,emotion==="joy"?.9:emotion==="empathy"?.28:emotion==="sad"?-.55:emotion==="anger"?-.22:0,.12);
-  morph.brow=mix(morph.brow,emotion==="surprise"?.85:emotion==="sad"?-.35:emotion==="anger"?-.65:thinking?.14:0,.13);
-  morph.open=mix(morph.open,emotion==="surprise"?.72:listening?.12:0,.14);
-  morph.eyes=mix(morph.eyes,clamp((listening?1.12:1)+(emotion==="surprise"?.38:emotion==="sad"?-.12:0),.72,1.42),.14);
+  const cx=w*.5,scale=Math.min(w*.61,h*.47),cy=h*.43,state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening",thinking=state==="thinking",target=palettes[emotion]||palettes.neutral;
+  pal.a=pal.a.map((v,i)=>mix(v,target.a[i],.075));pal.b=pal.b.map((v,i)=>mix(v,target.b[i],.075));
+  yaw+=(tyaw-yaw)*(gaze.inside?.12:.055);pitch+=(tpitch-pitch)*.09;turn+=.00011;pulse*=.91;
+  if(now-lastBlink>3900+Math.sin(now*.0007)*600){blink=1;lastBlink=now}blink=Math.max(0,blink-.13);
+  const targetSmile=emotion==="joy"?.28:emotion==="sad"?-.22:emotion==="empathy"?.10:0;
+  mouth.smile=mix(mouth.smile,targetSmile,.07);
   let audio=clamp(Number(window.__iridiumVoiceLevel)||0,0,1);
   if(window.__iridiumVoiceAnalyser&&window.__iridiumVoiceBuffer){const an=window.__iridiumVoiceAnalyser,d=window.__iridiumVoiceBuffer;an.getByteTimeDomainData(d);let sum=0;for(let i=0;i<d.length;i++){const v=(d[i]-128)/128;sum+=v*v}audio=clamp(Math.sqrt(sum/d.length)*4.2,0,1);window.__iridiumVoiceLevel=audio}
-  const aura=ctx.createRadialGradient(cx,cy,scale*.06,cx,cy,scale*1.04);aura.addColorStop(0,"rgba("+pal.a.join(",")+",.13)");aura.addColorStop(.5,"rgba("+pal.b.join(",")+",.06)");aura.addColorStop(1,"rgba(4,7,20,0)");ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
-  for(const p of points){const q=project(p,now,cx,cy,scale),tw=.78+.22*Math.sin(now*.0014+p.phase);dot(q.x,q.y,q.size*(.78+pulse*.25),(.2+clamp((q.z+1)/2,0,1)*.62)*tw,p.phase%2?pal.a:pal.b)}
-  for(const p of details){const q=project(p,now,cx,cy,scale);dot(q.x,q.y,q.size*(p.eye?1.1:1),p.eye?.88:.64,p.eye?pal.a:pal.b)}
-  const mouthY=cy+.49*scale,mouthWidth=scale*.205,open=speaking?.018+audio*.095+Math.abs(Math.sin(now*.016))*.012:morph.open*.055;
-  for(const p of lips){const x=(p.t-.5)*2,curve=Math.sin(p.t*Math.PI),smile=morph.smile,base=mouthY-smile*curve*.082*scale+(smile<0?-smile*curve*.04*scale:0),yy=p.upper?base-curve*(.012+open*.10)*scale:base+curve*(.020+open)*scale;dot(cx+x*mouthWidth,yy,Math.max(.7,p.size*(.72+curve*.42)),.72+curve*.2,p.upper?pal.a:pal.b)}
-  if(open>.045)for(let i=0;i<18;i++){const t=i/17;dot(cx+(t-.5)*mouthWidth*1.25,mouthY+Math.sin(t*Math.PI)*open*scale*.43,Math.max(.65,scale*.0028),.38,pal.b)}
-  const gx=gaze.inside?clamp(gaze.x*.025,-.025,.025):thinking?-.012:0,gy=gaze.inside?clamp(gaze.y*.012,-.012,.012):0,eyeOpen=clamp((.78+morph.eyes*.18)*(1-blink*.96),.035,1.25);
-  for(const side of [-1,1]){const ex=cx+side*.285*scale,ey=cy-.245*scale,ix=ex+gx*scale,iy=ey+gy*scale,ir=scale*.025*eyeOpen;
-   for(let i=0;i<22;i++){const an=i/22*Math.PI*2;dot(ix+Math.cos(an)*ir,iy+Math.sin(an)*ir*.55,Math.max(.55,scale*.0028),.76,pal.b)}
-   dot(ix,iy,Math.max(.9,scale*.006),.98,pal.a);
-   for(let i=0;i<25;i++){const t=i/24,x=(t-.5)*scale*.17,arc=Math.sin(t*Math.PI);dot(ex+x,ey-arc*scale*.027*eyeOpen,Math.max(.6,scale*.0028),.55,pal.a);dot(ex+x,ey+arc*scale*.020*eyeOpen,Math.max(.55,scale*.0023),.34,pal.b)}
-   const by=ey-scale*(.095+morph.brow*.025);for(let i=0;i<20;i++){const t=i/19,x=(t-.5)*scale*.20,arch=Math.sin(t*Math.PI);dot(ex+x,by-arch*scale*.018+side*(t-.5)*morph.brow*.035*scale,Math.max(.55,scale*.0027),.48,pal.b)}
+  mouth.open=mix(mouth.open,speaking?.018+audio*.14+(audio>.04?Math.sin(now*.022)*.012:0):listening?.018:0,.34);
+  const aura=ctx.createRadialGradient(cx,cy,scale*.05,cx,cy,scale*1.12);aura.addColorStop(0,"rgba("+pal.a.join(",")+",.105)");aura.addColorStop(.52,"rgba("+pal.b.join(",")+",.045)");aura.addColorStop(1,"rgba(4,7,20,0)");ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
+  // soft atmospheric volume behind the particle sculpture
+  const halo=ctx.createRadialGradient(cx,cy-scale*.23,scale*.04,cx,cy-scale*.08,scale*.74);halo.addColorStop(0,"rgba(100,155,255,.075)");halo.addColorStop(1,"rgba(20,35,75,0)");ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);
+  for(const p of head){const q=project(p,cx,cy,scale,now),tw=.78+.22*Math.sin(now*.0015+p.phase),socket=Math.max(gauss(p.x,p.y,-.235,-.19,.17,.10),gauss(p.x,p.y,.235,-.19,.17,.10)),shade=.60-socket*.40;dot(q.x,q.y,q.size*(.72+Math.sin(now*.001+p.seed)*.08),shade*tw,p.phase%2?pal.a:pal.b)}
+  for(const p of features){const q=project(p,cx,cy,scale,now);let yy=q.y,alpha=.52,r=q.size;
+   if(p.kind==="eye"){const eyeScale=1-blink*.94;yy=cy-(p.y+pitch)*scale*eyeScale;alpha=.60*eyeScale}
+   if(p.kind==="lip"){const curve=Math.sin(p.t*Math.PI);yy-=curve*mouth.smile*scale*.035;if(p.t>.12&&p.t<.88)yy+=(p.t<.5?-1:1)*curve*mouth.open*scale*.20;alpha=.66}
+   dot(q.x,yy,r,alpha,p.kind==="eye"||p.kind==="brow"?pal.a:pal.b);
   }
-  if(pulse>.025){const tx=cx+Number(canvas.dataset.touchX||0)*scale,ty=cy-Number(canvas.dataset.touchY||0)*scale;ctx.beginPath();ctx.arc(tx,ty,(1-pulse)*scale*.26,0,Math.PI*2);ctx.strokeStyle="rgba("+pal.a.join(",")+", "+(pulse*.22)+")";ctx.lineWidth=1;ctx.stroke()}
+  const projected=nodes.map((p,i)=>{const q=project(p,cx,cy,scale,now);q.x+=Math.sin(now*.0007+p.phase)*p.drift*scale;q.y+=Math.cos(now*.0006+p.phase)*p.drift*scale;return q});
+  ctx.lineWidth=Math.max(.45,scale*.0011);
+  for(const [i,j] of links){const p=projected[i],q=projected[j],alpha=.10+(.12*(Math.sin(now*.001+p.x*.03)+1));ctx.strokeStyle="rgba("+pal.b.join(",")+","+alpha+")";ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()}
+  for(let i=0;i<nodes.length;i++){const q=projected[i],f=.35+.35*(.5+.5*Math.sin(now*.0012+nodes[i].phase));dot(q.x,q.y,q.size,f,i%3?pal.b:pal.a)}
+  if(pulse>.025){const tx=cx+Number(canvas.dataset.touchX||0)*scale,ty=cy-Number(canvas.dataset.touchY||0)*scale;ctx.beginPath();ctx.arc(tx,ty,(1-pulse)*scale*.25,0,Math.PI*2);ctx.strokeStyle="rgba("+pal.a.join(",")+","+(pulse*.22)+")";ctx.lineWidth=1;ctx.stroke()}
  }
  observer=new ResizeObserver(resize);observer.observe(host);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!raf)raf=requestAnimationFrame(draw)});resize();raf=requestAnimationFrame(draw);
 }
