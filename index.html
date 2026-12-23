@@ -890,6 +890,7 @@ function initEntityVisual(){
   const x=referenceBytes[i]/255*2.30-1.15,y=referenceBytes[i+1]/255*2.90-1.10,light=referenceBytes[i+2]/255;
   if(inside(x,y)&&light>.025){const base={x,y,z:(depth(x,y)||0)+(light-.45)*.10,r:.58+light*.82,phase:rand()*6.28,seed:light,intensity:light};head.push(base);head.push({...base,x:x+(rand()-.5)*.009,y:y+(rand()-.5)*.009,z:base.z+(rand()-.5)*.025,r:base.r*.78,phase:rand()*6.28});}
  }
+ canvas.dataset.referenceParticles=String(head.length);
  // Deep-set almond eyes, subtle brows and small irises: no cartoon eye rings.
  for(const side of [-1,1]){
   for(let i=0;i<42;i++){
