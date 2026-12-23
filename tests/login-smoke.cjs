@@ -119,10 +119,11 @@ const server = http.createServer((req, res) => {
       source: c.dataset.faceSource,
       iterations: Number(c.dataset.designIterations),
       referenceParticles: Number(c.dataset.referenceParticles),
+      facialFeatures: Number(c.dataset.facialFeatureParticles),
       eyes: Number(c.dataset.eyeScreenY),
       mouth: Number(c.dataset.mouthScreenY)
     }));
-    if (anatomy.marker !== "reference-depth-webgl" || anatomy.source !== "approved-iridium-portrait" || anatomy.iterations !== 40 || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 5000) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
+    if (anatomy.marker !== "reference-depth-webgl" || anatomy.source !== "approved-iridium-portrait" || anatomy.iterations !== 40 || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 5000 || anatomy.facialFeatures < 300) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
     const voiceWorkerSource = fs.readFileSync(path.join(__dirname, "..", "voice", "tiny-ava-worker.js"), "utf8");
     if (!voiceWorkerSource.includes("caches.open(CACHE_NAME)") || !voiceWorkerSource.includes("store.match(url)") || !voiceWorkerSource.includes("store.put(url")) {
       throw new Error("Offline TTS persistent cache path is missing");
