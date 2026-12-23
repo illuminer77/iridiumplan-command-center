@@ -861,7 +861,7 @@ function initEntityVisual(){
   z+=.045*gauss(x,y,0,.43,.20,.075);
   return z;
  };
- const spacing=compact?.026:.0225;
+ const spacing=compact?.023:.0205;
  for(let y=-1.13;y<.86;y+=spacing)for(let x=-.72;x<=.72;x+=spacing){
   if(!inside(x,y))continue;
   const sockets=Math.max(gauss(x,y,-.265,-.385,.18,.12),gauss(x,y,.265,-.385,.18,.12));
@@ -882,20 +882,20 @@ function initEntityVisual(){
   for(let i=0;i<42;i++){
    const t=i/41,x=side*(.265+(t-.5)*.205),arch=Math.sin(t*Math.PI);
    const upper=-.385-.030*arch,lower=-.385+.020*arch;
-   features.push({x,y:upper,z:depth(x,upper)+.050,r:.46+rand()*.42,phase:rand()*6.28,kind:"eyeUpper",side,t});
-   features.push({x,y:lower,z:depth(x,lower)+.050,r:.38+rand()*.36,phase:rand()*6.28,kind:"eyeLower",side,t});
+   features.push({x,y:upper,z:depth(x,upper)+.050,r:.72+rand()*.48,phase:rand()*6.28,kind:"eyeUpper",side,t});
+   features.push({x,y:lower,z:depth(x,lower)+.050,r:.62+rand()*.42,phase:rand()*6.28,kind:"eyeLower",side,t});
   }
   for(let i=0;i<30;i++){
    const t=i/29,x=side*(.14+t*.255),y=-.525-.040*Math.sin(t*Math.PI);
-   features.push({x,y,z:depth(x,y)+.045,r:.48+rand()*.42,phase:rand()*6.28,kind:"brow",side,t});
+   features.push({x,y,z:depth(x,y)+.045,r:.72+rand()*.50,phase:rand()*6.28,kind:"brow",side,t});
   }
   for(let i=0;i<24;i++){
    const t=i/24*Math.PI*2,x=side*.265+Math.cos(t)*.030,y=-.385+Math.sin(t)*.024;
-   features.push({x,y,z:depth(x,y)+.062,r:.36+rand()*.35,phase:rand()*6.28,kind:"iris",side,t});
+   features.push({x,y,z:depth(x,y)+.062,r:.68+rand()*.48,phase:rand()*6.28,kind:"iris",side,t});
   }
   for(let i=0;i<7;i++){
    const x=side*.265+(rand()-.5)*.012,y=-.385+(rand()-.5)*.012;
-   features.push({x,y,z:depth(x,y)+.075,r:.48+rand()*.34,phase:rand()*6.28,kind:"pupil",side});
+   features.push({x,y,z:depth(x,y)+.075,r:.82+rand()*.50,phase:rand()*6.28,kind:"pupil",side});
   }
   for(let i=0;i<14;i++){
    const x=side*(.052+i*.002),y=.205+(i%3)*.008;
@@ -911,8 +911,8 @@ function initEntityVisual(){
   const t=-1+i/75*2,ax=Math.abs(t),x=t*.195;
   const upper=.405-.008*Math.exp(-Math.pow((ax-.22)/.15,2))+.008*ax;
   const lower=.405+.012*Math.sqrt(Math.max(0,1-t*t));
-  features.push({x,y:upper,z:depth(x,upper)+.075,r:.62+rand()*.48,phase:rand()*6.28,kind:"upperLip",t});
-  features.push({x,y:lower,z:depth(x,lower)+.075,r:.62+rand()*.48,phase:rand()*6.28,kind:"lowerLip",t});
+  features.push({x,y:upper,z:depth(x,upper)+.075,r:.78+rand()*.48,phase:rand()*6.28,kind:"upperLip",t});
+  features.push({x,y:lower,z:depth(x,lower)+.075,r:.78+rand()*.48,phase:rand()*6.28,kind:"lowerLip",t});
  }
  // Neck and shoulder particles taper out from the jaw; no floating globe.
  for(let i=0;i<(compact?180:260);i++){
@@ -970,7 +970,7 @@ function initEntityVisual(){
   if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}
   raf=requestAnimationFrame(draw);if(document.hidden||now-last<16)return;last=now;resize();
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const cx=w*.5,scale=Math.min(w*.62,h*.40)*zoom,cy=h*.55;
+  const cx=w*.5,scale=Math.min(w*.57,h*.385)*zoom,cy=h*.535;
   const state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening";
   const target=palettes[emotion]||palettes.neutral;
   zoom=mix(zoom,targetZoom,.22);canvas.dataset.zoom=zoom.toFixed(3);canvas.dataset.yaw=yaw.toFixed(3);
@@ -995,20 +995,20 @@ function initEntityVisual(){
   for(const p of head){
    const q=project(p,cx,cy,scale);
    // Continuous 3D particle flow: orbital depth drift, not a flat static point map.
-   const wave=now*.00115+p.phase+p.y*2.7;
-   q.x+=Math.sin(wave)*scale*.008+Math.sin(now*.00038+p.seed*9)*scale*.004;
-   q.y+=Math.cos(wave*.83)*scale*.006;
+   const wave=now*.00155+p.phase+p.y*3.1;
+   q.x+=Math.sin(wave)*scale*.011+Math.sin(now*.00038+p.seed*9)*scale*.006;
+   q.y+=Math.cos(wave*.83)*scale*.008;
    q.z+=Math.sin(now*.00072+p.phase)*.045;
-   const tw=.78+.22*Math.sin(now*.0012+p.phase),depthAlpha=.25+clamp((q.z+.65)/1.3,0,1)*.52;
-   const light=p.intensity??.52;dot(q.x,q.y,q.size*(.82+light*.38),depthAlpha*tw*(.72+light*.42),light>.78?palette.c:(p.seed%3?palette.a:palette.b));
+   const tw=.72+.28*Math.sin(now*.0015+p.phase),depthAlpha=.32+clamp((q.z+.65)/1.3,0,1)*.58;
+   const light=p.intensity??.52;dot(q.x,q.y,q.size*(.92+light*.48),depthAlpha*tw*(.82+light*.52),light>.78?palette.c:(p.seed%3?palette.a:palette.b));
   }
   for(const p of features){
    const q=project(p,cx,cy,scale);let x=q.x,y=q.y,alpha=.72,r=q.size,color=palette.c;
-   if(p.kind==="eyeUpper"||p.kind==="eyeLower"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=(p.kind==="eyeUpper"?.78:.58)*eyeScale;color=palette.c}
-   if(p.kind==="iris"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=.9*eyeScale;color=palette.c}
-   if(p.kind==="pupil"){const eyeScale=1-blink*.96;x+=clamp(gaze.x,-1,1)*scale*.018;y=cy+(p.y+pitch)*scale*eyeScale+clamp(gaze.y,-1,1)*scale*.010;alpha=.82*eyeScale;color=palette.a}
-   if(p.kind==="brow"){const lift=emotion==="surprise"?.055:emotion==="anger"?-.045:emotion==="sad"&&p.t<.5?.035:0;y=cy+(p.y+pitch+lift)*scale;alpha=.72;color=palette.c}
-   if(p.kind==="nose"||p.kind==="nostril"){alpha=.72;color=palette.b}
+   if(p.kind==="eyeUpper"||p.kind==="eyeLower"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=(p.kind==="eyeUpper"?.98:.78)*eyeScale;color=palette.c}
+   if(p.kind==="iris"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=1*eyeScale;color=palette.c}
+   if(p.kind==="pupil"){const eyeScale=1-blink*.96;x+=clamp(gaze.x,-1,1)*scale*.018;y=cy+(p.y+pitch)*scale*eyeScale+clamp(gaze.y,-1,1)*scale*.010;alpha=1*eyeScale;color=palette.a}
+   if(p.kind==="brow"){const lift=emotion==="surprise"?.055:emotion==="anger"?-.045:emotion==="sad"&&p.t<.5?.035:0;y=cy+(p.y+pitch+lift)*scale;alpha=.94;color=palette.c}
+   if(p.kind==="nose"||p.kind==="nostril"){alpha=.90;color=palette.b}
    if(p.kind==="upperLip"){y-=mouth.smile*scale*.035*Math.abs(p.t)+mouth.open*scale*.30*(1-Math.abs(p.t));alpha=.98;color=palette.c}
    if(p.kind==="lowerLip"){y-=mouth.smile*scale*.030*Math.abs(p.t);y+=mouth.open*scale*.48*(1-Math.abs(p.t));alpha=.98;color=palette.a}
    dot(x,y,r,alpha,color);
@@ -1081,7 +1081,7 @@ function fallbackSpeak(text,run){
  if(!voice)throw Error("صدای فارسی دستگاه در دسترس نیست؛ کلید موتور آنلاین را تنظیم کن");
  const chunks=splitSpeechText(text);let index=0;
  const next=()=>{if(run!==speechRun||index>=chunks.length){if(run===speechRun)setCharacterState("ready");return}
- const u=new SpeechSynthesisUtterance(chunks[index++]);u.lang="fa-IR";u.voice=voice;u.rate=.92;u.volume=1;
+ const u=new SpeechSynthesisUtterance(chunks[index++]);u.lang="fa-IR";u.voice=voice;u.rate=1.08;u.volume=1;
  u.onstart=()=>setCharacterState("speaking");u.onend=()=>{if(run===speechRun)next()};u.onerror=()=>{if(run===speechRun)setCharacterState("ready")};window.speechSynthesis.speak(u)};
  window.speechSynthesis.cancel();next();
 }
@@ -1147,7 +1147,7 @@ function fallbackDeviceSpeech(text){
  if(!text||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;
  try{
   window.speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(String(text));u.lang="fa-IR";u.rate=.94;u.pitch=1;
+  const u=new SpeechSynthesisUtterance(String(text));u.lang="fa-IR";u.rate=1.12;u.pitch=1;
   const voices=window.speechSynthesis.getVoices();const fa=voices.find(v=>/^fa([_-]|$)/i.test(v.lang));if(fa)u.voice=fa;
   u.onstart=()=>setCharacterState("speaking");u.onend=()=>{setCharacterState("ready");window.__iridiumVoiceLevel=0};u.onerror=()=>{setCharacterState("ready");tinyAvaStatus("صدای فارسی دستگاه در دسترس نیست.")};
   window.speechSynthesis.speak(u);tinyAvaStatus(fa?"پخش با صدای فارسی دستگاه":"پخش با صدای پیش‌فرض دستگاه؛ صدای فارسی نصب‌شده پیدا نشد.");return true;
@@ -1235,7 +1235,7 @@ async function send(e){e.preventDefault();unlockVoiceAudio();const input=$("prom
 
 let speechQueue=[],speechPumpActive=false,speechStreamFinished=false,speechStreamSession=null,speechStreamRun=0,speechStreamRemainder="",speechFirstFastFallback=false;
 function beginSpeechStream(session){speechQueue=[];speechStreamRemainder="";speechPumpActive=false;speechStreamFinished=false;speechStreamSession=session;speechFirstFastFallback=false;speechStreamRun++;for(const src of tinyAvaSources){try{src.stop()}catch(e){}}tinyAvaSources=[];tinyAvaNext=0;setCharacterState("thinking")}
-function takeSpeechUnits(flush){const out=[];let m;const re=/^([\s\S]*?[.!?؟؛،…]+(?:\s+|$))/;while((m=speechStreamRemainder.match(re))){const unit=m[1].trim();speechStreamRemainder=speechStreamRemainder.slice(m[1].length);if(unit)out.push(unit)}if(!flush&&!out.length&&speechStreamRemainder.length>=42){let cut=speechStreamRemainder.lastIndexOf(" ",58);if(cut<30)cut=42;const unit=speechStreamRemainder.slice(0,cut).trim();speechStreamRemainder=speechStreamRemainder.slice(cut).trimStart();if(unit)out.push(unit)}if(flush&&speechStreamRemainder.trim()){let rest=speechStreamRemainder.trim();speechStreamRemainder="";while(rest.length>650){let cut=Math.max(rest.lastIndexOf(" ",650),rest.lastIndexOf("،",650));if(cut<160)cut=650;out.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim()}if(rest)out.push(rest)}return out}
+function takeSpeechUnits(flush){const out=[];let m;const re=/^([\s\S]*?[.!?؟؛،…]+(?:\s+|$))/;while((m=speechStreamRemainder.match(re))){const unit=m[1].trim();speechStreamRemainder=speechStreamRemainder.slice(m[1].length);if(unit)out.push(unit)}if(!flush&&!out.length&&speechStreamRemainder.length>=22){let cut=speechStreamRemainder.lastIndexOf(" ",34);if(cut<16)cut=22;const unit=speechStreamRemainder.slice(0,cut).trim();speechStreamRemainder=speechStreamRemainder.slice(cut).trimStart();if(unit)out.push(unit)}if(flush&&speechStreamRemainder.trim()){let rest=speechStreamRemainder.trim();speechStreamRemainder="";while(rest.length>650){let cut=Math.max(rest.lastIndexOf(" ",650),rest.lastIndexOf("،",650));if(cut<160)cut=650;out.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim()}if(rest)out.push(rest)}return out}
 function queueSpeechUnit(unit){if(!unit)return;if(!speechFirstFastFallback){speechFirstFastFallback=true;const started=fallbackDeviceSpeech(unit);if(started)return}speechQueue.push(unit);pumpSpeechQueue()}
 async function pumpSpeechQueue(){if(speechPumpActive)return;speechPumpActive=true;const run=speechStreamRun;try{while(speechQueue.length&&run===speechStreamRun){const unit=speechQueue.shift();try{const blob=await requestVoiceAudio(unit,speechStreamSession);if(run!==speechStreamRun)break;const ctx=unlockVoiceAudio();if(!ctx)throw Error("AudioContext unavailable");if(ctx.state==="suspended")await ctx.resume();const audio=await ctx.decodeAudioData(await blob.arrayBuffer());if(run!==speechStreamRun)break;const src=ctx.createBufferSource();src.buffer=audio;src.connect(voiceAnalyser||ctx.destination);const at=Math.max(ctx.currentTime+.015,tinyAvaNext);src.start(at);tinyAvaNext=at+audio.duration+.02;tinyAvaSources.push(src);src.onended=()=>{tinyAvaSources=tinyAvaSources.filter(x=>x!==src);if(!speechQueue.length&&speechStreamFinished&&run===speechStreamRun&&!tinyAvaSources.length)setCharacterState("ready")};setCharacterState("speaking")}catch(err){tinyAvaStatus("خطای پخش زنده؛ تغییر به صدای دستگاه: "+err.message);fallbackDeviceSpeech(unit)}}}finally{speechPumpActive=false;if(speechQueue.length&&run===speechStreamRun)pumpSpeechQueue();else if(speechStreamFinished&&run===speechStreamRun&&!tinyAvaSources.length)setCharacterState("ready")}}
 function finishSpeechStream(){speechStreamFinished=true;if(!speechQueue.length&&!speechPumpActive&&!tinyAvaSources.length)setCharacterState("ready");else pumpSpeechQueue()}
