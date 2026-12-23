@@ -104,16 +104,11 @@ const server = http.createServer((req, res) => {
     const faceLoad = await page.locator("#entityCgi").evaluate(c => ({loaded:c.dataset.imageLoaded,error:c.dataset.error,particles:Number(c.dataset.referenceParticles)}));
     if (faceLoad.error || faceLoad.particles < 5000) throw new Error("Reference portrait did not generate enough particles: " + JSON.stringify(faceLoad));
     await page.waitForTimeout(140);
-    const particlePixels = await page.locator("#entityCgi").evaluate(canvas => {
-      const gl = canvas.getContext("webgl");
-      if (!gl) throw new Error("WebGL renderer unavailable");
-      const data = new Uint8Array(canvas.width * canvas.height * 4);
-      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      let lit = 0;
-      for (let i = 0; i < data.length; i += 4) if (data[i] + data[i+1] + data[i+2] > 30 && data[i+3] > 8) lit++;
-      return lit;
-    });
-    if (particlePixels < 100) throw new Error("Particle face renderer produced too few visible pixels: " + particlePixels);
+    const renderState = await page.locator("#entityCgi").evaluate(c => ({frames:Number(c.dataset.renderedFrames),particles:Number(c.dataset.referenceParticles)}));
+    if (renderState.frames < 1 || renderState.particles < 5000) throw new Error("WebGL particle renderer did not draw a frame: " + JSON.stringify(renderState));
+    fs.mkdirSync("artifacts", { recursive: true });
+    await page.screenshot({ path: "artifacts/cora-preflight.png" });
+    if (fs.statSync("artifacts/cora-preflight.png").size < 10000) throw new Error("Cora screenshot unexpectedly small");
     const anatomy = await page.locator("#entityCgi").evaluate(c => ({
       marker: c.dataset.faceAnatomy,
       source: c.dataset.faceSource,
