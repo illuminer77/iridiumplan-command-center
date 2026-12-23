@@ -58,7 +58,7 @@ const EN_LETTERS = {
 const utf8Enc = new TextEncoder();
 const utf8Dec = new TextDecoder("utf-8", { fatal: false });
 
-let g2pEncSess = null, g2pDecSess = null, ttsSess = null, enLex = null;
+let g2pEncSess = null, g2pDecSess = null, ttsSess = null, enLex = null, loadPromise = null;
 let cancelledId = -1;
 
 function sendStatus(text, progress = null) {
@@ -89,7 +89,7 @@ async function fetchBytes(url, label, baseP, spanP) {
   const total = Number(resp.headers.get("content-length")) || 0;
   if (!resp.body || !total) {
     const buf = new Uint8Array(await resp.arrayBuffer());
-    if (store) store.put(url, new Response(buf)).catch(() => {});
+    if (store) { try { await store.put(url, new Response(buf)); } catch (_) {} }
     sendStatus(label, baseP + spanP);
     return buf;
   }
@@ -106,11 +106,14 @@ async function fetchBytes(url, label, baseP, spanP) {
   const out = new Uint8Array(got);
   let off = 0;
   for (const c of chunks) { out.set(c, off); off += c.length; }
-  if (store) store.put(url, new Response(out)).catch(() => {});
+  if (store) { try { await store.put(url, new Response(out)); } catch (_) {} }
   return out;
 }
 
 async function loadAll() {
+ if (ttsSess && g2pEncSess && g2pDecSess && enLex) { postMessage({ type: "ready" }); return; }
+ if (loadPromise) return loadPromise;
+ loadPromise = (async () => {
   if (ttsSess && g2pEncSess && g2pDecSess && enLex) {
     postMessage({ type: "ready" });
     return;
@@ -135,8 +138,10 @@ async function loadAll() {
 
   sendStatus("Ready — all 4 voices loaded locally.", 1.0);
   postMessage({ type: "ready" });
-}
 
+ })();
+ try { await loadPromise; } finally { loadPromise = null; }
+}
 function normalizeText(text) {
   let s = text.normalize("NFC");
   let out = "";
