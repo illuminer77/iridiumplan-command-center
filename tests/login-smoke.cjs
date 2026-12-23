@@ -238,4 +238,4 @@ const server = http.createServer((req, res) => {
     await browser.close();
     server.close();
   }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(error => { try { fs.mkdirSync("artifacts", { recursive: true }); fs.writeFileSync("artifacts/failure.txt", String(error && error.stack || error)); } catch (_) {} console.error(error); process.exitCode = 1; });
