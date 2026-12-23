@@ -1,10 +1,10 @@
 # Cora visual design system — research brief
 
 ## Research basis
-- Chen, Chen & Hsieh (2020), Analysis of Facial Feature Design for 3D Animation Characters, Visual Communication Quarterly. Face aspect ratio, nose length and mouth-corner-to-face-edge distance materially affect perceived character design.
+- Chen, Chen & Hsieh (2020), Analysis of Facial Feature Design for 3D Animation Characters, Visual Communication Quarterly. The study of 332 animated 3D characters identifies face aspect ratio, nose length and mouth-corner-to-face-edge distance as key design variables (https://doi.org/10.1080/15551393.2020.1732218).
 - Giuliana (2022), What is So Special About Contemporary CG Faces?, Topoi. Believability depends on coherent facial form, recognizable features, fine detail and expressive capacity; a face must look, mean and act like a face.
-- Maier et al. (SIGGRAPH Asia 2022), Animatomy. Expression should be driven by anatomically coherent muscle regions rather than disconnected decorative strokes.
-- Codrops / Phantom Studios (2025), Invisible Forces. High-end particle faces use a photograph plus depth map, GPU-friendly point geometry and shader-based motion rather than hand-drawn facial marks.
+- Choi et al. (SIGGRAPH Asia 2022), Animatomy. Expression should be driven by anatomically coherent muscle regions, jaw/eye controls and plausible deformations rather than disconnected decorative strokes (https://www.dgp.toronto.edu/projects/animatomy/).
+- Codrops / Phantom Studios (2025), Invisible Forces. High-end particle faces use a photographic source, depth-driven point geometry and shader-based motion rather than hand-drawn facial marks (https://tympanus.net/codrops/2025/10/22/invisible-forces-creating-a-3d-particle-face-with-webgl/).
 - TU Dortmund, Virtual Faces. Humans are highly sensitive to geometry, texture and animation artifacts in digital faces.
 
 ## Applied decisions
@@ -20,4 +20,4 @@
 ## Skills reviewed
 - Anthropics frontend-design (Apache-2.0): distinctive art direction, intentional palette, typography and non-template visual hierarchy.
 - Anthropics webapp-testing (Apache-2.0): browser screenshots, interaction checks and console-error validation.
-- Vercel web-design-guidelines (public directory listing; reviewed as guidance, not vendored because its repository skill does not declare a redistribution license).
+- Vercel web-design-guidelines (reviewed as guidance, not vendored because its repository skill does not declare a redistribution license).\n- Taste Skill 2.6 (MIT) was reviewed for art direction: one dominant subject, no generic neon/HUD decoration, original visual material, restrained palette and mobile composition. The complete 39 MB tool bundle was not added to the app; the relevant design principles were applied.
