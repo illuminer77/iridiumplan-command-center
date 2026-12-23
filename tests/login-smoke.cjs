@@ -104,9 +104,12 @@ const server = http.createServer((req, res) => {
     const faceLoad = await page.locator("#entityCgi").evaluate(c => ({loaded:c.dataset.imageLoaded,error:c.dataset.error,particles:Number(c.dataset.referenceParticles)}));
     if (faceLoad.error || faceLoad.particles < 5000) throw new Error("Reference portrait did not generate enough particles: " + JSON.stringify(faceLoad));
     const particlePixels = await page.locator("#entityCgi").evaluate(canvas => {
-      const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+      const gl = canvas.getContext("webgl");
+      if (!gl) throw new Error("WebGL renderer unavailable");
+      const data = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, data);
       let lit = 0;
-      for (let i = 3; i < data.length; i += 4) if (data[i] > 8) lit++;
+      for (let i = 0; i < data.length; i += 4) if (data[i] + data[i+1] + data[i+2] > 30 && data[i+3] > 8) lit++;
       return lit;
     });
     if (particlePixels < 100) throw new Error("Particle face renderer produced too few visible pixels: " + particlePixels);
@@ -118,7 +121,7 @@ const server = http.createServer((req, res) => {
       eyes: Number(c.dataset.eyeScreenY),
       mouth: Number(c.dataset.mouthScreenY)
     }));
-    if (anatomy.marker !== "reference-depth-particle" || anatomy.source !== "approved-iridium-portrait" || anatomy.iterations !== 40 || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 5000) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
+    if (anatomy.marker !== "reference-depth-webgl" || anatomy.source !== "approved-iridium-portrait" || anatomy.iterations !== 40 || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 5000) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
     // Forty complete visual tuning passes: render each particle-density/depth/color/glow preset.
     fs.mkdirSync("artifacts/cora-40", { recursive: true });
     for (let iteration = 0; iteration < 40; iteration++) {
