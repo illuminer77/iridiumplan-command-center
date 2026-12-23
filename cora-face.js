@@ -58,7 +58,7 @@ function initEntityVisual(){
  const canvas=document.getElementById("entityCgi");if(!canvas||canvas.dataset.ready==="1")return;
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true,premultipliedAlpha:false,desynchronized:true});
  if(!gl){canvas.dataset.error="webgl-unavailable";initCanvasFallback(canvas,IMAGE);return;}
- canvas.dataset.ready="1";canvas.dataset.faceAnatomy="reference-depth-webgl";
+ canvas.dataset.ready="1";canvas.dataset.initializing="1";canvas.dataset.renderer="webgl-particles";canvas.dataset.faceAnatomy="reference-depth-webgl";
  const compact=matchMedia("(max-width:900px)").matches,host=canvas.parentElement||canvas;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
  const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)};
@@ -185,7 +185,8 @@ function initEntityVisual(){
  const img=new Image();img.onload=()=>{canvas.dataset.imageLoaded="1";try{buildPoints(img)}catch(e){canvas.dataset.error="webgl-build-failed:"+String(e&&e.message||e);console.error("CORA_WEBGL_BUILD_FALLBACK",e);initCanvasFallback(canvas,IMAGE)}};img.onerror=()=>{canvas.dataset.error="reference-image-load-failed";initCanvasFallback(canvas,IMAGE)};img.src=IMAGE;
 }
 window.initEntityVisual=()=>{
- const c=document.getElementById("entityCgi");if(!c)return;
+ const c=document.getElementById("entityCgi");if(!c||c.dataset.initializing==="1"||c.dataset.ready==="1")return;
+ c.dataset.initializing="1";
  try{initEntityVisual()}
  catch(e){
   c.dataset.error="webgl-init-failed:"+String(e&&e.message||e);
@@ -194,7 +195,7 @@ window.initEntityVisual=()=>{
   try{initCanvasFallback(c,IMAGE)}catch(fallbackError){c.dataset.error+=";fallback-failed:"+String(fallbackError&&fallbackError.message||fallbackError);console.error("CORA_FALLBACK_FATAL",fallbackError)}
  }
 };
-const bootCora=()=>{const c=document.getElementById("entityCgi");if(c&&!c.dataset.ready)window.initEntityVisual()};
+const bootCora=()=>{const c=document.getElementById("entityCgi");if(c&&!c.dataset.ready&&c.dataset.initializing!=="1")window.initEntityVisual()};
 bootCora();
 const coraBootObserver=new MutationObserver(bootCora);if(document.documentElement)coraBootObserver.observe(document.documentElement,{childList:true,subtree:true});
 window.addEventListener("pageshow",bootCora,{passive:true});
