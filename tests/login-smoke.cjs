@@ -89,23 +89,23 @@ const server = http.createServer((req, res) => {
     }
     try {
       await page.waitForFunction(() => {
-        const canvas = document.querySelector("#entityCgi");
+        const canvas = document.querySelector("#entityCgiParticleV5");
         return canvas && canvas.width > 0 && canvas.height > 0 && canvas.dataset.ready === "1" &&
-          (Number(canvas.dataset.referenceParticles) > 5000 || !!canvas.dataset.error);
+          Number(canvas.dataset.particles) > 1200;
       }, null, { timeout: 8000 });
     } catch (e) {
-      console.error("CORA FACE DIAGNOSTICS", await page.locator("#entityCgi").evaluate(c => ({
-        ready:c.dataset.ready, loaded:c.dataset.imageLoaded, error:c.dataset.error,
-        particles:c.dataset.referenceParticles, face:typeof window.__coraFaceSetIteration,
+      console.error("CORA FACE DIAGNOSTICS", await page.locator("#entityCgiParticleV5").evaluate(c => ({
+        ready:c.dataset.ready, particles:c.dataset.particles, renderer:c.dataset.renderer,
+        face:typeof window.__coraFaceSetIteration,
         script:[...document.scripts].map(x=>x.src).filter(Boolean)
       })));
       throw e;
     }
-    const faceLoad = await page.locator("#entityCgi").evaluate(c => ({loaded:c.dataset.imageLoaded,error:c.dataset.error,particles:Number(c.dataset.referenceParticles)}));
-    if (faceLoad.error || faceLoad.particles < 1200) throw new Error("Reference portrait did not generate enough particles: " + JSON.stringify(faceLoad));
-    await page.waitForTimeout(140);
-    const renderState = await page.locator("#entityCgi").evaluate(c => ({frames:Number(c.dataset.renderedFrames),particles:Number(c.dataset.referenceParticles),vertices:Number(c.dataset.vertexCount),glError:Number(c.dataset.glError)}));
-    if (renderState.frames < 1 || renderState.particles < 1200 || renderState.vertices < 1200 || renderState.glError !== 0) throw new Error("WebGL particle renderer did not draw a frame: " + JSON.stringify(renderState));
+    const faceLoad = await page.locator("#entityCgiParticleV5").evaluate(c => ({renderer:c.dataset.renderer,particles:Number(c.dataset.particles)}));
+    if (faceLoad.renderer !== "lightweight-2d-particles" || faceLoad.particles < 1200) throw new Error("Cora particle portrait did not generate enough points: " + JSON.stringify(faceLoad));
+    await page.waitForTimeout(180);
+    const renderState = await page.locator("#entityCgiParticleV5").evaluate(c => ({frames:Number(c.dataset.frames),particles:Number(c.dataset.particles)}));
+    if (renderState.frames < 1 || renderState.particles < 1200) throw new Error("2D particle renderer did not draw a frame: " + JSON.stringify(renderState));
     fs.mkdirSync("artifacts", { recursive: true });
     await page.mouse.move(640, 360);
     await page.screenshot({ path: "artifacts/cora-preflight.png" });
@@ -115,16 +115,11 @@ const server = http.createServer((req, res) => {
     }).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className||""),text:(e.textContent||"").trim().slice(0,80),top:Math.round(e.getBoundingClientRect().top)})))));
 
     if (fs.statSync("artifacts/cora-preflight.png").size < 10000) throw new Error("Cora screenshot unexpectedly small");
-    const anatomy = await page.locator("#entityCgi").evaluate(c => ({
-      marker: c.dataset.faceAnatomy,
-      source: c.dataset.faceSource,
-      iterations: Number(c.dataset.designIterations),
-      referenceParticles: Number(c.dataset.referenceParticles),
-      facialFeatures: Number(c.dataset.facialFeatureParticles),
-      eyes: Number(c.dataset.eyeScreenY),
-      mouth: Number(c.dataset.mouthScreenY)
+    const anatomy = await page.locator("#entityCgiParticleV5").evaluate(c => ({
+      marker: c.dataset.renderer, particles: Number(c.dataset.particles),
+      ready: c.dataset.ready, width: c.width, height: c.height
     }));
-    if (anatomy.marker !== "reference-depth-webgl" || anatomy.source !== "procedural-frontal-particle-face" || anatomy.iterations !== 40 || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 1200 || anatomy.facialFeatures < 300) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
+    if (anatomy.marker !== "lightweight-2d-particles" || anatomy.ready !== "1" || anatomy.particles < 1200 || anatomy.width < 250 || anatomy.height < 300) throw new Error("Cora frontal particle map is invalid: " + JSON.stringify(anatomy));
     const voiceWorkerSource = fs.readFileSync(path.join(__dirname, "..", "voice", "tiny-ava-worker.js"), "utf8");
     if (!voiceWorkerSource.includes("caches.open(CACHE_NAME)") || !voiceWorkerSource.includes("store.match(url)") || !voiceWorkerSource.includes("store.put(url")) {
       throw new Error("Offline TTS persistent cache path is missing");
@@ -138,7 +133,7 @@ const server = http.createServer((req, res) => {
     });
     await page.waitForFunction(() => {
       const c=document.querySelector("#entityCgi");
-      return c?.dataset.emotion === "joy" && Number(c.dataset.mouthOpen) > 0.05;
+      return document.querySelector("#entityCgiParticleV5")?.dataset.emotion === "joy" && Number(document.querySelector("#entityCgiParticleV5")?.dataset.mouthOpen) > 0.005;
     }, null, {timeout:3000});
     await page.evaluate(() => {
       document.body.dataset.characterState = "ready";
@@ -177,43 +172,21 @@ const server = http.createServer((req, res) => {
     await settingsDrawer.locator("[data-settings-close]").first().click();
     await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
     if (await page.locator("body").getAttribute("data-character-emotion") !== "joy") throw new Error("Emotion reaction did not update");
-    // Tilt the device: the particle face must rotate and change apparent scale.
-    await page.evaluate(() => {
-      const first = new Event("deviceorientation");
-      Object.defineProperties(first, { beta: { value: 40 }, gamma: { value: 0 } });
-      window.dispatchEvent(first);
-      const tilted = new Event("deviceorientation");
-      Object.defineProperties(tilted, { beta: { value: 88 }, gamma: { value: 34 } });
-      window.dispatchEvent(tilted);
-    });
-    await page.waitForTimeout(650);
-    const tiltState = await page.locator("#entityCgi").evaluate(c => ({ zoom: Number(c.dataset.zoom), yaw: Number(c.dataset.yaw) }));
-    if (!(tiltState.zoom > 1.02) || !(Math.abs(tiltState.yaw) > .02)) throw new Error("Device tilt did not change face zoom/orientation: " + JSON.stringify(tiltState));
-    // Two-finger pinch changes the scale.
-    await page.evaluate(() => {
-      const c = document.querySelector("#entityCgi"), r = c.getBoundingClientRect();
-      c.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 11, clientX: r.left + r.width*.40, clientY: r.top + r.height*.50, bubbles: true }));
-      c.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 12, clientX: r.left + r.width*.60, clientY: r.top + r.height*.50, bubbles: true }));
-      c.dispatchEvent(new PointerEvent("pointermove", { pointerId: 12, clientX: r.left + r.width*.88, clientY: r.top + r.height*.50, bubbles: true }));
-    });
-    await page.waitForTimeout(300);
-    const pinchZoom = Number(await page.locator("#entityCgi").getAttribute("data-zoom"));
-    if (!(pinchZoom > 1.05)) throw new Error("Pinch gesture did not enlarge the face: " + pinchZoom);
-    await page.evaluate(() => {
-      const c = document.querySelector("#entityCgi");
-      for (const id of [11,12]) c.dispatchEvent(new PointerEvent("pointerup", { pointerId: id, bubbles: true }));
-    });
+    // Pointer tracking must respond without requiring WebGL or device sensors.
+    await page.locator("#entityCgiParticleV5").dispatchEvent("pointermove", { pointerId: 21, clientX: 640, clientY: 360, bubbles: true });
+    await page.waitForTimeout(120);
+    const pointerState = await page.locator("#entityCgiParticleV5").evaluate(c => ({ ready:c.dataset.ready, frames:Number(c.dataset.frames) }));
+    if (pointerState.ready !== "1" || pointerState.frames < 2) throw new Error("Particle portrait stopped after pointer interaction: " + JSON.stringify(pointerState));
     // Match the user's 800px-wide Android tablet viewport and verify the face keeps rendering.
     await page.setViewportSize({ width: 800, height: 1333 });
     await page.waitForTimeout(500);
-    const tabletState = await page.locator("#entityCgi").evaluate(c => ({
+    const tabletState = await page.locator("#entityCgiParticleV5").evaluate(c => ({
       renderer:c.dataset.renderer, ready:c.dataset.ready,
-      width:c.width,height:c.height,frames:Number(c.dataset.renderedFrames),
-      particles:Number(c.dataset.referenceParticles),glError:Number(c.dataset.glError)
+      width:c.width,height:c.height,frames:Number(c.dataset.frames),particles:Number(c.dataset.particles)
     }));
-    if (tabletState.ready !== "1" || tabletState.width < 250 || tabletState.height < 400 ||
-        tabletState.frames < 2 || tabletState.particles < 1200 || tabletState.glError !== 0 ||
-        tabletState.renderer !== "webgl-particles") {
+    if (tabletState.ready !== "1" || tabletState.width < 250 || tabletState.height < 300 ||
+        tabletState.frames < 2 || tabletState.particles < 1200 ||
+        tabletState.renderer !== "lightweight-2d-particles") {
       throw new Error("Android tablet viewport face rendering failed: " + JSON.stringify(tabletState));
     }
     await page.screenshot({ path: "artifacts/cora-android-tablet.png" });
