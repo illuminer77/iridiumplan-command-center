@@ -894,7 +894,9 @@ function initEntityVisual(){
  const faceBounds=(()=>{
   let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
   for(const p of head){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y)}
-  return{cx:(minX+maxX)/2,cy:(minY+maxY)/2,halfW:Math.max(.1,(maxX-minX)/2),halfH:Math.max(.1,(maxY-minY)/2)};
+  const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+  for(const p of head){p.x-=cx;p.y-=cy}
+  return{cx:0,cy:0,halfW:Math.max(.1,(maxX-minX)/2),halfH:Math.max(.1,(maxY-minY)/2)};
  })();
  // Deep-set almond eyes, subtle brows and small irises: no cartoon eye rings.
  for(const side of [-1,1]){
@@ -990,7 +992,7 @@ function initEntityVisual(){
   if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}
   raf=requestAnimationFrame(draw);if(document.hidden||now-last<16)return;last=now;resize();
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const scale=Math.min(w*.38/faceBounds.halfW,h*.34/faceBounds.halfH)*zoom,cx=w*.5-faceBounds.cx*scale,cy=h*.5-faceBounds.cy*scale;
+  const scale=Math.min(w*.38/faceBounds.halfW,h*.34/faceBounds.halfH)*zoom,cx=w*.5,cy=h*.5;
   const state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening";
   const target=palettes[emotion]||palettes.neutral;
   zoom=mix(zoom,targetZoom,.22);canvas.dataset.zoom=zoom.toFixed(3);canvas.dataset.yaw=yaw.toFixed(3);
