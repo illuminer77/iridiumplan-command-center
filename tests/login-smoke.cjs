@@ -87,10 +87,22 @@ const server = http.createServer((req, res) => {
       })), { trace, errors });
       throw error;
     }
-    await page.waitForFunction(() => {
-      const canvas = document.querySelector("#entityCgi");
-      return canvas && canvas.width > 0 && canvas.height > 0 && canvas.dataset.ready === "1" && Number(canvas.dataset.referenceParticles) > 5000;
-    }, null, { timeout: 8000 });
+    try {
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector("#entityCgi");
+        return canvas && canvas.width > 0 && canvas.height > 0 && canvas.dataset.ready === "1" &&
+          (Number(canvas.dataset.referenceParticles) > 5000 || !!canvas.dataset.error);
+      }, null, { timeout: 8000 });
+    } catch (e) {
+      console.error("CORA FACE DIAGNOSTICS", await page.locator("#entityCgi").evaluate(c => ({
+        ready:c.dataset.ready, loaded:c.dataset.imageLoaded, error:c.dataset.error,
+        particles:c.dataset.referenceParticles, face:typeof window.__coraFaceSetIteration,
+        script:[...document.scripts].map(x=>x.src).filter(Boolean)
+      })));
+      throw e;
+    }
+    const faceLoad = await page.locator("#entityCgi").evaluate(c => ({loaded:c.dataset.imageLoaded,error:c.dataset.error,particles:Number(c.dataset.referenceParticles)}));
+    if (faceLoad.error || faceLoad.particles < 5000) throw new Error("Reference portrait did not generate enough particles: " + JSON.stringify(faceLoad));
     const particlePixels = await page.locator("#entityCgi").evaluate(canvas => {
       const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
       let lit = 0;
