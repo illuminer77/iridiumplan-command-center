@@ -96,10 +96,11 @@ const server = http.createServer((req, res) => {
     if (particlePixels < 100) throw new Error("Particle face renderer produced too few visible pixels: " + particlePixels);
     const anatomy = await page.locator("#entityCgi").evaluate(c => ({
       marker: c.dataset.faceAnatomy,
+      referenceParticles: Number(c.dataset.referenceParticles),
       eyes: Number(c.dataset.eyeScreenY),
       mouth: Number(c.dataset.mouthScreenY)
     }));
-    if (anatomy.marker !== "upright-v2" || !(anatomy.mouth > anatomy.eyes)) throw new Error("Face anatomy is vertically inverted or invalid: " + JSON.stringify(anatomy));
+    if (anatomy.marker !== "upright-v2" || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 800) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
     const settingsButton = page.locator("#entitySettingsButton");
     if (!(await settingsButton.isVisible())) throw new Error("Global settings button is missing");
     await settingsButton.click();
