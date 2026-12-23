@@ -928,19 +928,7 @@ function initEntityVisual(){
   features.push({x,y:upper,z:depth(x,upper)+.075,r:.78+rand()*.48,phase:rand()*6.28,kind:"upperLip",t});
   features.push({x,y:lower,z:depth(x,lower)+.075,r:.78+rand()*.48,phase:rand()*6.28,kind:"lowerLip",t});
  }
- // Neck and shoulder particles taper out from the jaw; no floating globe.
- for(let i=0;i<(compact?180:260);i++){
-  const t=rand(),y=.78+t*.76,half=.16+.25*t,x=(rand()*2-1)*half,z=(rand()-.5)*.24;
-  neck.push({x,y,z,r:.55+rand()*.95,phase:rand()*6.28,drift:.004+rand()*.012});
- }
- for(let i=0;i<neck.length;i++){
-  const near=[];
-  for(let j=i+1;j<neck.length;j++){
-   const a=neck[i],b=neck[j],dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z,d=dx*dx+dy*dy+dz*dz;
-   if(d<.024)near.push({j,d});
-  }
-  near.sort((a,b)=>a.d-b.d);for(const q of near.slice(0,2))if(rand()<.68)links.push([i,q.j]);
- }
+ // Face-only silhouette: neck and shoulders intentionally excluded.
  function resize(){
   const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);
   dpr=Math.min(compact?1.35:1.65,devicePixelRatio||1);
@@ -1027,10 +1015,6 @@ function initEntityVisual(){
    if(p.kind==="lowerLip"){y-=mouth.smile*scale*.030*Math.abs(p.t);y+=mouth.open*scale*.48*(1-Math.abs(p.t));alpha=.98;color=palette.a}
    dot(x,y,r,alpha,color);
   }
-  const projected=neck.map(p=>{const q=project(p,cx,cy,scale);q.x+=Math.sin(now*.0007+p.phase)*p.drift*scale;q.y+=Math.cos(now*.0006+p.phase)*p.drift*scale;return q});
-  ctx.lineWidth=Math.max(.45,scale*.0010);
-  for(const [i,j] of links){const p=projected[i],q=projected[j],alpha=.075+.08*(.5+.5*Math.sin(now*.001+p.x*.03));ctx.strokeStyle="rgba("+palette.b.join(",")+","+alpha+")";ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()}
-  for(let i=0;i<neck.length;i++){const q=projected[i],f=.22+.31*(.5+.5*Math.sin(now*.0011+neck[i].phase));dot(q.x,q.y,q.size,f,i%3?palette.b:palette.a)}
   if(pulse>.025){const tx=cx+Number(canvas.dataset.touchX||0)*scale,ty=cy+Number(canvas.dataset.touchY||0)*scale;ctx.beginPath();ctx.arc(tx,ty,(1-pulse)*scale*.22,0,Math.PI*2);ctx.strokeStyle="rgba("+palette.c.join(",")+","+(pulse*.24)+")";ctx.lineWidth=1;ctx.stroke()}
   ctx.globalCompositeOperation="source-over";
   canvas.dataset.renderer="depth-projected-3d-particles";canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.motionTime=String(now);canvas.dataset.particleMotion="orbital-depth-flow";
