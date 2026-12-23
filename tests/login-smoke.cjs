@@ -165,14 +165,14 @@ const server = http.createServer((req, res) => {
       throw new Error("Cora immersive layout regression: " + JSON.stringify(visualLayout));
     }
     const faceOnly = await page.evaluate(() => ({
-      canvasVisible: (() => { const r=document.querySelector("#entityCgi").getBoundingClientRect(); return r.width>=innerWidth*.95 && r.height>=innerHeight*.95; })(),
+      canvasVisible: (() => { const r=document.querySelector("#entityCgi").getBoundingClientRect(); return r.width>=innerWidth*.95 && r.height>=innerHeight*.95 && Math.abs(r.x)<2 && Math.abs(r.y)<2; })(),
       canvasRect: (() => { const r=document.querySelector("#entityCgi").getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,iw:innerWidth,ih:innerHeight}; })(),
       hidden: [".side",".top",".entity-head",".entity-copy",".entity-facts",".entity-extra"].every(sel => getComputedStyle(document.querySelector(sel)).display==="none"),
       composer: (() => { const r=document.querySelector(".entity-composer").getBoundingClientRect(); return {display:getComputedStyle(document.querySelector(".entity-composer")).display,width:r.width,bottom:r.bottom}; })(),
       chatVisible: getComputedStyle(document.querySelector(".entity-chat")).display!=="none",
       coreWidth: document.querySelector(".entity-core")?.getBoundingClientRect().width
     }));
-    if (!faceOnly.canvasVisible || !faceOnly.hidden || faceOnly.coreWidth < 500 || faceOnly.composer.display === "none" || faceOnly.composer.width < 280 || faceOnly.composer.bottom > innerHeight || !faceOnly.chatVisible) {
+    if (!faceOnly.canvasVisible || !faceOnly.hidden || faceOnly.coreWidth < innerWidth*.95 || faceOnly.composer.display === "none" || faceOnly.composer.width < 280 || faceOnly.composer.bottom > innerHeight || !faceOnly.chatVisible) {
       throw new Error("Cora face-only immersive layout regression: " + JSON.stringify(faceOnly));
     }
     await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
