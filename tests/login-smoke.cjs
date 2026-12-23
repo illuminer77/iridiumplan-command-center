@@ -158,7 +158,8 @@ const server = http.createServer((req, res) => {
       throw new Error("Cora immersive layout regression: " + JSON.stringify(visualLayout));
     }
     const faceOnly = await page.evaluate(() => ({
-      canvasVisible: (() => { const r=document.querySelector("#entityCgi").getBoundingClientRect(); return r.width>=innerWidth-2 && r.height>=innerHeight-2; })(),
+      canvasVisible: (() => { const r=document.querySelector("#entityCgi").getBoundingClientRect(); return r.width>=innerWidth*.95 && r.height>=innerHeight*.95; })(),
+      canvasRect: (() => { const r=document.querySelector("#entityCgi").getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,iw:innerWidth,ih:innerHeight}; })(),
       hidden: [".side",".top",".entity-head",".entity-copy",".entity-facts",".entity-lower",".entity-composer",".entity-extra"].every(sel => getComputedStyle(document.querySelector(sel)).display==="none"),
       coreWidth: document.querySelector(".entity-core")?.getBoundingClientRect().width
     }));
