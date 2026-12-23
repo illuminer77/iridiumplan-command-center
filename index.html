@@ -650,7 +650,17 @@ html,body,#app,#view{width:100%;height:100%;min-height:100%;margin:0;overflow:hi
 .entity-core{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
 .entity-portrait{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-width:none!important;overflow:hidden!important}
 body[data-page] .entity-cgi,.entity-cgi{display:block!important;position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;inset:auto!important;width:100vw!important;height:100dvh!important;min-width:100vw!important;min-height:100dvh!important;max-width:none!important;max-height:none!important;transform:none!important;z-index:10!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;touch-action:pan-y!important;filter:none!important;mix-blend-mode:screen!important}
-</style></head><body>
+</style>
+<style id="cora-synchronized-face-layout-v31">
+html,body,#app,#view{width:100%!important;height:100%!important;min-height:100%!important;margin:0!important;overflow:hidden!important;background:#03050b!important}
+#app.shell,#app .main,#app .content{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important;background:transparent!important}
+#app>.side,#app>.top,.entity-head,.entity-copy,.entity-facts,.entity-ring,.entity-aura,.entity-presence,.entity-identity,.entity-lower,.entity-composer,.entity-extra,.entity-halo,.entity-scan,.entity-settings-trigger,.entity-settings-drawer,.voice-status,.voice-setup{display:none!important}
+.entity-world{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:radial-gradient(ellipse at 50% 46%,#17233a 0%,#080d19 46%,#02040a 100%)!important}
+.entity-stage,.entity-core,.entity-portrait{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important;background:transparent!important;transform:none!important;filter:none!important}
+.entity-cgi{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-width:100vw!important;min-height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;z-index:10!important;opacity:1!important;visibility:visible!important;transform:none!important;filter:none!important;mix-blend-mode:screen!important;pointer-events:auto!important;touch-action:pan-y!important}
+@media(orientation:landscape) and (max-height:560px){.entity-cgi{touch-action:pan-x!important}}
+</style>
+</head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button type="submit" class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
 <button class="active" data-page="overview"><span class="ico">◫</span><span class="txt">داشبورد اصلی</span></button>
@@ -897,7 +907,7 @@ function initEntityVisual(){
  const referenceBytes=Uint8Array.from(atob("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"),c=>c.charCodeAt(0));canvas.dataset.referenceParticles=String(referenceBytes.length/3);
  for(let i=0;i+2<referenceBytes.length;i+=3){
   const x=referenceBytes[i]/255*2.30-1.15,y=referenceBytes[i+1]/255*2.90-1.10,light=referenceBytes[i+2]/255;
-  if(inside(x,y)&&light>.025){const base={x,y,z:(depth(x,y)||0)+(light-.45)*.10,r:.58+light*.82,phase:rand()*6.28,seed:light,intensity:light};head.push(base);head.push({...base,x:x+(rand()-.5)*.009,y:y+(rand()-.5)*.009,z:base.z+(rand()-.5)*.025,r:base.r*.78,phase:rand()*6.28});}
+  if(inside(x,y)&&light>.025){const base={x,y,z:(depth(x,y)||0)+(light-.45)*.10,r:.58+light*.82,phase:rand()*6.28,seed:light,intensity:light};head.push(base);for(let copy=0;copy<3;copy++)head.push({...base,x:x+(rand()-.5)*(.006+copy*.003),y:y+(rand()-.5)*(.006+copy*.003),z:base.z+(rand()-.5)*(.018+copy*.008),r:base.r*(.68+rand()*.22),phase:rand()*6.28,seed:light*(.88+rand()*.24)});}
  }
  canvas.dataset.referenceParticles=String(head.length);
  const faceBounds=(()=>{
@@ -960,7 +970,7 @@ function initEntityVisual(){
  // Face-only silhouette: neck and shoulders intentionally excluded.
  function resize(){
   const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);
-  dpr=Math.min(compact?1.35:1.65,devicePixelRatio||1);
+  dpr=Math.min(compact?1.35:1.5,devicePixelRatio||1);
   const pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}
  }
  const project=(p,cx,cy,scale)=>{
@@ -1001,13 +1011,13 @@ function initEntityVisual(){
   if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}
   raf=requestAnimationFrame(draw);if(document.hidden||now-last<16)return;last=now;resize();
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const scale=Math.min(w*.38/faceBounds.halfW,h*.34/faceBounds.halfH)*zoom,cx=w*.5,cy=h*.5;
+  const safeW=Math.max(1,w-Math.max(28,w*.06)),safeH=Math.max(1,h-Math.max(44,h*.12));const scale=Math.min(safeW*.5/faceBounds.halfW,safeH*.5/faceBounds.halfH)*.94*zoom,cx=w*.5,cy=h*.49;
   const state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening";
   const target=palettes[emotion]||palettes.neutral;
   zoom=mix(zoom,targetZoom,.22);canvas.dataset.zoom=zoom.toFixed(3);canvas.dataset.yaw=yaw.toFixed(3);
   canvas.dataset.eyeScreenY=(cy-.385*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.405*scale).toFixed(2);canvas.dataset.faceTop=(cy-faceBounds.halfH*scale).toFixed(2);canvas.dataset.faceBottom=(cy+faceBounds.halfH*scale).toFixed(2);canvas.dataset.faceCenterX=(cx+faceBounds.cx*scale).toFixed(2);canvas.dataset.faceAnatomy="upright-v2";canvas.dataset.emotion=emotion;
   palette.a=palette.a.map((v,i)=>mix(v,target.a[i],.12));palette.b=palette.b.map((v,i)=>mix(v,target.b[i],.12));palette.c=palette.c.map((v,i)=>mix(v,target.c[i],.12));
-  yaw+=(targetYaw-yaw)*(gaze.inside?.22:.07);pitch+=(targetPitch-pitch)*.18;rotation+=.00024;pulse*=.91;
+  yaw+=(targetYaw-yaw)*(gaze.inside?.14:.05);pitch+=(targetPitch-pitch)*.12;rotation+=.00012;pulse*=.91;
   if(now-lastBlink>4200+Math.sin(now*.0006)*420){blink=1;lastBlink=now}blink=Math.max(0,blink-.13);
   const joy=emotion==="joy"?.18:emotion==="empathy"?.07:emotion==="sad"?-.12:0;
   mouth.smile=mix(mouth.smile,joy,.075);
@@ -1026,9 +1036,9 @@ function initEntityVisual(){
   for(const p of head){
    const q=project(p,cx,cy,scale);
    // Continuous 3D particle flow: orbital depth drift, not a flat static point map.
-   const wave=now*.00105+p.phase+p.y*3.1;
-   q.x+=Math.sin(wave)*scale*.0055+Math.sin(now*.00038+p.seed*9)*scale*.003;
-   q.y+=Math.cos(wave*.83)*scale*.0045;
+   const wave=now*.00078+p.phase+p.y*2.7;
+    q.x+=Math.sin(wave)*scale*.0032+Math.sin(now*.00031+p.seed*9)*scale*.0018;
+    q.y+=Math.cos(wave*.83)*scale*.0028;
    q.z+=Math.sin(now*.00072+p.phase)*.025;
    const tw=.82+.18*Math.sin(now*.0011+p.phase),depthAlpha=.38+clamp((q.z+.65)/1.3,0,1)*.54;
    const light=p.intensity??.52;dot(q.x,q.y,q.size*(.88+light*.52),depthAlpha*tw*(.78+light*.58),light>.76?palette.c:(p.seed%3?palette.a:palette.b));
@@ -1082,7 +1092,7 @@ function ensureEntityFace(){
   for(const side of [-1,1])for(let i=0;i<48;i++){const t=i/47;pts.push({x:side*(.25+(t-.5)*.19),y:-.30-.025*Math.sin(t*Math.PI),z:.34,p:rand()*6.28,r:1})}
   for(let i=0;i<64;i++){const t=-1+2*i/63;pts.push({x:t*.19,y:.39+.018*Math.sqrt(1-t*t),z:.37,p:rand()*6.28,r:1})}
   function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width||300);h=Math.max(1,r.height||360);dpr=Math.min(1.5,devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
-  function draw(now){if(!canvas.isConnected){cancelAnimationFrame(raf);return}raf=requestAnimationFrame(draw);if(document.hidden||now-last<24)return;last=now;resize();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);phase+=.004;const scale=Math.min(w*.68,h*.48),cx=w/2,cy=h*.43;ctx.globalCompositeOperation="lighter";for(const p of pts){const a=phase+p.p+p.y*2,rot=phase*.18,x=p.x*Math.cos(rot)-p.z*Math.sin(rot),z=p.x*Math.sin(rot)+p.z*Math.cos(rot),k=2.7/(2.7+z*.18),px=cx+x*scale*k+Math.sin(a)*scale*.006,py=cy+p.y*scale*k+Math.cos(a*.8)*scale*.005;ctx.fillStyle="rgba(170,210,255,"+(.42+.42*(.5+.5*Math.sin(a*1.3)))+")";ctx.beginPath();ctx.arc(px,py,Math.max(.7,p.r*k),0,Math.PI*2);ctx.fill()}ctx.globalCompositeOperation="source-over";canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.motionTime=String(now)}
+  function draw(now){if(!canvas.isConnected){cancelAnimationFrame(raf);return}raf=requestAnimationFrame(draw);if(document.hidden||now-last<24)return;last=now;resize();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);phase+=.004;const scale=Math.min(w*.38,h*.38),cx=w/2,cy=h*.49;ctx.globalCompositeOperation="lighter";for(const p of pts){const a=phase+p.p+p.y*2,rot=phase*.18,x=p.x*Math.cos(rot)-p.z*Math.sin(rot),z=p.x*Math.sin(rot)+p.z*Math.cos(rot),k=2.7/(2.7+z*.18),px=cx+x*scale*k+Math.sin(a)*scale*.006,py=cy+p.y*scale*k+Math.cos(a*.8)*scale*.005;ctx.fillStyle="rgba(170,210,255,"+(.42+.42*(.5+.5*Math.sin(a*1.3)))+")";ctx.beginPath();ctx.arc(px,py,Math.max(.7,p.r*k),0,Math.PI*2);ctx.fill()}ctx.globalCompositeOperation="source-over";canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.motionTime=String(now)}
   resize();raf=requestAnimationFrame(draw);
  };requestAnimationFrame(check);
 }
