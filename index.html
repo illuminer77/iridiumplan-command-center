@@ -891,6 +891,11 @@ function initEntityVisual(){
   if(inside(x,y)&&light>.025){const base={x,y,z:(depth(x,y)||0)+(light-.45)*.10,r:.58+light*.82,phase:rand()*6.28,seed:light,intensity:light};head.push(base);head.push({...base,x:x+(rand()-.5)*.009,y:y+(rand()-.5)*.009,z:base.z+(rand()-.5)*.025,r:base.r*.78,phase:rand()*6.28});}
  }
  canvas.dataset.referenceParticles=String(head.length);
+ const faceBounds=(()=>{
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  for(const p of head){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y)}
+  return{cx:(minX+maxX)/2,cy:(minY+maxY)/2,halfW:Math.max(.1,(maxX-minX)/2),halfH:Math.max(.1,(maxY-minY)/2)};
+ })();
  // Deep-set almond eyes, subtle brows and small irises: no cartoon eye rings.
  for(const side of [-1,1]){
   for(let i=0;i<42;i++){
@@ -985,11 +990,11 @@ function initEntityVisual(){
   if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}
   raf=requestAnimationFrame(draw);if(document.hidden||now-last<16)return;last=now;resize();
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const cx=w*.5,scale=Math.min(w*.62,h*.45)*zoom,cy=h*.535;
+  const scale=Math.min(w*.43/faceBounds.halfW,h*.40/faceBounds.halfH)*zoom,cx=w*.5-faceBounds.cx*scale,cy=h*.5-faceBounds.cy*scale;
   const state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening";
   const target=palettes[emotion]||palettes.neutral;
   zoom=mix(zoom,targetZoom,.22);canvas.dataset.zoom=zoom.toFixed(3);canvas.dataset.yaw=yaw.toFixed(3);
-  canvas.dataset.eyeScreenY=(cy-.385*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.405*scale).toFixed(2);canvas.dataset.faceAnatomy="upright-v2";canvas.dataset.emotion=emotion;
+  canvas.dataset.eyeScreenY=(cy-.385*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.405*scale).toFixed(2);canvas.dataset.faceTop=(cy-faceBounds.halfH*scale).toFixed(2);canvas.dataset.faceBottom=(cy+faceBounds.halfH*scale).toFixed(2);canvas.dataset.faceCenterX=(cx+faceBounds.cx*scale).toFixed(2);canvas.dataset.faceAnatomy="upright-v2";canvas.dataset.emotion=emotion;
   palette.a=palette.a.map((v,i)=>mix(v,target.a[i],.12));palette.b=palette.b.map((v,i)=>mix(v,target.b[i],.12));palette.c=palette.c.map((v,i)=>mix(v,target.c[i],.12));
   yaw+=(targetYaw-yaw)*(gaze.inside?.22:.07);pitch+=(targetPitch-pitch)*.18;rotation+=.00024;pulse*=.91;
   if(now-lastBlink>4200+Math.sin(now*.0006)*420){blink=1;lastBlink=now}blink=Math.max(0,blink-.13);
