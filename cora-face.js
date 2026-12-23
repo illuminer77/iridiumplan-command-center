@@ -41,11 +41,11 @@ function initCanvasFallback(canvas,imageUrl){
  const host=canvas.parentElement||canvas;if(host.querySelector("#entityCgiFallback"))return;
  const layer=document.createElement("canvas");layer.id="entityCgiFallback";layer.setAttribute("aria-hidden","true");
  Object.assign(layer.style,{position:"absolute",inset:"-6% -6%",width:"112%",height:"112%",zIndex:"3",pointerEvents:"none",display:"block"});
- host.appendChild(layer);canvas.dataset.renderer="canvas2d-fallback";
+ host.appendChild(layer);canvas.dataset.renderer="canvas2d-fallback";canvas.dataset.ready="";
  const ctx=layer.getContext("2d",{alpha:true});if(!ctx){canvas.dataset.error="no-webgl-or-2d";return}
  const img=new Image();let dots=[],w=1,h=1,dpr=1,raf=0,last=0;
- const resize=()=>{const r=layer.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(1.5,devicePixelRatio||1);layer.width=Math.round(w*dpr);layer.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)};
- img.onload=()=>{try{const off=document.createElement("canvas"),iw=img.naturalWidth,ih=img.naturalHeight;off.width=iw;off.height=ih;const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(img,0,0);const data=oc.getImageData(0,0,iw,ih).data,step=matchMedia("(max-width:900px)").matches?3:2;
+ const resize=()=>{const r=layer.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(1.15,devicePixelRatio||1);layer.width=Math.round(w*dpr);layer.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)};
+ img.onload=()=>{try{const off=document.createElement("canvas"),iw=img.naturalWidth,ih=img.naturalHeight;off.width=iw;off.height=ih;const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(img,0,0);const data=oc.getImageData(0,0,iw,ih).data,step=matchMedia("(max-width:900px)").matches?5:4;
  for(let y=0;y<ih;y+=step)for(let x=0;x<iw;x+=step){const k=(y*iw+x)*4,a=data[k+3]/255;if(a<.2)continue;const lum=(data[k]*.2126+data[k+1]*.7152+data[k+2]*.0722)/255;dots.push({x:(x/iw-.55)*1.64,y:(y/ih-.5)*1.98,l:lum,a,r:.7+lum*1.1+hash(x,y)*.5})}
  canvas.dataset.imageLoaded="1";canvas.dataset.referenceParticles=String(dots.length);canvas.dataset.facialFeatureParticles="0";canvas.dataset.faceAnatomy="reference-depth-canvas2d";canvas.dataset.renderer="canvas2d-fallback";canvas.dataset.ready="1";resize();
  const draw=now=>{if(!layer.isConnected){cancelAnimationFrame(raf);return}raf=requestAnimationFrame(draw);if(document.hidden||now-last<32)return;last=now;ctx.clearRect(0,0,w,h);const scale=Math.min(w/1.82,h/2.16)*1.02,cy=h*.46,cx=w*.5,emotion=document.body.dataset.characterEmotion||"neutral",palette=({joy:[170,220,255],sad:[115,155,220],anger:[255,110,105],empathy:[190,165,245],surprise:[120,225,245],focus:[150,190,255]})[emotion]||[195,215,240],talking=document.body.dataset.characterState==="speaking",voice=Math.max(0,Math.min(1,Number(window.__iridiumVoiceLevel)||0)),mouth=talking?.02+voice*.12:0;
@@ -148,7 +148,7 @@ function initEntityVisual(){
   window.__coraFaceSetIteration=(i)=>{const v=variants[((i%40)+40)%40];tune={...v};canvas.dataset.designIteration=String(i);return {...v,iteration:i}};
   render();
  }
- function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(compact?1.35:1.75,devicePixelRatio||1);const pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}gl.viewport(0,0,pw,ph)}
+ function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(compact?1.15:1.45,devicePixelRatio||1);const pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}gl.viewport(0,0,pw,ph)}
  function pointerMove(e){const rect=canvas.getBoundingClientRect(),gx=(e.clientX-rect.left)/rect.width*2-1,gy=(e.clientY-rect.top)/rect.height*2-1;tyaw=clamp(gx*.26,-.26,.26);tpitch=clamp(gy*.13,-.13,.13);gazeX=clamp(gx,-1,1);gazeY=clamp(gy,-1,1);if(pointer.size>1){const a=[...pointer.values()];tzoom=clamp(1+Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)/Math.min(w,h)*.6,.9,1.18)}}
  function down(e){pointer.set(e.pointerId,{x:e.clientX,y:e.clientY});pointerMove(e);pulse=1;canvas.dataset.touch="1"}
  function move(e){if(pointer.has(e.pointerId))pointer.set(e.pointerId,{x:e.clientX,y:e.clientY});pointerMove(e)}
@@ -181,8 +181,8 @@ function initEntityVisual(){
   gl.uniform3f(locations.uTint,tint[0],tint[1],tint[2]);gl.uniform1f(locations.uTintAmount,Math.min(.42,tune.tint+.16+(emotion==="neutral"?.06:.14)));
   gl.drawArrays(gl.POINTS,0,count);canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.vertexCount=String(count);canvas.dataset.glError=String(gl.getError());
  }
- function render(){const frame=now=>{if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(frame);if(document.hidden||now-last<(compact?32:18))return;last=now;resize();draw(now)};resize();observer=new ResizeObserver(resize);observer.observe(host);raf=requestAnimationFrame(frame)}
- const img=new Image();img.onload=()=>{canvas.dataset.imageLoaded="1";try{buildPoints(img)}catch(e){canvas.dataset.error=String(e);console.error("CORA_WEBGL_BUILD",e)}};img.onerror=()=>{canvas.dataset.error="reference-image-load-failed"};img.src=IMAGE;
+ function render(){const frame=now=>{if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(frame);if(document.hidden||now-last<33)return;last=now;resize();draw(now)};resize();observer=new ResizeObserver(resize);observer.observe(host);raf=requestAnimationFrame(frame)}
+ const img=new Image();img.onload=()=>{canvas.dataset.imageLoaded="1";try{buildPoints(img)}catch(e){canvas.dataset.error="webgl-build-failed:"+String(e&&e.message||e);console.error("CORA_WEBGL_BUILD_FALLBACK",e);initCanvasFallback(canvas,IMAGE)}};img.onerror=()=>{canvas.dataset.error="reference-image-load-failed";initCanvasFallback(canvas,IMAGE)};img.src=IMAGE;
 }
 window.initEntityVisual=()=>{
  const c=document.getElementById("entityCgi");if(!c)return;
