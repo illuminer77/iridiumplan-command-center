@@ -8,7 +8,7 @@ const vertex=[
 "uniform vec2 uResolution;","uniform float uScale;","uniform float uDpr;","uniform float uYaw;","uniform float uPitch;","uniform float uZoom;","uniform float uBlink;","uniform float uMouthOpen;","uniform float uSmile;","uniform float uBrowLift;","uniform float uCheekRaise;","uniform float uEyeScale;","uniform float uJawOpen;","uniform vec2 uGaze;","uniform float uTime;","uniform float uRadius;","uniform float uDepth;","uniform float uTurn;","uniform vec3 uTint;","uniform float uTintAmount;",
 "varying vec3 vColor;","varying float vAlpha;",
 "void main(){",
-" vec3 p=aPosition;",
+" vec3 p=aPosition;p.z*=uDepth;",
 " if(aEye>.12){float eyeScale=uEyeScale*(1.0-uBlink*.92);p.y=-0.13+(p.y+0.13)*eyeScale;p.x+=uGaze.x*.025*aEye;p.y+=uGaze.y*.016*aEye;}",
 " float brow=exp(-1.7*(pow(p.x/.36,2.0)+pow((p.y+.235)/.07,2.0)));p.y-=brow*uBrowLift;",
 " float cheek=exp(-1.7*(pow((abs(p.x)-.30)/.18,2.0)+pow((p.y-.10)/.16,2.0)));p.y-=cheek*uCheekRaise;",
@@ -29,10 +29,10 @@ const vertex=[
 "}"
 ].join("\n");
 const fragment=[
-"precision mediump float;","varying vec3 vColor;","varying float vAlpha;",
+"precision mediump float;","uniform float uGlow;","varying vec3 vColor;","varying float vAlpha;",
 "void main(){vec2 p=gl_PointCoord-vec2(.5);float d=length(p)*2.0;",
 " float core=1.0-smoothstep(.22,.88,d);",
-" float halo=exp(-d*d*5.0)*.22;",
+" float halo=exp(-d*d*5.0)*uGlow;",
 " float alpha=(core+halo)*vAlpha;",
 " if(alpha<.012)discard;",
 " gl_FragColor=vec4(vColor,alpha);}"
@@ -116,7 +116,7 @@ function initEntityVisual(){
   const eyeScale=emotion==="surprise"?1.13:emotion==="sad"?.93:emotion==="anger"?.96:emotion==="joy"?1.02:1;
   gl.uniform1f(locations.uBrowLift,browLift);gl.uniform1f(locations.uCheekRaise,cheekRaise);gl.uniform1f(locations.uEyeScale,eyeScale);gl.uniform1f(locations.uJawOpen,mouthOpen*.42+(emotion==="surprise"?.035:0));gl.uniform2f(locations.uGaze,gazeX,gazeY);
   gl.uniform1f(locations.uTime,now);
-  gl.uniform1f(locations.uRadius,tune.radius);gl.uniform1f(locations.uDepth,tune.depth);gl.uniform1f(locations.uTurn,tune.turn);
+  gl.uniform1f(locations.uRadius,tune.radius);gl.uniform1f(locations.uDepth,tune.depth);gl.uniform1f(locations.uTurn,tune.turn);gl.uniform1f(locations.uGlow,.16+tune.glow*1.35);
   gl.uniform3f(locations.uTint,tint[0],tint[1],tint[2]);gl.uniform1f(locations.uTintAmount,tune.tint);
   gl.drawArrays(gl.POINTS,0,count);canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);
  }
