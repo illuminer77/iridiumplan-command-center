@@ -11,8 +11,8 @@
 1. The source is the approved Iridiumplan portrait asset, cropped to head/neck and segmented to transparent background.
 2. The face is sampled from the actual source pixels. Particles retain source color and luminance; they are not arbitrary dots arranged on a generic oval.
 3. Depth is derived from facial regions: forehead, eye sockets, cheek planes, nose bridge/tip, philtrum, lips and jaw. The depth map is smooth and symmetric at key landmarks while retaining source asymmetry.
-4. Eye line, nose base and mouth line are anchored to the source image coordinates. Mouth deformation is local and bilateral around the philtrum/midline; no unrelated face strokes.
-5. Expression is driven by eye, brow, cheek and lip regions. Emotion color is a restrained tint over the source palette, not a full-screen neon color swap.
+4. Eye line, nose base and mouth line are anchored to the source image coordinates. Sparse point clusters reinforce almond eyelids, irises, pupils, brows, nose ridge, nostrils and upper/lower lips. Mouth deformation is local and bilateral around the philtrum/midline; no vector strokes.
+5. Expression is driven by eye, brow, cheek, jaw and lip regions. Emotion color is a restrained tint over the source palette, not a full-screen neon color swap. WebGL point shaders drive blinking, gaze, jaw drop and audio-amplitude mouth articulation.
 6. Visual hierarchy: one central face, quiet charcoal/ink environment, warm skin and restrained platinum/cyan/violet accents. Avoid generic dashboard cards, arbitrary rings, saturated multi-neon and ornamental HUD.
 7. Performance: cache source image once, build point buffers once, avoid per-frame allocations, cap device pixel ratio and particle count on mobile, pause rendering when hidden.
 8. Validation: 40 deterministic parameter candidates are rendered and captured as browser screenshots; the visual contact sheet is inspected, then the selected preset is checked in browser screenshots and functional tests.
