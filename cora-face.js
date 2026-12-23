@@ -4,14 +4,21 @@ const IMAGE=null;
 function createFaceSource(){
  const c=document.createElement("canvas");c.width=512;c.height=640;
  const g=c.getContext("2d");g.clearRect(0,0,512,640);
- g.beginPath();g.moveTo(256,35);g.bezierCurveTo(145,35,78,115,82,250);g.bezierCurveTo(85,410,155,555,256,590);g.bezierCurveTo(357,555,427,410,430,250);g.bezierCurveTo(434,115,367,35,256,35);g.closePath();
- const skin=g.createRadialGradient(256,270,30,256,315,300);skin.addColorStop(0,"#d9dce0");skin.addColorStop(.58,"#8993a2");skin.addColorStop(1,"#303a4b");g.fillStyle=skin;g.fill();
- const shade=g.createLinearGradient(80,0,432,0);shade.addColorStop(0,"rgba(4,9,18,.8)");shade.addColorStop(.22,"rgba(4,9,18,.06)");shade.addColorStop(.5,"rgba(255,255,255,.16)");shade.addColorStop(.78,"rgba(4,9,18,.06)");shade.addColorStop(1,"rgba(4,9,18,.8)");g.fillStyle=shade;g.fill();
- for(const side of [-1,1]){const ex=256+side*77,ey=232;g.fillStyle="#101725";g.beginPath();g.ellipse(ex,ey,48,20,0,0,Math.PI*2);g.fill();g.fillStyle="#c8d2df";g.beginPath();g.ellipse(ex,ey,34,13,0,0,Math.PI*2);g.fill();g.fillStyle="#263f62";g.beginPath();g.arc(ex,ey,12,0,Math.PI*2);g.fill();g.fillStyle="#050914";g.beginPath();g.arc(ex,ey,6,0,Math.PI*2);g.fill();g.strokeStyle="#151c2a";g.lineWidth=12;g.lineCap="round";g.beginPath();g.moveTo(ex-48,ey-33);g.quadraticCurveTo(ex,ey-53,ex+48,ey-29);g.stroke()}
- g.fillStyle="#9ca9ba";g.beginPath();g.moveTo(248,242);g.quadraticCurveTo(240,320,220,355);g.quadraticCurveTo(256,378,292,355);g.quadraticCurveTo(272,320,264,242);g.closePath();g.fill();
- g.fillStyle="#111725";g.beginPath();g.ellipse(232,357,13,6,0,0,Math.PI*2);g.ellipse(280,357,13,6,0,0,Math.PI*2);g.fill();
- g.fillStyle="#38212c";g.beginPath();g.moveTo(184,423);g.quadraticCurveTo(220,398,240,414);g.quadraticCurveTo(256,405,272,414);g.quadraticCurveTo(296,398,328,423);g.quadraticCurveTo(290,454,256,449);g.quadraticCurveTo(222,454,184,423);g.fill();
- g.fillStyle="#b87982";g.beginPath();g.moveTo(190,424);g.quadraticCurveTo(220,410,242,421);g.quadraticCurveTo(256,414,270,421);g.quadraticCurveTo(292,410,322,424);g.quadraticCurveTo(286,437,256,435);g.quadraticCurveTo(226,437,190,424);g.fill();
+ g.beginPath();g.moveTo(256,165);g.bezierCurveTo(170,165,112,205,105,290);g.bezierCurveTo(94,380,145,470,205,493);g.quadraticCurveTo(256,512,307,493);g.bezierCurveTo(367,470,418,380,407,290);g.bezierCurveTo(400,205,342,165,256,165);g.closePath();
+ const skin=g.createRadialGradient(256,315,30,256,330,190);skin.addColorStop(0,"#dfe2e6");skin.addColorStop(.58,"#8994a4");skin.addColorStop(1,"#303a4b");g.fillStyle=skin;g.fill();
+ const shade=g.createLinearGradient(105,0,407,0);shade.addColorStop(0,"rgba(4,9,18,.78)");shade.addColorStop(.2,"rgba(4,9,18,.08)");shade.addColorStop(.5,"rgba(255,255,255,.16)");shade.addColorStop(.8,"rgba(4,9,18,.08)");shade.addColorStop(1,"rgba(4,9,18,.78)");g.fillStyle=shade;g.fill();
+ for(const side of [-1,1]){
+  const ex=256+side*77,ey=275;
+  g.fillStyle="#101725";g.beginPath();g.ellipse(ex,ey,48,20,0,0,Math.PI*2);g.fill();
+  g.fillStyle="#c8d2df";g.beginPath();g.ellipse(ex,ey,34,13,0,0,Math.PI*2);g.fill();
+  g.fillStyle="#263f62";g.beginPath();g.arc(ex,ey,12,0,Math.PI*2);g.fill();
+  g.fillStyle="#050914";g.beginPath();g.arc(ex,ey,6,0,Math.PI*2);g.fill();
+  g.strokeStyle="#151c2a";g.lineWidth=11;g.lineCap="round";g.beginPath();g.moveTo(ex-45,ey-37);g.quadraticCurveTo(ex,ey-53,ex+45,ey-32);g.stroke();
+ }
+ g.fillStyle="#9ca9ba";g.beginPath();g.moveTo(248,292);g.quadraticCurveTo(240,335,220,375);g.quadraticCurveTo(256,393,292,375);g.quadraticCurveTo(272,335,264,292);g.closePath();g.fill();
+ g.fillStyle="#111725";g.beginPath();g.ellipse(232,376,13,6,0,0,Math.PI*2);g.ellipse(280,376,13,6,0,0,Math.PI*2);g.fill();
+ g.fillStyle="#38212c";g.beginPath();g.moveTo(184,443);g.quadraticCurveTo(220,418,240,434);g.quadraticCurveTo(256,425,272,434);g.quadraticCurveTo(296,418,328,443);g.quadraticCurveTo(290,474,256,469);g.quadraticCurveTo(222,474,184,443);g.fill();
+ g.fillStyle="#b87982";g.beginPath();g.moveTo(190,444);g.quadraticCurveTo(220,430,242,441);g.quadraticCurveTo(256,434,270,441);g.quadraticCurveTo(292,430,322,444);g.quadraticCurveTo(286,457,256,455);g.quadraticCurveTo(226,457,190,444);g.fill();
  return c;
 }
 const palettes={neutral:[218/255,205/255,190/255],joy:[245/255,164/255,108/255],sad:[91/255,124/255,224/255],empathy:[178/255,133/255,224/255],anger:[232/255,79/255,98/255],surprise:[93/255,201/255,224/255],focus:[76/255,187/255,167/255]};
