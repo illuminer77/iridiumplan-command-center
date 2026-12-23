@@ -100,6 +100,14 @@ const server = http.createServer((req, res) => {
       mouth: Number(c.dataset.mouthScreenY)
     }));
     if (anatomy.marker !== "upright-v2" || !(anatomy.mouth > anatomy.eyes)) throw new Error("Face anatomy is vertically inverted or invalid: " + JSON.stringify(anatomy));
+    const settingsButton = page.locator("#entitySettingsButton");
+    if (!(await settingsButton.isVisible())) throw new Error("Global settings button is missing");
+    await settingsButton.click();
+    const settingsDrawer = page.locator("#entitySettingsDrawer");
+    await settingsDrawer.waitFor({state:"visible"});
+    const menuCount = await settingsDrawer.locator(".entity-settings-item").count();
+    if (menuCount < 8) throw new Error("Settings drawer did not restore the app navigation menu: " + menuCount);
+    await settingsDrawer.locator("[data-settings-close]").first().click();
     await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
     if (await page.locator("body").getAttribute("data-character-emotion") !== "joy") throw new Error("Emotion reaction did not update");
     // Tilt the device: the particle face must rotate and change apparent scale.
@@ -130,7 +138,7 @@ const server = http.createServer((req, res) => {
     });
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
-    console.log("PASS: login; Core dashboard; particle face canvas; visible particle rendering; emotion state reaction.");
+    console.log("PASS: login; Core dashboard; upright particle face anatomy; settings drawer/menu; emotion state reaction.");
     await context.close();
 
     // Failed sign-in: verify the same button submits and exposes the server error.
