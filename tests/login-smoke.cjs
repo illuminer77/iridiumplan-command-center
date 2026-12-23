@@ -50,6 +50,12 @@ const server = http.createServer((req, res) => {
           })
         });
       }
+      if (url.pathname === "/functions/v1/iridium-voice") {
+        return route.fulfill({
+          status: 200, headers: { ...cors, "content-type": "application/json" },
+          body: JSON.stringify({ ok: true, configured: true, provider: "Soniox TTS", language: "fa" })
+        });
+      }
       if (url.pathname === "/functions/v1/iridium-core") {
         const payload = JSON.parse(req.postData() || "{}");
         if (payload.action !== "dashboard") throw new Error("Unexpected Core action during login: " + payload.action);
