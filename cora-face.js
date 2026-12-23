@@ -32,12 +32,12 @@ function initEntityVisual(){
   points=[];let luminance=0,coverage=0;
   for(let py=0;py<ih;py+=step)for(let px=0;px<iw;px+=step){
    const k=(py*iw+px)*4,a=data[k+3]/255;if(a<.20)continue;
-   const r=data[k]/255,g=data[k+1]/255,b=data[k+2]/255;
+   const r=Math.pow(data[k]/255,.64),g=Math.pow(data[k+1]/255,.64),b=Math.pow(data[k+2]/255,.64);
    const x=(px/iw-.5)*1.64,y=(py/ih-.5)*1.98;
    const lum=.2126*r+.7152*g+.0722*b;
    const faceMask=gauss(x,y,.02,.02,.43,.65);
    const hairMask=1-faceMask;
-   const z=faceDepth(x,y)*.78+(lum-.45)*.045;
+   const z=faceDepth(x,y)*.92+(lum-.45)*.055;
    const eyeL=gauss(x,y,-.205,-.13,.115,.065),eyeR=gauss(x,y,.215,-.13,.115,.065);
    const mouthMask=gauss(x,y,.035,.355,.205,.075);
    points.push({x,y,z,r,g,b,a,lum,phase:(px*13+py*7)%628/100,eye:Math.max(eyeL,eyeR),mouth:mouthMask,side:x<.035?-1:1,baseX:x,baseY:y});
@@ -81,7 +81,7 @@ function initEntityVisual(){
    const state=document.body.dataset.characterState||"ready";emotion=document.body.dataset.characterEmotion||"neutral";
    const t=palettes[emotion]||palettes.neutral;targetTint=t;
    for(let i=0;i<3;i++)tint[i]=mix(tint[i],targetTint[i],.065);
-   yaw=mix(yaw,tyaw,.10);pitch=mix(pitch,tpitch,.11);zoom=mix(zoom,tzoom,.08);pulse*=.90;
+   yaw=mix(yaw,tyaw,.10);pitch=mix(pitch,tpitch,.11);zoom=mix(zoom,tzoom,.16);pulse*=.90;
    if(now-blinkAt>3600+Math.sin(now*.0003)*700){blink=1;blinkAt=now}blink=Math.max(0,blink-.11);
    const analyser=window.__iridiumVoiceAnalyser,buffer=window.__iridiumVoiceBuffer;
    if(analyser&&buffer){analyser.getByteTimeDomainData(buffer);let sum=0;for(let i=0;i<buffer.length;i++){const q=(buffer[i]-128)/128;sum+=q*q}voice=clamp(Math.sqrt(sum/buffer.length)*4.2,0,1)}else voice=clamp(Number(window.__iridiumVoiceLevel)||0,0,1);
@@ -89,7 +89,7 @@ function initEntityVisual(){
    mouthOpen=mix(mouthOpen,openTarget,.28);
    const smileTarget=emotion==="joy"?.13:emotion==="empathy"?.055:emotion==="sad"?-.08:0;smile=mix(smile,smileTarget,.055);
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-   const cx=w*.5,cy=h*.47,scale=Math.min(w/1.82,h/2.16)*.90*zoom;
+   const cx=w*.5,cy=h*.46,scale=Math.min(w/1.82,h/2.16)*1.02*zoom;
    canvas.dataset.eyeScreenY=(cy-.13*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.355*scale).toFixed(2);
    canvas.dataset.faceAnatomy="reference-depth-particle";canvas.dataset.emotion=emotion;canvas.dataset.yaw=yaw.toFixed(3);canvas.dataset.zoom=zoom.toFixed(3);
    const bg=ctx.createRadialGradient(cx,cy,scale*.06,cx,cy,scale*1.12);bg.addColorStop(0,"rgba(116,155,204,"+(tune.glow*.18)+")");bg.addColorStop(.52,"rgba(75,93,146,"+(tune.glow*.10)+")");bg.addColorStop(1,"rgba(0,0,0,0)");
@@ -109,14 +109,11 @@ function initEntityVisual(){
     const tintRGB=tint;
     const blend=tune.tint*(.78+.22*p.lum);
     const rr=Math.round(mix(base[0],tintRGB[0],blend)),gg=Math.round(mix(base[1],tintRGB[1],blend)),bb=Math.round(mix(base[2],tintRGB[2],blend));
-    const radius=(.58+p.lum*.60)*tune.radius*(compact?.92:1)*pulseLight;
-    const alpha=p.a*(.60+p.lum*.34)*depthLight;
+    const radius=(.82+p.lum*.78)*tune.radius*(compact?.92:1)*pulseLight;
+    const alpha=p.a*(.78+p.lum*.22)*depthLight;
     if((i%7)===0)drawDot(q.x,q.y,radius*2.15,alpha*tune.glow*.48,Math.min(255,rr+20),Math.min(255,gg+20),Math.min(255,bb+25));
     drawDot(q.x,q.y,radius,alpha,rr,gg,bb);
    }
-   // Fine orbital dust is limited to the silhouette perimeter; the face remains the subject.
-   ctx.globalCompositeOperation="lighter";
-   for(let i=0;i<84;i++){const a=i*.754+now*.00009,rad=scale*(.78+(i%9)*.022),x=cx+Math.cos(a)*rad*.58,y=cy+Math.sin(a)*rad*.77;const alpha=.05+.035*Math.sin(now*.001+i);drawDot(x,y,.55,alpha,132,174,225)}
    if(pulse>.03){ctx.beginPath();ctx.arc(cx,cy,scale*(.68+(1-pulse)*.25),0,6.283);ctx.strokeStyle="rgba(150,205,245,"+(pulse*.11)+")";ctx.lineWidth=1;ctx.stroke()}
    ctx.globalCompositeOperation="source-over";
   };
