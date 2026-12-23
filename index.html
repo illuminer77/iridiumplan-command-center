@@ -729,15 +729,15 @@ function initEntityVisual(){
   z+=.045*gauss(x,y,0,.43,.20,.075);
   return z;
  };
- const spacing=compact?.018:.0148;
+ const spacing=compact?.026:.0225;
  for(let y=-1.13;y<.86;y+=spacing)for(let x=-.72;x<=.72;x+=spacing){
   if(!inside(x,y))continue;
   const sockets=Math.max(gauss(x,y,-.245,-.29,.18,.12),gauss(x,y,.245,-.29,.18,.12));
   const mouthZone=gauss(x,y,0,.405,.21,.095),nose=gauss(x,y,0,.03,.075,.34);
   const cheek=Math.max(gauss(x,y,-.36,.055,.16,.19),gauss(x,y,.36,.055,.16,.19));
   const forehead=gauss(x,y,0,-.70,.40,.25);
-  const density=clamp(.66+forehead*.10+cheek*.13+nose*.13-sockets*.49-mouthZone*.45,.09,.91);
-  if(rand()<density)head.push({x,y,z:depth(x,y),r:.72+rand()*.82,phase:rand()*6.28,seed:rand()*6.28});
+  const density=clamp(.59+forehead*.13+cheek*.16+nose*.16-sockets*.39-mouthZone*.34,.10,.90);
+  if(rand()<density)head.push({x,y,z:depth(x,y),r:.88+rand()*.90,phase:rand()*6.28,seed:rand()*6.28});
  }
  // Brows, eyelids and irises are all particle curves, not vector strokes.
  for(const side of [-1,1]){
@@ -833,10 +833,10 @@ function initEntityVisual(){
   const cx=w*.5,scale=Math.min(w*.72,h*.53)*zoom,cy=h*.43;
   const state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening";
   const target=palettes[emotion]||palettes.neutral;
-  zoom=mix(zoom,targetZoom,.075);canvas.dataset.zoom=zoom.toFixed(3);canvas.dataset.yaw=yaw.toFixed(3);
+  zoom=mix(zoom,targetZoom,.22);canvas.dataset.zoom=zoom.toFixed(3);canvas.dataset.yaw=yaw.toFixed(3);
   canvas.dataset.eyeScreenY=(cy-.285*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.41*scale).toFixed(2);canvas.dataset.faceAnatomy="upright-v2";canvas.dataset.emotion=emotion;
   palette.a=palette.a.map((v,i)=>mix(v,target.a[i],.065));palette.b=palette.b.map((v,i)=>mix(v,target.b[i],.065));palette.c=palette.c.map((v,i)=>mix(v,target.c[i],.065));
-  yaw+=(targetYaw-yaw)*(gaze.inside?.12:.045);pitch+=(targetPitch-pitch)*.09;rotation+=.00010;pulse*=.91;
+  yaw+=(targetYaw-yaw)*(gaze.inside?.22:.07);pitch+=(targetPitch-pitch)*.18;rotation+=.00010;pulse*=.91;
   if(now-lastBlink>4200+Math.sin(now*.0006)*420){blink=1;lastBlink=now}blink=Math.max(0,blink-.13);
   const joy=emotion==="joy"?.18:emotion==="empathy"?.07:emotion==="sad"?-.12:0;
   mouth.smile=mix(mouth.smile,joy,.075);
