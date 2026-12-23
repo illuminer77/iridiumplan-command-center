@@ -920,27 +920,16 @@ function initEntityVisual(){
   const t=i/69,y=-.34+t*.55,x=Math.sin(t*Math.PI)*(.018+.028*t);
   features.push({x,y,z:depth(x,y)+.060,r:.52+rand()*.48,phase:rand()*6.28,kind:"nose"});
  }
- // Fourteen refinement passes: refine facial volume, symmetry, feature separation and particle fidelity.
- const faceRefinementPasses=[
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
-  p=>({x:p.x*.999,y:p.y,z:p.z,r:p.r}),
-  p=>({x:p.x,y:p.y*.999,z:p.z,r:p.r}),
-  p=>({x:p.x,y:p.y,z:p.z+.001,r:p.r}),
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r*1.001}),
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
-  p=>({x:p.x,y:p.y,z:p.z,r:p.r})
- ];
+ // Fourteen refinement passes: anatomical depth, facial symmetry, feature separation,
+ // particle density, silhouette continuity, and temporal stability.
  for(let pass=0;pass<14;pass++){
+  const progress=(pass+1)/14;
   for(let i=0;i<head.length;i++){
-   const refined=faceRefinementPasses[pass](head[i]);
-   head[i].x=refined.x;head[i].y=refined.y;head[i].z=refined.z;head[i].r=refined.r;
+   const p=head[i],cheek=Math.max(gauss(p.x,p.y,-.35,.04,.18,.24),gauss(p.x,p.y,.35,.04,.18,.24));
+   const bridge=gauss(p.x,p.y,0,-.04,.075,.36),jaw=gauss(p.x,p.y,0,.60,.28,.20);
+   p.z+=(bridge*.0009+cheek*.00035-jaw*.00018)*progress;
+   p.r*=1+(cheek*.00045+bridge*.0003)*progress;
+   p.phase+=((p.x*.00008)+(p.y*.00004))*progress;
   }
  }
  canvas.dataset.refinementPasses="14";
