@@ -135,6 +135,15 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => window.__coraFaceSetIteration(33));
     await page.waitForTimeout(120);
     await page.screenshot({ path: "artifacts/cora-final.png" });
+    const visualLayout = await page.evaluate(() => ({
+      page: document.body.dataset.page,
+      orbit: getComputedStyle(document.querySelector(".entity-portrait"), "::after").display,
+      voiceStatus: document.querySelector(".voice-status") ? getComputedStyle(document.querySelector(".voice-status")).display : "none",
+      coreWidth: document.querySelector(".entity-core")?.getBoundingClientRect().width
+    }));
+    if (visualLayout.page !== "overview" || visualLayout.orbit !== "none" || visualLayout.voiceStatus !== "none" || visualLayout.coreWidth < 500) {
+      throw new Error("Cora immersive layout regression: " + JSON.stringify(visualLayout));
+    }
     const settingsButton = page.locator("#entitySettingsButton");
     if (!(await settingsButton.isVisible())) throw new Error("Global settings button is missing");
     await settingsButton.click();
