@@ -23,8 +23,8 @@ const vertex=[
 " float perspective=2.9/(2.9+z*.30);",
 " vec2 clip=vec2(xr*uScale*2.0/uResolution.x,-yr*uScale*2.0/uResolution.y)*perspective;",
 " gl_Position=vec4(clip,clamp(z*.04,-.9,.9),1.0);",
-" gl_PointSize=clamp(aSize*uRadius*uDpr*(1.02+aLum*.22)*perspective,1.2,6.0);",
-" vColor=clamp(mix(aColor,uTint,uTintAmount*(.78+.22*aLum))*clamp(.98+z*.15,.82,1.18)*1.08,0.0,1.0);",
+" gl_PointSize=clamp(aSize*uRadius*uDpr*(1.12+aLum*.28)*perspective,1.35,7.2);",
+" vColor=clamp(mix(aColor,uTint,uTintAmount*(.82+.18*aLum))*clamp(1.08+z*.16,.88,1.24)*1.16,0.0,1.0);",
 " vAlpha=min(1.0,aAlpha*(.98+aLum*.02));",
 "}"
 ].join("\n");
@@ -42,7 +42,7 @@ function initEntityVisual(){
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true,premultipliedAlpha:false,desynchronized:true});
  if(!gl){canvas.dataset.error="webgl-unavailable";return;}
  canvas.dataset.ready="1";canvas.dataset.faceAnatomy="reference-depth-webgl";
- const compact=matchMedia("(max-width:900px)").matches,host=canvas.parentElement||canvas,core=canvas.closest(".entity-core")||host;core.style.setProperty("--cora-reference-image",`url("${IMAGE}")`);
+ const compact=matchMedia("(max-width:900px)").matches,host=canvas.parentElement||canvas;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
  const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)};
  const gauss=(x,y,cx,cy,sx,sy)=>Math.exp(-1.7*(((x-cx)/sx)**2+((y-cy)/sy)**2));
@@ -81,7 +81,7 @@ function initEntityVisual(){
    const z=faceDepth(x,y)*.92+(lum-.45)*.055+(hash(px+29,py+23)-.5)*.026;
    const eye=Math.max(gauss(x,y,-.245,-.14,.115,.065),gauss(x,y,.245,-.14,.115,.065));
    const mouth=gauss(x,y,.035,.38,.205,.075);
-   const particleSize=.78+lum*.72+hash(px+31,py+13)*.42;
+   const particleSize=1.02+lum*.82+hash(px+31,py+13)*.48;
    arr.push(x,y,z,r,g,b,a,particleSize,eye,mouth,x<.035?-1:1,lum);
   }
   const featureStart=arr.length/12;
@@ -160,8 +160,8 @@ function initEntityVisual(){
   const eyeScale=emotion==="surprise"?1.13:emotion==="sad"?.93:emotion==="anger"?.96:emotion==="joy"?1.02:1;
   gl.uniform1f(locations.uBrowLift,browLift);gl.uniform1f(locations.uCheekRaise,cheekRaise);gl.uniform1f(locations.uEyeScale,eyeScale);gl.uniform1f(locations.uJawOpen,mouthOpen*.42+(emotion==="surprise"?.035:0));gl.uniform2f(locations.uGaze,gazeX,gazeY);
   gl.uniform1f(locations.uTime,now);
-  gl.uniform1f(locations.uRadius,tune.radius);gl.uniform1f(locations.uDepth,tune.depth);gl.uniform1f(locations.uTurn,tune.turn);gl.uniform1f(locations.uGlow,.16+tune.glow*1.35);
-  gl.uniform3f(locations.uTint,tint[0],tint[1],tint[2]);gl.uniform1f(locations.uTintAmount,tune.tint+(emotion==="neutral"?0:.12));
+  gl.uniform1f(locations.uRadius,tune.radius*1.08);gl.uniform1f(locations.uDepth,tune.depth);gl.uniform1f(locations.uTurn,tune.turn);gl.uniform1f(locations.uGlow,.34+tune.glow*1.75);
+  gl.uniform3f(locations.uTint,tint[0],tint[1],tint[2]);gl.uniform1f(locations.uTintAmount,Math.min(.42,tune.tint+.16+(emotion==="neutral"?.06:.14)));
   gl.drawArrays(gl.POINTS,0,count);canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.vertexCount=String(count);canvas.dataset.glError=String(gl.getError());
  }
  function render(){const frame=now=>{if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(frame);if(document.hidden||now-last<(compact?32:18))return;last=now;resize();draw(now)};resize();observer=new ResizeObserver(resize);observer.observe(host);raf=requestAnimationFrame(frame)}
