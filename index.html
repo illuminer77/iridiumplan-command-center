@@ -635,7 +635,7 @@ if(page==="overview"){
  '<form id="chatform" class="entity-composer"><button type="button" id="mic" class="voice-btn" title="ورودی صوتی">⌁</button><textarea id="prompt" rows="1" placeholder="با ذهن مرکزی صحبت کن یا فرمان بده…"></textarea><button type="button" id="voice" class="voice-btn active" title="صدای دستیار روشن">◖</button><button id="send" type="submit" aria-label="ارسال">↗</button></form>'+
  '<div class="entity-extra"><span><i></i> MEMORY FIELD CONNECTED</span><span><i></i> MODEL ROUTER READY</span><span><i></i> HUMAN AUTHORITY PRESERVED</span></div></section>';
  $("view").innerHTML=markup;
- initEntityVisual();bindEntitySettings();
+ window.initEntityVisual?.();bindEntitySettings();
  document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
  $("chatform")?.addEventListener("submit",send);bindVoiceControls();if(page==="cora")bindCoraStudio();
  const entityState=$("entityState");if(entityState)entityState.textContent="PRESENT / AWARE";
