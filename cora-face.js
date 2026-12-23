@@ -44,6 +44,7 @@ function initEntityVisual(){
  canvas.dataset.ready="1";canvas.dataset.faceAnatomy="reference-depth-webgl";
  const compact=matchMedia("(max-width:900px)").matches,host=canvas.parentElement||canvas;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
+ const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)};
  const gauss=(x,y,cx,cy,sx,sy)=>Math.exp(-1.7*(((x-cx)/sx)**2+((y-cy)/sy)**2));
  function faceDepth(x,y){
   let z=.18*Math.sqrt(Math.max(0,1-(x/.82)**2-(y/1.04)**2));
@@ -73,13 +74,15 @@ function initEntityVisual(){
   const ox=off.getContext("2d",{willReadFrequently:true});ox.drawImage(img,0,0);
   const data=ox.getImageData(0,0,iw,ih).data,step=compact?3:2,arr=[];
   for(let py=0;py<ih;py+=step)for(let px=0;px<iw;px+=step){
-   const k=(py*iw+px)*4,a=data[k+3]/255;if(a<.20)continue;
-   const r=Math.pow(data[k]/255,.48),g=Math.pow(data[k+1]/255,.48),b=Math.pow(data[k+2]/255,.48);
-   const x=(px/iw-.5)*1.64,y=(py/ih-.5)*1.98,lum=.2126*r+.7152*g+.0722*b;
-   const z=faceDepth(x,y)*.92+(lum-.45)*.055;
+   const sx=clamp(px+(hash(px+3,py+7)-.5)*step*.88,0,iw-1),sy=clamp(py+(hash(px+17,py+11)-.5)*step*.88,0,ih-1);
+   const k=(Math.floor(sy)*iw+Math.floor(sx))*4,a=data[k+3]/255;if(a<.20)continue;
+   const r=Math.pow(data[k]/255,.42),g=Math.pow(data[k+1]/255,.42),b=Math.pow(data[k+2]/255,.42);
+   const x=(sx/iw-.5)*1.64,y=(sy/ih-.5)*1.98,lum=.2126*r+.7152*g+.0722*b;
+   const z=faceDepth(x,y)*.92+(lum-.45)*.055+(hash(px+29,py+23)-.5)*.026;
    const eye=Math.max(gauss(x,y,-.205,-.13,.115,.065),gauss(x,y,.215,-.13,.115,.065));
    const mouth=gauss(x,y,.035,.355,.205,.075);
-   arr.push(x,y,z,r,g,b,a,.95+lum*.75,eye,mouth,x<.035?-1:1,lum);
+   const particleSize=.78+lum*.72+hash(px+31,py+13)*.42;
+   arr.push(x,y,z,r,g,b,a,particleSize,eye,mouth,x<.035?-1:1,lum);
   }
   points=new Float32Array(arr);count=arr.length/12;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,points,gl.STATIC_DRAW);
   canvas.dataset.referenceParticles=String(count);canvas.dataset.referenceCoverage=(count/(iw*ih/(step*step))).toFixed(3);
