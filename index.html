@@ -999,6 +999,7 @@ function initEntityVisual(){
   for(let i=0;i<neck.length;i++){const q=projected[i],f=.22+.31*(.5+.5*Math.sin(now*.0011+neck[i].phase));dot(q.x,q.y,q.size,f,i%3?palette.b:palette.a)}
   if(pulse>.025){const tx=cx+Number(canvas.dataset.touchX||0)*scale,ty=cy+Number(canvas.dataset.touchY||0)*scale;ctx.beginPath();ctx.arc(tx,ty,(1-pulse)*scale*.22,0,Math.PI*2);ctx.strokeStyle="rgba("+palette.c.join(",")+","+(pulse*.24)+")";ctx.lineWidth=1;ctx.stroke()}
   ctx.globalCompositeOperation="source-over";
+  canvas.dataset.renderer="depth-projected-3d-particles";canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.motionTime=String(now);canvas.dataset.particleMotion="orbital-depth-flow";
  }
  observer=new ResizeObserver(resize);observer.observe(host);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!raf)raf=requestAnimationFrame(draw)});
