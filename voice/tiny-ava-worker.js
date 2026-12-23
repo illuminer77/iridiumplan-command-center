@@ -60,6 +60,7 @@ const utf8Dec = new TextDecoder("utf-8", { fatal: false });
 
 let g2pEncSess = null, g2pDecSess = null, ttsSess = null, enLex = null, loadPromise = null;
 let cancelledId = -1;
+const CPU_THREADS = self.crossOriginIsolated && typeof navigator!=="undefined" ? Math.max(1,Math.min(4,navigator.hardwareConcurrency||2)) : 1;
 
 function sendStatus(text, progress = null) {
   postMessage({ type: "status", text, progress });
@@ -119,7 +120,7 @@ async function loadAll() {
     return;
   }
   ort.env.wasm.wasmPaths = ORT_CDN;
-  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.numThreads = CPU_THREADS;
 
   const encBytes = await fetchBytes("https://raw.githubusercontent.com/mallahyari/tiny-ava/main/demo/assets/g2p/g2p_encoder.onnx", "Loading Persian G2P encoder (3.5 MB)", 0.0, 0.12);
   const decBytes = await fetchBytes("https://raw.githubusercontent.com/mallahyari/tiny-ava/main/demo/assets/g2p/g2p_decoder.onnx", "Loading Persian G2P decoder (5.3 MB)", 0.12, 0.16);
