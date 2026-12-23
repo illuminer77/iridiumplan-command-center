@@ -184,8 +184,17 @@ function initEntityVisual(){
  function render(){const frame=now=>{if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(frame);if(document.hidden||now-last<(compact?32:18))return;last=now;resize();draw(now)};resize();observer=new ResizeObserver(resize);observer.observe(host);raf=requestAnimationFrame(frame)}
  const img=new Image();img.onload=()=>{canvas.dataset.imageLoaded="1";try{buildPoints(img)}catch(e){canvas.dataset.error=String(e);console.error("CORA_WEBGL_BUILD",e)}};img.onerror=()=>{canvas.dataset.error="reference-image-load-failed"};img.src=IMAGE;
 }
-window.initEntityVisual=initEntityVisual;
-const bootCora=()=>{const c=document.getElementById("entityCgi");if(c&&!c.dataset.ready)try{initEntityVisual()}catch(e){c.dataset.error=String(e);console.error("CORA_INIT",e)}};
+window.initEntityVisual=()=>{
+ const c=document.getElementById("entityCgi");if(!c)return;
+ try{initEntityVisual()}
+ catch(e){
+  c.dataset.error="webgl-init-failed:"+String(e&&e.message||e);
+  console.error("CORA_INIT_WEBGL_FALLBACK",e);
+  c.dataset.ready="";
+  try{initCanvasFallback(c,IMAGE)}catch(fallbackError){c.dataset.error+=";fallback-failed:"+String(fallbackError&&fallbackError.message||fallbackError);console.error("CORA_FALLBACK_FATAL",fallbackError)}
+ }
+};
+const bootCora=()=>{const c=document.getElementById("entityCgi");if(c&&!c.dataset.ready)window.initEntityVisual()};
 bootCora();
 const coraBootObserver=new MutationObserver(bootCora);if(document.documentElement)coraBootObserver.observe(document.documentElement,{childList:true,subtree:true});
 window.addEventListener("pageshow",bootCora,{passive:true});
