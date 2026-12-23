@@ -171,9 +171,10 @@ const server = http.createServer((req, res) => {
       composer: (() => { const r=document.querySelector(".entity-composer").getBoundingClientRect(); return {display:getComputedStyle(document.querySelector(".entity-composer")).display,width:r.width,bottom:r.bottom}; })(),
       chatVisible: getComputedStyle(document.querySelector(".entity-chat")).display!=="none",
       viewportHeight: innerHeight,
+      viewportWidth: innerWidth,
       coreWidth: document.querySelector(".entity-core")?.getBoundingClientRect().width
     }));
-    if (!faceOnly.canvasVisible || !faceOnly.hidden || faceOnly.coreWidth < innerWidth*.95 || faceOnly.composer.display === "none" || faceOnly.composer.width < 280 || faceOnly.composer.bottom > faceOnly.viewportHeight || !faceOnly.chatVisible) {
+    if (!faceOnly.canvasVisible || !faceOnly.hidden || faceOnly.coreWidth < faceOnly.viewportWidth*.95 || faceOnly.composer.display === "none" || faceOnly.composer.width < 280 || faceOnly.composer.bottom > faceOnly.viewportHeight || !faceOnly.chatVisible) {
       throw new Error("Cora face-only immersive layout regression: " + JSON.stringify(faceOnly));
     }
     await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
