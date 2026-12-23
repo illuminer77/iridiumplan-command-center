@@ -108,6 +108,11 @@ const server = http.createServer((req, res) => {
     if (renderState.frames < 1 || renderState.particles < 5000 || renderState.vertices < 5000 || renderState.glError !== 0) throw new Error("WebGL particle renderer did not draw a frame: " + JSON.stringify(renderState));
     fs.mkdirSync("artifacts", { recursive: true });
     await page.screenshot({ path: "artifacts/cora-preflight.png" });
+    console.log("TOP_VISIBLE_TEXT", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("body *")].filter(e => {
+      const r=e.getBoundingClientRect(),c=getComputedStyle(e);
+      return r.width>0 && r.height>0 && r.top<90 && c.display!=="none" && c.visibility!=="hidden" && e.children.length===0 && (e.textContent||"").trim();
+    }).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className||""),text:(e.textContent||"").trim().slice(0,80),top:Math.round(e.getBoundingClientRect().top)})))));
+
     if (fs.statSync("artifacts/cora-preflight.png").size < 10000) throw new Error("Cora screenshot unexpectedly small");
     const anatomy = await page.locator("#entityCgi").evaluate(c => ({
       marker: c.dataset.faceAnatomy,
