@@ -15,7 +15,7 @@
 5. Expression is driven by eye, brow, cheek and lip regions. Emotion color is a restrained tint over the source palette, not a full-screen neon color swap.
 6. Visual hierarchy: one central face, quiet charcoal/ink environment, warm skin and restrained platinum/cyan/violet accents. Avoid generic dashboard cards, arbitrary rings, saturated multi-neon and ornamental HUD.
 7. Performance: cache source image once, build point buffers once, avoid per-frame allocations, cap device pixel ratio and particle count on mobile, pause rendering when hidden.
-8. Validation: 40 deterministic parameter candidates are rendered and scored for face coverage, feature spacing, silhouette continuity and performance; chosen design is then checked in browser screenshots and functional tests.
+8. Validation: 40 deterministic parameter candidates are rendered and captured as browser screenshots; the visual contact sheet is inspected, then the selected preset is checked in browser screenshots and functional tests.
 
 ## Skills reviewed
 - Anthropics frontend-design (Apache-2.0): distinctive art direction, intentional palette, typography and non-template visual hierarchy.
