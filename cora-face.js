@@ -182,7 +182,9 @@ function initEntityVisual(){
   gl.drawArrays(gl.POINTS,0,count);canvas.dataset.ready="1";canvas.dataset.initializing="";clearTimeout(loadWatchdog);canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.vertexCount=String(count);canvas.dataset.glError=String(gl.getError());
  }
  function render(){const frame=now=>{if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(frame);if(document.hidden||now-last<33)return;last=now;resize();draw(now)};resize();observer=new ResizeObserver(resize);observer.observe(host);raf=requestAnimationFrame(frame)}
- const loadWatchdog=setTimeout(()=>{if(!canvas.dataset.renderedFrames){canvas.dataset.error="webgl-image-or-render-timeout";initCanvasFallback(canvas,IMAGE)}},4500);\n canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();canvas.dataset.error="webgl-context-lost";initCanvasFallback(canvas,IMAGE)},{passive:false});\n const img=new Image();img.onload=()=>{canvas.dataset.imageLoaded="1";try{buildPoints(img)}catch(e){canvas.dataset.error="webgl-build-failed:"+String(e&&e.message||e);console.error("CORA_WEBGL_BUILD_FALLBACK",e);initCanvasFallback(canvas,IMAGE)}};img.onerror=()=>{canvas.dataset.error="reference-image-load-failed";initCanvasFallback(canvas,IMAGE)};img.src=IMAGE;
+ const loadWatchdog=setTimeout(()=>{if(!canvas.dataset.renderedFrames){canvas.dataset.error="webgl-image-or-render-timeout";initCanvasFallback(canvas,IMAGE)}},4500);
+ canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();canvas.dataset.error="webgl-context-lost";initCanvasFallback(canvas,IMAGE)},{passive:false});
+ const img=new Image();img.onload=()=>{canvas.dataset.imageLoaded="1";try{buildPoints(img)}catch(e){canvas.dataset.error="webgl-build-failed:"+String(e&&e.message||e);console.error("CORA_WEBGL_BUILD_FALLBACK",e);initCanvasFallback(canvas,IMAGE)}};img.onerror=()=>{canvas.dataset.error="reference-image-load-failed";initCanvasFallback(canvas,IMAGE)};img.src=IMAGE;
 }
 window.initEntityVisual=()=>{
  const c=document.getElementById("entityCgi");if(!c||c.dataset.initializing==="1"||c.dataset.ready==="1")return;
