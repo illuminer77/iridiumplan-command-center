@@ -94,6 +94,12 @@ const server = http.createServer((req, res) => {
       return lit;
     });
     if (particlePixels < 100) throw new Error("Particle face renderer produced too few visible pixels: " + particlePixels);
+    const anatomy = await page.locator("#entityCgi").evaluate(c => ({
+      marker: c.dataset.faceAnatomy,
+      eyes: Number(c.dataset.eyeScreenY),
+      mouth: Number(c.dataset.mouthScreenY)
+    }));
+    if (anatomy.marker !== "upright-v2" || !(anatomy.mouth > anatomy.eyes)) throw new Error("Face anatomy is vertically inverted or invalid: " + JSON.stringify(anatomy));
     await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
     if (await page.locator("body").getAttribute("data-character-emotion") !== "joy") throw new Error("Emotion reaction did not update");
     // Tilt the device: the particle face must rotate and change apparent scale.
