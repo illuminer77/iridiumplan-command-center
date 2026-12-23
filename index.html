@@ -413,7 +413,7 @@ $("login").addEventListener("submit",async e=>{
   if(!session){const recovered=await sb.auth.getSession();if(recovered.error)throw recovered.error;session=recovered.data?.session||null}
   if(!session)throw new Error("ورود پاسخ موفق داد، اما نشست کاربری ساخته نشد.");
   $("auth").classList.add("hidden");$("app").classList.remove("hidden");$("emailview").textContent=session.user?.email||email;
-  button.textContent="ورود موفق؛ در حال بارگذاری…";await start();
+  button.textContent="ورود موفق؛ در حال بارگذاری…";await start(true);
   if($("build").textContent==="CORE ERROR")errorBox.textContent="ورود انجام شد؛ اما هسته مرکزی پاسخ نداد. خطای اتصال در صفحه اصلی نمایش داده شده است.";
  }catch(error){$("auth").classList.remove("hidden");$("app").classList.add("hidden");errorBox.textContent=authErrorMessage(error)}
  finally{clearTimeout(timer);button.disabled=false;button.removeAttribute("aria-busy");button.textContent="ورود"}
@@ -768,16 +768,18 @@ function authErrorMessage(error){
  return message||"ورود انجام نشد. خطای نامشخص.";
 }
 
-let startInProgress=false;
-async function start(){
- if(startInProgress)return;
- startInProgress=true;
- try{
+let startInProgress=null;
+async function start(force=false){
+ if(startInProgress){await startInProgress;if(force)return start(false);return}
+ const run=(async()=>{
   let session=null;
   try{
-   const result=await Promise.race([sb.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(new Error("مهلت بازیابی نشست تمام شد.")),12000))]);
-   if(result.error)throw result.error;
-   session=result.data?.session||null;
+   let timer=0;
+   try{
+    const result=await Promise.race([sb.auth.getSession(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("مهلت بازیابی نشست تمام شد.")),12000)})]);
+    if(result.error)throw result.error;
+    session=result.data?.session||null;
+   }finally{clearTimeout(timer)}
   }catch(error){
    $("auth").classList.remove("hidden");$("app").classList.add("hidden");
    $("loginerr").textContent="بازیابی نشست ناموفق بود: "+authErrorMessage(error);
@@ -787,7 +789,9 @@ async function start(){
   $("auth").classList.add("hidden");$("app").classList.remove("hidden");
   $("emailview").textContent=session.user?.email||"";
   await load();
- }finally{startInProgress=false}
+ })();
+ startInProgress=run;
+ try{return await run}finally{if(startInProgress===run)startInProgress=null}
 }
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();data=null;conversation=null;start()});document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));sb.auth.onAuthStateChange((_e)=>{if(!_e||_e==="SIGNED_OUT")start()});start();
 })();
