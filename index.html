@@ -579,6 +579,13 @@ body[data-page="overview"] .entity-settings-trigger{z-index:30!important}
 body[data-page="overview"] .entity-core{top:45%!important}
 body[data-page="overview"] .entity-cgi{opacity:1!important;filter:drop-shadow(0 0 34px #e6d5bd35)!important}
 </style>
+<style id="cora-clean-composer-v8">
+body[data-page="overview"] .voice-setup-actions{display:none!important}
+body[data-page="overview"] .entity-settings-trigger:before,body[data-page="overview"] .entity-settings-trigger:after{content:none!important;display:none!important}
+body[data-page="overview"] .entity-composer{gap:10px!important}
+body[data-page="overview"] .entity-composer .voice-btn{border-radius:11px!important}
+body[data-page="overview"] .entity-composer #send{box-shadow:0 3px 14px #0005!important}
+</style>
 </head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button type="submit" class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
@@ -1177,5 +1184,5 @@ async function start(force=false){
 }
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();data=null;conversation=null;start()});document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));sb.auth.onAuthStateChange((_e)=>{if(!_e||_e==="SIGNED_OUT")start()});start();
 })();
-</script><script src="./cora-face.js?v=7"></script>
+</script><script src="./cora-face.js?v=8"></script>
 </body></html>
