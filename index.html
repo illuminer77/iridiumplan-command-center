@@ -965,7 +965,7 @@ function initEntityVisual(){
  function pointerMove(e){
   const r=canvas.getBoundingClientRect();gaze.x=(e.clientX-r.left)/r.width*2-1;gaze.y=(e.clientY-r.top)/r.height*2-1;gaze.inside=true;
   targetYaw=clamp(gaze.x*.42,-.42,.42);targetPitch=clamp(gaze.y*.19,-.19,.19);
-  if(pointers.size>1){const p=[...pointers.values()];targetZoom=clamp(1+Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)/Math.max(1,Math.min(w,h))*.85,.84,1.42)}
+  if(pointers.size>1){const p=[...pointers.values()];targetZoom=clamp(1+Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)/Math.max(1,Math.min(w,h))*.25,.94,1.12)}
  }
  function pointerLeave(e){if(e&&pointers.has(e.pointerId))return;gaze.inside=false;targetYaw=targetPitch=0;if(!pointers.size)targetZoom=1}
  function pointerDown(e){
@@ -983,14 +983,14 @@ function initEntityVisual(){
   if(!orientationBase)orientationBase={beta:e.beta,gamma:e.gamma};
   const db=e.beta-orientationBase.beta,dg=e.gamma-orientationBase.gamma;
   targetYaw=clamp(dg*.012,-.55,.55);targetPitch=clamp(db*.009,-.32,.32);
-  targetZoom=clamp(1+Math.hypot(db,dg)*.004,.84,1.28);gaze.inside=true;
+  targetZoom=clamp(1+Math.hypot(db,dg)*.002,.94,1.08);gaze.inside=true;
  }
  window.addEventListener("deviceorientation",onDeviceOrientation,{passive:true});
  function draw(now){
   if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}
   raf=requestAnimationFrame(draw);if(document.hidden||now-last<16)return;last=now;resize();
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const scale=Math.min(w*.43/faceBounds.halfW,h*.40/faceBounds.halfH)*zoom,cx=w*.5-faceBounds.cx*scale,cy=h*.5-faceBounds.cy*scale;
+  const scale=Math.min(w*.38/faceBounds.halfW,h*.34/faceBounds.halfH)*zoom,cx=w*.5-faceBounds.cx*scale,cy=h*.5-faceBounds.cy*scale;
   const state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening";
   const target=palettes[emotion]||palettes.neutral;
   zoom=mix(zoom,targetZoom,.22);canvas.dataset.zoom=zoom.toFixed(3);canvas.dataset.yaw=yaw.toFixed(3);
