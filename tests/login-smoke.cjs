@@ -127,7 +127,7 @@ const server = http.createServer((req, res) => {
       await page.waitForTimeout(70);
       await page.screenshot({ path: "artifacts/cora-40/iteration-" + String(iteration + 1).padStart(2, "0") + ".png" });
     }
-    await page.evaluate(() => window.__coraFaceSetIteration(27));
+    await page.evaluate(() => window.__coraFaceSetIteration(33));
     await page.waitForTimeout(120);
     await page.screenshot({ path: "artifacts/cora-final.png" });
     const settingsButton = page.locator("#entitySettingsButton");
