@@ -591,6 +591,11 @@ body[data-page="overview"] .entity-core{position:absolute!important;isolation:is
 body[data-page="overview"] .entity-core:before{content:""!important;position:absolute!important;inset:0!important;z-index:1!important;pointer-events:none!important;background-image:var(--cora-reference-image)!important;background-repeat:no-repeat!important;background-position:48% 50%!important;background-size:contain!important;opacity:.18!important;filter:contrast(1.16) saturate(.9)!important;mix-blend-mode:screen!important}
 body[data-page="overview"] .entity-cgi{position:absolute!important;z-index:2!important;background:transparent!important}
 </style>
+<style id="cora-composer-minimal-v12">
+body[data-page="overview"] #replayVoice,body[data-page="overview"] #voiceSetup{display:none!important}
+body[data-page="overview"] .entity-composer{width:min(700px,calc(100vw - 42px))!important}
+body[data-page="overview"] .entity-composer .voice-btn{width:38px!important;height:38px!important;flex:0 0 38px!important}
+</style>
 </head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button type="submit" class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
@@ -1189,5 +1194,5 @@ async function start(force=false){
 }
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();data=null;conversation=null;start()});document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));sb.auth.onAuthStateChange((_e)=>{if(!_e||_e==="SIGNED_OUT")start()});start();
 })();
-</script><script src="./cora-face.js?v=11"></script>
+</script><script src="./cora-face.js?v=12"></script>
 </body></html>
