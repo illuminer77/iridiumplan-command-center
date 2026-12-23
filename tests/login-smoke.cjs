@@ -157,14 +157,14 @@ const server = http.createServer((req, res) => {
     if (visualLayout.page !== "overview" || visualLayout.orbit !== "none" || visualLayout.voiceStatus !== "none" || visualLayout.coreWidth < 500) {
       throw new Error("Cora immersive layout regression: " + JSON.stringify(visualLayout));
     }
-    const settingsButton = page.locator("#entitySettingsButton");
-    if (!(await settingsButton.isVisible())) throw new Error("Global settings button is missing");
-    await settingsButton.click();
-    const settingsDrawer = page.locator("#entitySettingsDrawer");
-    await settingsDrawer.waitFor({state:"visible"});
-    const menuCount = await settingsDrawer.locator(".entity-settings-item").count();
-    if (menuCount < 8) throw new Error("Settings drawer did not restore the app navigation menu: " + menuCount);
-    await settingsDrawer.locator("[data-settings-close]").first().click();
+    const faceOnly = await page.evaluate(() => ({
+      canvasVisible: (() => { const r=document.querySelector("#entityCgi").getBoundingClientRect(); return r.width>=innerWidth-2 && r.height>=innerHeight-2; })(),
+      hidden: [".side",".top",".entity-head",".entity-copy",".entity-facts",".entity-lower",".entity-composer",".entity-extra"].every(sel => getComputedStyle(document.querySelector(sel)).display==="none"),
+      coreWidth: document.querySelector(".entity-core")?.getBoundingClientRect().width
+    }));
+    if (!faceOnly.canvasVisible || !faceOnly.hidden || faceOnly.coreWidth < 500) {
+      throw new Error("Cora face-only immersive layout regression: " + JSON.stringify(faceOnly));
+    }
     await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
     if (await page.locator("body").getAttribute("data-character-emotion") !== "joy") throw new Error("Emotion reaction did not update");
     // Pointer tracking must respond without requiring WebGL or device sensors.
