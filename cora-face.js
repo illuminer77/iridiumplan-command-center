@@ -142,7 +142,7 @@ function initEntityVisual(){
  function draw(now){
   const state=document.body.dataset.characterState||"ready";emotion=document.body.dataset.characterEmotion||"neutral";targetTint=palettes[emotion]||palettes.neutral;
   for(let i=0;i<3;i++)tint[i]=mix(tint[i],targetTint[i],.09);
-  yaw=mix(yaw,tyaw,.12);pitch=mix(pitch,tpitch,.13);zoom=mix(zoom,tzoom,.16);pulse*=.90;
+  yaw=mix(yaw,tyaw,.12);pitch=mix(pitch,tpitch,.13);zoom=mix(zoom,tzoom,.24);pulse*=.90;
   if(now-blinkAt>3600+Math.sin(now*.0003)*700){blink=1;blinkAt=now}blink=Math.max(0,blink-.11);
   const analyser=window.__iridiumVoiceAnalyser,voiceBuffer=window.__iridiumVoiceBuffer;
   if(analyser&&voiceBuffer){analyser.getByteTimeDomainData(voiceBuffer);let sum=0;for(let i=0;i<voiceBuffer.length;i++){const q=(voiceBuffer[i]-128)/128;sum+=q*q}voice=clamp(Math.sqrt(sum/voiceBuffer.length)*4.2,0,1)}else voice=clamp(Number(window.__iridiumVoiceLevel)||0,0,1);
