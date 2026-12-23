@@ -42,7 +42,7 @@ function initEntityVisual(){
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true,premultipliedAlpha:false,desynchronized:true});
  if(!gl){canvas.dataset.error="webgl-unavailable";return;}
  canvas.dataset.ready="1";canvas.dataset.faceAnatomy="reference-depth-webgl";
- const compact=matchMedia("(max-width:900px)").matches,host=canvas.parentElement||canvas;
+ const compact=matchMedia("(max-width:900px)").matches,host=canvas.parentElement||canvas;host.style.setProperty("--cora-reference-image",`url("${IMAGE}")`);
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
  const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)};
  const gauss=(x,y,cx,cy,sx,sy)=>Math.exp(-1.7*(((x-cx)/sx)**2+((y-cy)/sy)**2));
