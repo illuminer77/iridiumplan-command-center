@@ -732,39 +732,48 @@ function initEntityVisual(){
  const spacing=compact?.026:.0225;
  for(let y=-1.13;y<.86;y+=spacing)for(let x=-.72;x<=.72;x+=spacing){
   if(!inside(x,y))continue;
-  const sockets=Math.max(gauss(x,y,-.245,-.29,.18,.12),gauss(x,y,.245,-.29,.18,.12));
+  const sockets=Math.max(gauss(x,y,-.265,-.385,.18,.12),gauss(x,y,.265,-.385,.18,.12));
   const mouthZone=gauss(x,y,0,.405,.21,.095),nose=gauss(x,y,0,.03,.075,.34);
   const cheek=Math.max(gauss(x,y,-.36,.055,.16,.19),gauss(x,y,.36,.055,.16,.19));
   const forehead=gauss(x,y,0,-.70,.40,.25);
-  const density=clamp(.59+forehead*.13+cheek*.16+nose*.16-sockets*.39-mouthZone*.34,.10,.90);
+  const density=clamp(.48+forehead*.15+cheek*.18+nose*.17-sockets*.54-mouthZone*.36,.08,.88);
   if(rand()<density)head.push({x,y,z:depth(x,y),r:.88+rand()*.90,phase:rand()*6.28,seed:rand()*6.28});
  }
- // Brows, eyelids and irises are all particle curves, not vector strokes.
+ // Particle distribution sampled from the exact front-facing reference image supplied for Cora.
+ const referenceBytes=Uint8Array.from(atob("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"),c=>c.charCodeAt(0));
+ for(let i=0;i+4<referenceBytes.length;i+=5){
+  const qx=referenceBytes[i]*256+referenceBytes[i+1],qy=referenceBytes[i+2]*256+referenceBytes[i+3],light=referenceBytes[i+4]/255;
+  const x=qx/65535*2.30-1.15,y=qy/65535*2.90-1.10;
+  head.push({x,y,z:(depth(x,y)||0)+(light-.45)*.13,r:.52+light*.92,phase:rand()*6.28,seed:light,intensity:light});
+ }
+ // Deep-set almond eyes, subtle brows and small irises: no cartoon eye rings.
  for(const side of [-1,1]){
   for(let i=0;i<42;i++){
-   const t=i/41,x=side*(.125+t*.255),y=-.455-.050*Math.sin(t*Math.PI)+.014*t;
-   features.push({x,y,z:depth(x,y)+.045,r:.62+rand()*.58,phase:rand()*6.28,kind:"brow",side,t});
+   const t=i/41,x=side*(.265+(t-.5)*.205),arch=Math.sin(t*Math.PI);
+   const upper=-.385-.030*arch,lower=-.385+.020*arch;
+   features.push({x,y:upper,z:depth(x,upper)+.050,r:.46+rand()*.42,phase:rand()*6.28,kind:"eyeUpper",side,t});
+   features.push({x,y:lower,z:depth(x,lower)+.050,r:.38+rand()*.36,phase:rand()*6.28,kind:"eyeLower",side,t});
   }
-  for(let i=0;i<68;i++){
-   const t=i/68*Math.PI*2,x=side*(.245+Math.cos(t)*.103),y=-.285+Math.sin(t)*.052;
-   features.push({x,y,z:depth(x,y)+.052,r:.48+rand()*.55,phase:rand()*6.28,kind:"eye",side,t});
+  for(let i=0;i<30;i++){
+   const t=i/29,x=side*(.14+t*.255),y=-.525-.040*Math.sin(t*Math.PI);
+   features.push({x,y,z:depth(x,y)+.045,r:.48+rand()*.42,phase:rand()*6.28,kind:"brow",side,t});
   }
-  for(let i=0;i<38;i++){
-   const t=i/37*Math.PI*2,x=side*(.245+Math.cos(t)*.045),y=-.285+Math.sin(t)*.037;
-   features.push({x,y,z:depth(x,y)+.064,r:.52+rand()*.52,phase:rand()*6.28,kind:"iris",side,t});
+  for(let i=0;i<24;i++){
+   const t=i/24*Math.PI*2,x=side*.265+Math.cos(t)*.030,y=-.385+Math.sin(t)*.024;
+   features.push({x,y,z:depth(x,y)+.062,r:.36+rand()*.35,phase:rand()*6.28,kind:"iris",side,t});
   }
-  for(let i=0;i<18;i++){
-   const x=side*(.245+(rand()-.5)*.020),y=-.285+(rand()-.5)*.022;
-   features.push({x,y,z:depth(x,y)+.078,r:.72+rand()*.55,phase:rand()*6.28,kind:"pupil",side});
+  for(let i=0;i<7;i++){
+   const x=side*.265+(rand()-.5)*.012,y=-.385+(rand()-.5)*.012;
+   features.push({x,y,z:depth(x,y)+.075,r:.48+rand()*.34,phase:rand()*6.28,kind:"pupil",side});
   }
   for(let i=0;i<14;i++){
-   const x=side*(.055+i*.002),y=.205+(i%3)*.008;
+   const x=side*(.052+i*.002),y=.205+(i%3)*.008;
    features.push({x,y,z:depth(x,y)+.045,r:.52+rand()*.45,phase:rand()*6.28,kind:"nostril",side});
   }
  }
- for(let i=0;i<62;i++){
-  const t=i/61,y=-.29+t*.53,x=Math.sin(t*Math.PI)*(.020+.024*t);
-  features.push({x,y,z:depth(x,y)+.055,r:.55+rand()*.55,phase:rand()*6.28,kind:"nose"});
+ for(let i=0;i<70;i++){
+  const t=i/69,y=-.34+t*.55,x=Math.sin(t*Math.PI)*(.018+.028*t);
+  features.push({x,y,z:depth(x,y)+.060,r:.52+rand()*.48,phase:rand()*6.28,kind:"nose"});
  }
  // A defined upper and lower lip. Their movement is symmetric around the facial midline.
  for(let i=0;i<76;i++){
@@ -853,14 +862,14 @@ function initEntityVisual(){
   ctx.globalCompositeOperation="lighter";
   for(const p of head){
    const q=project(p,cx,cy,scale),tw=.78+.22*Math.sin(now*.0012+p.phase),depthAlpha=.25+clamp((q.z+.65)/1.3,0,1)*.52;
-   dot(q.x,q.y,q.size*.92,depthAlpha*tw,p.seed%3?palette.a:palette.b);
+   const light=p.intensity??.52;dot(q.x,q.y,q.size*(.82+light*.38),depthAlpha*tw*(.72+light*.42),light>.78?palette.c:(p.seed%3?palette.a:palette.b));
   }
   for(const p of features){
    const q=project(p,cx,cy,scale);let x=q.x,y=q.y,alpha=.72,r=q.size,color=palette.c;
-   if(p.kind==="eye"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=.84*eyeScale;color=palette.a}
+   if(p.kind==="eyeUpper"||p.kind==="eyeLower"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=(p.kind==="eyeUpper"?.78:.58)*eyeScale;color=palette.c}
    if(p.kind==="iris"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=.9*eyeScale;color=palette.c}
-   if(p.kind==="pupil"){const eyeScale=1-blink*.96;x+=clamp(gaze.x,-1,1)*scale*.018;y=cy+(p.y+pitch)*scale*eyeScale+clamp(gaze.y,-1,1)*scale*.010;alpha=.98*eyeScale;color=palette.a}
-   if(p.kind==="brow"){const lift=emotion==="surprise"?.045:emotion==="anger"?-.035:emotion==="sad"&&p.t<.5?.025:0;y=cy+(p.y+pitch+lift)*scale;alpha=.88;color=palette.c}
+   if(p.kind==="pupil"){const eyeScale=1-blink*.96;x+=clamp(gaze.x,-1,1)*scale*.018;y=cy+(p.y+pitch)*scale*eyeScale+clamp(gaze.y,-1,1)*scale*.010;alpha=.82*eyeScale;color=palette.a}
+   if(p.kind==="brow"){const lift=emotion==="surprise"?.055:emotion==="anger"?-.045:emotion==="sad"&&p.t<.5?.035:0;y=cy+(p.y+pitch+lift)*scale;alpha=.72;color=palette.c}
    if(p.kind==="nose"||p.kind==="nostril"){alpha=.72;color=palette.b}
    if(p.kind==="upperLip"){y+=mouth.smile*scale*.035-mouth.open*scale*.34;alpha=.98;color=palette.c}
    if(p.kind==="lowerLip"){y+=mouth.smile*scale*-.025+mouth.open*scale*.58;alpha=.98;color=palette.a}
