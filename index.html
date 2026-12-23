@@ -467,6 +467,37 @@ body[data-page="overview"] .entity-world{animation:none!important}
  body[data-page="overview"] .entity-lower{bottom:74px;width:42vw;left:50%}
  body[data-page="overview"] .entity-composer{bottom:10px;width:50vw}
 }
+
+/* Cora face v2: anatomically upright particle face and compact control drawer */
+.entity-settings-trigger{position:fixed;top:15px;right:18px;z-index:210;width:42px;height:42px;border-radius:14px;border:1px solid #9bcfff44;background:#07101dcc;color:#d9edff;font-size:20px;box-shadow:0 8px 32px #0009,0 0 24px #70bfff18;backdrop-filter:blur(20px);cursor:pointer;pointer-events:auto}
+.entity-settings-trigger:hover{border-color:#9bdcffaa;background:#11243b}
+.entity-settings-drawer[hidden]{display:none!important}
+.entity-settings-drawer{position:fixed;inset:0;z-index:205;direction:rtl}
+.entity-settings-backdrop{position:absolute;inset:0;background:#01040bc9;backdrop-filter:blur(5px)}
+.entity-settings-panel{position:absolute;right:0;top:0;height:100dvh;width:min(410px,92vw);display:flex;flex-direction:column;background:linear-gradient(155deg,#101d31f7,#060b15fa 72%);border-left:1px solid #8cc9ff36;box-shadow:-28px 0 90px #000b;color:#e5f1ff}
+.entity-settings-panel>header{display:flex;align-items:center;justify-content:space-between;padding:25px 24px 18px;border-bottom:1px solid #91b9e51c}
+.entity-settings-panel header small{font-size:9px;letter-spacing:.22em;color:#8fb9e6}
+.entity-settings-panel h2{font-size:19px;font-weight:500;margin:8px 0 0}
+.entity-settings-panel header button{width:34px;height:34px;border:1px solid #8bb9df33;border-radius:10px;background:#102039;color:#d9eaff;font-size:22px}
+.entity-settings-scroll{overflow:auto;padding:16px 20px 34px}
+.entity-settings-section{padding:15px 0 18px;border-bottom:1px solid #8bb9df1b}
+.entity-settings-label{display:block;color:#86a9d0;font-size:11px;margin:0 0 12px}
+.entity-settings-menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.entity-settings-item{display:flex;align-items:center;gap:9px;min-height:44px;padding:10px;border:1px solid #80b7e51b;border-radius:11px;background:#0d192a;color:#cbdcf1;text-align:right;font-size:12px}
+.entity-settings-item .ico{width:20px;color:#83d9ff}
+.entity-settings-item:hover{background:#152a44;border-color:#76c7ff70}
+.entity-settings-toggle{display:flex;justify-content:space-between;align-items:center;padding:11px 0;color:#dce9fa;font-size:13px}
+.entity-settings-panel select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid #8bbce83b;background:#081321;color:#e6f4ff}
+.entity-settings-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.entity-settings-actions button,.entity-settings-logout{padding:11px;border:1px solid #83caff42;border-radius:10px;background:#11243a;color:#dff3ff;font-size:12px}
+.entity-settings-panel p{font-size:11px;line-height:1.8;color:#819ab8;margin:12px 0 0}
+.entity-settings-logout{width:100%;border-color:#e98a9c35;color:#ffb5c1;background:#29131d}
+body[data-page="overview"] .entity-head{padding-left:70px}
+body[data-page="overview"] .entity-online{margin-right:56px}
+body[data-page="overview"] .entity-core{top:44%;width:min(72vw,820px);height:min(88vh,940px)}
+body[data-page="overview"] .entity-cgi{filter:drop-shadow(0 0 28px #72caff35)!important}
+body[data-page="overview"] .entity-aura{opacity:.55}
+@media(max-width:800px){.entity-settings-trigger{top:10px;right:10px;width:38px;height:38px}body[data-page="overview"] .entity-online{display:none}body[data-page="overview"] .entity-core{width:100vw;height:83vh;top:43%}.entity-settings-panel{width:min(390px,94vw)}}
 </style>
 </head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button type="submit" class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
@@ -505,6 +536,30 @@ $("login").addEventListener("submit",async e=>{
 });
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const pill=s=>'<span class="pill '+(["active","ready","completed","approved","succeeded"].includes(String(s).toLowerCase())?"ok":["pending","queued","waiting_approval","running"].includes(String(s).toLowerCase())?"warn":["failed","suspended","rejected","inactive","error"].includes(String(s).toLowerCase())?"off":"")+'">'+esc(s||"unknown")+'</span>';
 async function call(action,extra={}){const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("نشست ورود پیدا نشد؛ دوباره وارد شو.");const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);try{const r=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...extra}),signal:controller.signal});const raw=await r.text();let j={};try{j=raw?JSON.parse(raw):{}}catch{throw Error("پاسخ سرور قابل‌خواندن نیست (HTTP "+r.status+").")}if(!r.ok)throw Error(j.message||j.detail||j.error||"خطای سرور ("+r.status+")");return j}catch(e){if(e.name==="AbortError")throw Error("پاسخ هسته مرکزی بیش از ۲۵ ثانیه طول کشید؛ اتصال Core را بررسی کن.");throw e}finally{clearTimeout(timer)}}
+
+function bindEntitySettings(){
+ if(document.getElementById("entitySettingsButton"))return;
+ const button=document.createElement("button");button.id="entitySettingsButton";button.type="button";button.className="entity-settings-trigger";button.setAttribute("aria-label","تنظیمات و منوها");button.title="تنظیمات و منوها";button.textContent="⚙";
+ const drawer=document.createElement("aside");drawer.id="entitySettingsDrawer";drawer.className="entity-settings-drawer";drawer.hidden=true;
+ drawer.innerHTML='<div class="entity-settings-backdrop" data-settings-close></div><section class="entity-settings-panel" role="dialog" aria-modal="true" aria-label="تنظیمات Iridiumplan"><header><div><small>IRIDIUMPLAN · CONTROL</small><h2>تنظیمات و منوها</h2></div><button type="button" data-settings-close aria-label="بستن">×</button></header><div class="entity-settings-scroll"><div class="entity-settings-section"><div class="entity-settings-label">بخش‌های نرم‌افزار</div><nav class="entity-settings-menu" id="entitySettingsMenu"></nav></div><div class="entity-settings-section"><div class="entity-settings-label">تنظیمات Cora</div><label class="entity-settings-toggle"><span>پاسخ صوتی</span><input id="settingsVoiceEnabled" type="checkbox" checked></label><label class="entity-settings-label" for="settingsVoice">صدای دستیار</label><select id="settingsVoice"><option value="mana">مانا</option><option value="parisa">پریسا</option></select><div class="entity-settings-actions"><button type="button" id="settingsPrepareVoice">آماده‌سازی موتور صدا</button><button type="button" id="settingsTestVoice">آزمایش صدا</button></div><p id="settingsVoiceInfo">مدل صوتی روی همین دستگاه ذخیره می‌شود؛ پس از دریافت اولیه، فایل‌ها دوباره از اینترنت دریافت نمی‌شوند.</p></div><div class="entity-settings-section"><div class="entity-settings-label">حساب کاربری</div><button type="button" id="settingsLogout" class="entity-settings-logout">خروج از حساب</button></div></div></section>';
+ document.body.append(button,drawer);
+ const menu=drawer.querySelector("#entitySettingsMenu");
+ document.querySelectorAll(".nav button").forEach(source=>{
+  const item=document.createElement("button");item.type="button";item.className="entity-settings-item";item.dataset.page=source.dataset.page;item.innerHTML=source.innerHTML;
+  item.addEventListener("click",()=>{setPage(item.dataset.page);drawer.hidden=true;button.setAttribute("aria-expanded","false")});menu.append(item);
+ });
+ const close=()=>{drawer.hidden=true;button.setAttribute("aria-expanded","false")};
+ button.addEventListener("click",()=>{drawer.hidden=!drawer.hidden;button.setAttribute("aria-expanded",String(!drawer.hidden))});
+ drawer.querySelectorAll("[data-settings-close]").forEach(x=>x.addEventListener("click",close));
+ drawer.querySelector("#settingsVoiceEnabled").checked=voiceEnabled;
+ drawer.querySelector("#settingsVoiceEnabled").addEventListener("change",e=>{voiceEnabled=e.target.checked;if(!voiceEnabled)stopTinyAva()});
+ drawer.querySelector("#settingsVoice").value=localStorage.getItem("iridium_tiny_ava_voice")||"mana";
+ drawer.querySelector("#settingsVoice").addEventListener("change",e=>localStorage.setItem("iridium_tiny_ava_voice",e.target.value));
+ drawer.querySelector("#settingsPrepareVoice").addEventListener("click",()=>{unlockVoiceAudio();prewarmTinyAva();drawer.querySelector("#settingsVoiceInfo").textContent="موتور در حال آماده‌سازی است؛ وضعیت در نوار صدا نمایش داده می‌شود."});
+ drawer.querySelector("#settingsTestVoice").addEventListener("click",()=>{unlockVoiceAudio();speak("سلام. من کورا هستم. موتور صدای من آماده است.")});
+ drawer.querySelector("#settingsLogout").addEventListener("click",()=>$("logout")?.click());
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!drawer.hidden)close()});
+}
 function setPage(p){page=p;document.body.dataset.page=p;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("pagetitle").textContent=({overview:"داشبورد اصلی",agents:"ذهن کل",tasks:"وظایف",approvals:"تأیید و تصمیم‌گیری",models:"مدل‌های هوشمند",departments:"دپارتمان‌ها",integrations:"یکپارچه‌سازی‌ها",memory:"حافظه مرکزی",cora:"کارگاه توسعه Cora",chat:"فضای کار هوشمند"})[p];render()}
 function table(headers,rows){if(!rows.length)return '<div class="empty">هنوز موردی ثبت نشده است</div>';return '<div class="tablewrap"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>'}
 function render(){if(!data)return;const d=data;let html="";
@@ -526,7 +581,7 @@ if(page==="overview"){
  '<form id="chatform" class="entity-composer"><button type="button" id="mic" class="voice-btn" title="ورودی صوتی">⌁</button><textarea id="prompt" rows="1" placeholder="با ذهن مرکزی صحبت کن یا فرمان بده…"></textarea><button type="button" id="voice" class="voice-btn active" title="صدای دستیار روشن">◖</button><button id="send" type="submit" aria-label="ارسال">↗</button></form>'+
  '<div class="entity-extra"><span><i></i> MEMORY FIELD CONNECTED</span><span><i></i> MODEL ROUTER READY</span><span><i></i> HUMAN AUTHORITY PRESERVED</span></div></section>';
  $("view").innerHTML=markup;
- initEntityVisual();
+ initEntityVisual();bindEntitySettings();
  document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
  $("chatform")?.addEventListener("submit",send);bindVoiceControls();if(page==="cora")bindCoraStudio();
  const entityState=$("entityState");if(entityState)entityState.textContent="PRESENT / AWARE";
@@ -646,43 +701,180 @@ function bindCoraStudio(){
 function initEntityVisual(){
  const canvas=document.getElementById("entityCgi");if(!canvas||canvas.dataset.ready==="1")return;
  const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!ctx)return;canvas.dataset.ready="1";
- const host=canvas.parentElement||canvas,compact=matchMedia("(max-width:900px)").matches,head=[],features=[],nodes=[],links=[],pointers=new Map();
- let w=1,h=1,dpr=1,raf=0,observer,last=0,yaw=0,tyaw=0,pitch=0,tpitch=0,rotation=0,pulse=0,blink=0,lastBlink=0,gaze={x:0,y:0,inside:false},mouth={open:0,smile:0},deviceZoom=1,targetZoom=1;
- const palettes={neutral:{a:[194,224,255],b:[91,150,255]},joy:{a:[255,221,174],b:[105,225,255]},sad:{a:[137,171,255],b:[113,121,236]},empathy:{a:[210,190,255],b:[119,198,255]},anger:{a:[255,137,153],b:[255,181,119]},surprise:{a:[230,207,255],b:[113,225,255]},focus:{a:[139,238,229],b:[108,158,255]}};let pal={a:[194,224,255],b:[91,150,255]};
- const rand=(()=>{let q=732119;return()=>{q=(q*1664525+1013904223)>>>0;return q/4294967296}})(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,gauss=(x,y,cx,cy,sx,sy)=>Math.exp(-1.7*(((x-cx)/sx)**2+((y-cy)/sy)**2));
- const widthAt=y=>.57+.20*Math.sqrt(Math.max(0,1-Math.pow((y+.20)/1.02,2)))-.09*Math.max(0,y+.05);
- const inside=(x,y)=>y> -1.16&&y<.88&&Math.abs(x)<widthAt(y)*Math.sqrt(Math.max(.02,1-Math.pow(y/1.23,2)));
- const depth=(x,y)=>{let z=.30*Math.sqrt(Math.max(0,1-Math.pow(x/Math.max(.1,widthAt(y)),2)-Math.pow(y/1.23,2)));z+=.18*gauss(x,y,0,-.02,.075,.36)+.20*gauss(x,y,0,-.22,.13,.105);z+=.085*gauss(x,y,-.34,.01,.15,.20)+.085*gauss(x,y,.34,.01,.15,.20);z-=.13*gauss(x,y,-.245,-.205,.18,.105)+.13*gauss(x,y,.245,-.205,.18,.105);z-=.075*gauss(x,y,0,.285,.205,.075);return z};
- const spacing=compact?.016:.0128;
- for(let y=-1.14;y<.82;y+=spacing)for(let x=-.70;x<=.70;x+=spacing){if(!inside(x,y))continue;const sockets=Math.max(gauss(x,y,-.245,-.205,.19,.115),gauss(x,y,.245,-.205,.19,.115)),mouthArea=gauss(x,y,0,.285,.205,.072),nose=gauss(x,y,0,-.06,.072,.34),cheeks=Math.max(gauss(x,y,-.34,.02,.17,.22),gauss(x,y,.34,.02,.17,.22)),forehead=gauss(x,y,0,-.69,.43,.26),density=clamp(.70+forehead*.14+cheeks*.12+nose*.13-sockets*.66-mouthArea*.58,.035,.94);if(rand()<density)head.push({x,y,z:depth(x,y),r:.48+rand()*.78,phase:rand()*6.28,seed:rand()*6.28})}
- for(const side of [-1,1]){for(let i=0;i<32;i++){const t=i/31,x=side*(.14+t*.22),y=-.205+.025*Math.sin(t*Math.PI);features.push({x,y,z:depth(x,y)+.022,r:.35+rand()*.45,phase:rand()*6.28,kind:"brow"})}for(let i=0;i<24;i++){const t=i/24*Math.PI*2,x=side*.245+Math.cos(t)*.070,y=-.205+Math.sin(t)*.026;features.push({x,y,z:depth(x,y)+.035,r:.35+rand()*.48,phase:rand()*6.28,kind:"eye"})}for(let i=0;i<5;i++){const x=side*.245+(rand()-.5)*.018,y=-.205+(rand()-.5)*.012;features.push({x,y,z:depth(x,y)+.045,r:.55+rand()*.4,phase:rand()*6.28,kind:"pupil"})}}
- for(let i=0;i<54;i++){const t=i/53,x=Math.sin(t*Math.PI)*.035,y=-.38+t*.54;features.push({x,y,z:depth(x,y)+.03,r:.38+rand()*.52,phase:rand()*6.28,kind:"nose"})}
- for(let i=0;i<70;i++){const t=i/69,x=(t-.5)*.34,arc=Math.sin(t*Math.PI);features.push({x,y:.285-.018*arc,z:depth(x,.285)+.035,r:.42+rand()*.38,phase:rand()*6.28,kind:"lip",t})}
- const count=compact?175:270;for(let i=0;i<count;i++){const t=rand(),y=.48+t*1.04,width=.16+.22*t,x=(rand()*2-1)*width,z=(rand()-.5)*.32;nodes.push({x,y,z,r:.42+rand()*.95,phase:rand()*6.28,drift:.006+rand()*.018})}
- for(let i=0;i<nodes.length;i++){const near=[];for(let j=i+1;j<nodes.length;j++){const p=nodes[i],q=nodes[j],dx=p.x-q.x,dy=p.y-q.y,dz=p.z-q.z,d=dx*dx+dy*dy+dz*dz;if(d<.028)near.push({j,d})}near.sort((a,b)=>a.d-b.d);for(const q of near.slice(0,2))if(rand()<.82)links.push([i,q.j])}
- function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(compact?1.35:1.65,devicePixelRatio||1);const pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}}
- const project=(p,cx,cy,scale)=>{const a=yaw+rotation,ca=Math.cos(a),sa=Math.sin(a),cp=Math.cos(pitch),sp=Math.sin(pitch),x0=p.x*ca-p.z*sa,z0=p.x*sa+p.z*ca,y0=p.y*cp-z0*sp,z=y0*sp+z0*cp,pers=2.8/(2.8+z*.24);return{x:cx+x0*scale*pers,y:cy-y0*scale*pers,z,size:p.r*pers}},dot=(x,y,r,alpha,color)=>{ctx.fillStyle="rgba("+color[0]+","+color[1]+","+color[2]+","+alpha+")";ctx.beginPath();ctx.arc(x,y,Math.max(.35,r),0,Math.PI*2);ctx.fill()};
- function pointerMove(e){const r=canvas.getBoundingClientRect();gaze.x=(e.clientX-r.left)/r.width*2-1;gaze.y=(e.clientY-r.top)/r.height*2-1;gaze.inside=true;tyaw=clamp(gaze.x*.48,-.48,.48);tpitch=clamp(gaze.y*.24,-.24,.24);if(pointers.size>1){const pts=[...pointers.values()];targetZoom=clamp(1+Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)/Math.max(1,Math.min(w,h))*.85,.82,1.48)}}
- function pointerLeave(e){if(e&&pointers.has(e.pointerId))return;gaze.inside=false;tyaw=tpitch=0;targetZoom=1}
- function pointerDown(e){pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pointerMove(e);pulse=1;canvas.dataset.touchX=gaze.x;canvas.dataset.touchY=gaze.y;setCharacterState("listening","لمس تو را حس کردم");setTimeout(()=>{if(document.body.dataset.characterState==="listening")setCharacterState("ready")},650)}
- function pointerUp(e){pointers.delete(e.pointerId);if(pointers.size<2)targetZoom=1;if(!pointers.size)pointerLeave()}
- canvas.addEventListener("pointerdown",pointerDown,{passive:true});canvas.addEventListener("pointermove",e=>{if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pointerMove(e)},{passive:true});canvas.addEventListener("pointerup",pointerUp,{passive:true});canvas.addEventListener("pointercancel",pointerUp,{passive:true});canvas.addEventListener("pointerleave",pointerLeave,{passive:true});
- let orientationBeta=0,orientationGamma=0,orientationBase=null;function onDeviceOrientation(e){if(typeof e.beta!=="number"||typeof e.gamma!=="number")return;if(!orientationBase)orientationBase={beta:e.beta,gamma:e.gamma};orientationBeta=e.beta;orientationGamma=e.gamma;const db=e.beta-orientationBase.beta,dg=e.gamma-orientationBase.gamma;tyaw=clamp(dg*.012,-.62,.62);tpitch=clamp(db*.009,-.34,.34);targetZoom=clamp(1+Math.hypot(db,dg)*.0045,.82,1.32);gaze.inside=true}
- window.addEventListener("deviceorientation",onDeviceOrientation,{passive:true});
- function draw(now){if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(draw);if(document.hidden||now-last<16)return;last=now;resize();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const cx=w*.5,baseScale=Math.min(w*.62,h*.48),scale=baseScale*deviceZoom,cy=h*.43,state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening",target=palettes[emotion]||palettes.neutral;
-  deviceZoom=mix(deviceZoom,targetZoom,.075);canvas.dataset.zoom=deviceZoom.toFixed(3);canvas.dataset.yaw=yaw.toFixed(3);pal.a=pal.a.map((v,i)=>mix(v,target.a[i],.09));pal.b=pal.b.map((v,i)=>mix(v,target.b[i],.09));yaw+=(tyaw-yaw)*(gaze.inside?.12:.055);pitch+=(tpitch-pitch)*.09;rotation+=.00022;pulse*=.91;
-  if(now-lastBlink>4100+Math.sin(now*.0007)*500){blink=1;lastBlink=now}blink=Math.max(0,blink-.14);const smile=emotion==="joy"?.18:emotion==="sad"?-.16:emotion==="empathy"?.07:0;mouth.smile=mix(mouth.smile,smile,.09);
-  let audio=clamp(Number(window.__iridiumVoiceLevel)||0,0,1);if(window.__iridiumVoiceAnalyser&&window.__iridiumVoiceBuffer){const an=window.__iridiumVoiceAnalyser,d=window.__iridiumVoiceBuffer;an.getByteTimeDomainData(d);let sum=0;for(let i=0;i<d.length;i++){const v=(d[i]-128)/128;sum+=v*v}audio=clamp(Math.sqrt(sum/d.length)*4.2,0,1);window.__iridiumVoiceLevel=audio}mouth.open=mix(mouth.open,speaking?.018+audio*.15+(audio>.04?Math.sin(now*.022)*.012:0):listening?.015:0,.38);
-  const aura=ctx.createRadialGradient(cx,cy,scale*.06,cx,cy,scale*1.06);aura.addColorStop(0,"rgba("+pal.a.join(",")+",.09)");aura.addColorStop(.55,"rgba("+pal.b.join(",")+",.04)");aura.addColorStop(1,"rgba(4,7,20,0)");ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
-  for(const p of head){const q=project(p,cx,cy,scale),tw=.78+.22*Math.sin(now*.0014+p.phase);dot(q.x,q.y,q.size*(.76+Math.sin(now*.001+p.seed)*.07),(.30+clamp((q.z+1)/2,0,1)*.52)*tw,p.phase%2?pal.a:pal.b)}
-  for(const p of features){const q=project(p,cx,cy,scale);let yy=q.y,alpha=.55,r=q.size;if(p.kind==="eye"){const eyeScale=1-blink*.96;yy=cy-(p.y+pitch)*scale*eyeScale;alpha=.62*eyeScale}if(p.kind==="brow"){yy-=Math.max(0,smile)*scale*.11;yy+=Math.max(0,-smile)*scale*.08}if(p.kind==="pupil"){const gx=clamp(gaze.x,-1,1)*scale*.018,gy=clamp(gaze.y,-1,1)*scale*.012;dot(q.x+gx,q.y+gy,r*1.25,.94,pal.a);continue}if(p.kind==="lip"){const curve=Math.sin(p.t*Math.PI);yy-=curve*mouth.smile*scale*.14;if(p.t>.10&&p.t<.90)yy+=(p.t<.5?-1:1)*curve*mouth.open*scale*.26;alpha=.78}dot(q.x,yy,r,alpha,p.kind==="eye"||p.kind==="brow"||p.kind==="pupil"?pal.a:pal.b)}
-  const projected=nodes.map(p=>{const q=project(p,cx,cy,scale);q.x+=Math.sin(now*.0007+p.phase)*p.drift*scale;q.y+=Math.cos(now*.0006+p.phase)*p.drift*scale;return q});ctx.lineWidth=Math.max(.45,scale*.00115);
-  for(const [i,j] of links){const p=projected[i],q=projected[j],alpha=.10+.10*(.5+.5*Math.sin(now*.001+p.x*.03));ctx.strokeStyle="rgba("+pal.b.join(",")+","+alpha+")";ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()}
-  for(let i=0;i<nodes.length;i++){const q=projected[i],f=.28+.38*(.5+.5*Math.sin(now*.0012+nodes[i].phase));dot(q.x,q.y,q.size,f,i%3?pal.b:pal.a)}
-  if(pulse>.025){const tx=cx+Number(canvas.dataset.touchX||0)*scale,ty=cy-Number(canvas.dataset.touchY||0)*scale;ctx.beginPath();ctx.arc(tx,ty,(1-pulse)*scale*.24,0,Math.PI*2);ctx.strokeStyle="rgba("+pal.a.join(",")+","+(pulse*.2)+")";ctx.lineWidth=1;ctx.stroke()}
+ const host=canvas.parentElement||canvas,compact=matchMedia("(max-width:900px)").matches,head=[],features=[],neck=[],links=[],pointers=new Map();
+ let w=1,h=1,dpr=1,raf=0,observer,last=0,yaw=0,targetYaw=0,pitch=0,targetPitch=0,rotation=0,pulse=0,blink=0,lastBlink=0,gaze={x:0,y:0,inside:false},mouth={open:0,smile:0},zoom=1,targetZoom=1;
+ const palettes={
+  neutral:{a:[183,222,255],b:[68,145,255],c:[123,195,255]},
+  joy:{a:[255,205,133],b:[255,125,94],c:[255,235,184]},
+  sad:{a:[113,160,255],b:[90,104,224],c:[178,194,255]},
+  empathy:{a:[211,164,255],b:[115,143,255],c:[233,206,255]},
+  anger:{a:[255,100,125],b:[255,77,82],c:[255,183,120]},
+  surprise:{a:[255,190,245],b:[119,220,255],c:[245,227,255]},
+  focus:{a:[91,232,218],b:[70,136,255],c:[176,255,245]}
+ };let palette={a:[183,222,255],b:[68,145,255],c:[123,195,255]};
+ const rand=(()=>{let n=874219;return()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296}})();
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
+ const gauss=(x,y,cx,cy,sx,sy)=>Math.exp(-1.65*(((x-cx)/sx)**2+((y-cy)/sy)**2));
+ // Facial coordinate convention: negative Y is forehead; positive Y is chin.
+ const widthAt=y=>.565+.105*Math.exp(-Math.pow((y+.22)/.52,2))-.205*clamp((y-.02)/.88,0,1);
+ const inside=(x,y)=>y> -1.14&&y<.91&&Math.abs(x)<widthAt(y)*Math.sqrt(Math.max(.02,1-Math.pow(y/1.29,2)));
+ const depth=(x,y)=>{
+  const edge=Math.max(.02,1-Math.pow(x/Math.max(.1,widthAt(y)),2)-Math.pow(y/1.28,2));
+  let z=.29*Math.sqrt(edge);
+  z+=.115*gauss(x,y,0,-.12,.065,.37)+.19*gauss(x,y,0,.16,.12,.105);
+  z+=.075*gauss(x,y,-.35,.04,.16,.22)+.075*gauss(x,y,.35,.04,.16,.22);
+  z+=.052*gauss(x,y,0,-.46,.34,.10);
+  z-=.115*gauss(x,y,-.245,-.29,.17,.105)+.115*gauss(x,y,.245,-.29,.17,.105);
+  z+=.045*gauss(x,y,0,.43,.20,.075);
+  return z;
+ };
+ const spacing=compact?.018:.0148;
+ for(let y=-1.13;y<.86;y+=spacing)for(let x=-.72;x<=.72;x+=spacing){
+  if(!inside(x,y))continue;
+  const sockets=Math.max(gauss(x,y,-.245,-.29,.18,.12),gauss(x,y,.245,-.29,.18,.12));
+  const mouthZone=gauss(x,y,0,.405,.21,.095),nose=gauss(x,y,0,.03,.075,.34);
+  const cheek=Math.max(gauss(x,y,-.36,.055,.16,.19),gauss(x,y,.36,.055,.16,.19));
+  const forehead=gauss(x,y,0,-.70,.40,.25);
+  const density=clamp(.66+forehead*.10+cheek*.13+nose*.13-sockets*.49-mouthZone*.45,.09,.91);
+  if(rand()<density)head.push({x,y,z:depth(x,y),r:.72+rand()*.82,phase:rand()*6.28,seed:rand()*6.28});
  }
- observer=new ResizeObserver(resize);observer.observe(host);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!raf)raf=requestAnimationFrame(draw)});resize();raf=requestAnimationFrame(draw);
+ // Brows, eyelids and irises are all particle curves, not vector strokes.
+ for(const side of [-1,1]){
+  for(let i=0;i<42;i++){
+   const t=i/41,x=side*(.125+t*.255),y=-.455-.050*Math.sin(t*Math.PI)+.014*t;
+   features.push({x,y,z:depth(x,y)+.045,r:.62+rand()*.58,phase:rand()*6.28,kind:"brow",side,t});
+  }
+  for(let i=0;i<68;i++){
+   const t=i/68*Math.PI*2,x=side*(.245+Math.cos(t)*.103),y=-.285+Math.sin(t)*.052;
+   features.push({x,y,z:depth(x,y)+.052,r:.48+rand()*.55,phase:rand()*6.28,kind:"eye",side,t});
+  }
+  for(let i=0;i<38;i++){
+   const t=i/37*Math.PI*2,x=side*(.245+Math.cos(t)*.045),y=-.285+Math.sin(t)*.037;
+   features.push({x,y,z:depth(x,y)+.064,r:.52+rand()*.52,phase:rand()*6.28,kind:"iris",side,t});
+  }
+  for(let i=0;i<18;i++){
+   const x=side*(.245+(rand()-.5)*.020),y=-.285+(rand()-.5)*.022;
+   features.push({x,y,z:depth(x,y)+.078,r:.72+rand()*.55,phase:rand()*6.28,kind:"pupil",side});
+  }
+  for(let i=0;i<14;i++){
+   const x=side*(.055+i*.002),y=.205+(i%3)*.008;
+   features.push({x,y,z:depth(x,y)+.045,r:.52+rand()*.45,phase:rand()*6.28,kind:"nostril",side});
+  }
+ }
+ for(let i=0;i<62;i++){
+  const t=i/61,y=-.29+t*.53,x=Math.sin(t*Math.PI)*(.020+.024*t);
+  features.push({x,y,z:depth(x,y)+.055,r:.55+rand()*.55,phase:rand()*6.28,kind:"nose"});
+ }
+ // A defined upper and lower lip. Their movement is symmetric around the facial midline.
+ for(let i=0;i<76;i++){
+  const t=-1+i/75*2,ax=Math.abs(t),x=t*.195;
+  const upper=.385+.027*ax-.030*Math.exp(-Math.pow((ax-.24)/.16,2));
+  const lower=.397+.068*Math.sqrt(Math.max(0,1-t*t));
+  features.push({x,y:upper,z:depth(x,upper)+.075,r:.62+rand()*.48,phase:rand()*6.28,kind:"upperLip",t});
+  features.push({x,y:lower,z:depth(x,lower)+.075,r:.62+rand()*.48,phase:rand()*6.28,kind:"lowerLip",t});
+ }
+ // Neck and shoulder particles taper out from the jaw; no floating globe.
+ for(let i=0;i<(compact?180:260);i++){
+  const t=rand(),y=.78+t*.76,half=.16+.25*t,x=(rand()*2-1)*half,z=(rand()-.5)*.24;
+  neck.push({x,y,z,r:.55+rand()*.95,phase:rand()*6.28,drift:.004+rand()*.012});
+ }
+ for(let i=0;i<neck.length;i++){
+  const near=[];
+  for(let j=i+1;j<neck.length;j++){
+   const a=neck[i],b=neck[j],dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z,d=dx*dx+dy*dy+dz*dz;
+   if(d<.024)near.push({j,d});
+  }
+  near.sort((a,b)=>a.d-b.d);for(const q of near.slice(0,2))if(rand()<.68)links.push([i,q.j]);
+ }
+ function resize(){
+  const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);
+  dpr=Math.min(compact?1.35:1.65,devicePixelRatio||1);
+  const pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}
+ }
+ const project=(p,cx,cy,scale)=>{
+  const a=yaw+rotation,ca=Math.cos(a),sa=Math.sin(a),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const x0=p.x*ca-p.z*sa,z0=p.x*sa+p.z*ca,y0=p.y*cp-z0*sp,z=z0*cp+p.y*sp;
+  const perspective=2.85/(2.85+z*.22);
+  return{x:cx+x0*scale*perspective,y:cy+y0*scale*perspective,z,size:p.r*perspective};
+ };
+ const dot=(x,y,r,alpha,color)=>{
+  ctx.fillStyle="rgba("+color[0]+","+color[1]+","+color[2]+","+alpha+")";
+  ctx.beginPath();ctx.arc(x,y,Math.max(.42,r),0,Math.PI*2);ctx.fill();
+ };
+ function pointerMove(e){
+  const r=canvas.getBoundingClientRect();gaze.x=(e.clientX-r.left)/r.width*2-1;gaze.y=(e.clientY-r.top)/r.height*2-1;gaze.inside=true;
+  targetYaw=clamp(gaze.x*.42,-.42,.42);targetPitch=clamp(gaze.y*.19,-.19,.19);
+  if(pointers.size>1){const p=[...pointers.values()];targetZoom=clamp(1+Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)/Math.max(1,Math.min(w,h))*.85,.84,1.42)}
+ }
+ function pointerLeave(e){if(e&&pointers.has(e.pointerId))return;gaze.inside=false;targetYaw=targetPitch=0;if(!pointers.size)targetZoom=1}
+ function pointerDown(e){
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pointerMove(e);pulse=1;
+  canvas.dataset.touchX=gaze.x;canvas.dataset.touchY=gaze.y;setCharacterState("listening","لمس را دریافت کردم");
+  setTimeout(()=>{if(document.body.dataset.characterState==="listening")setCharacterState("ready")},550);
+ }
+ function pointerUp(e){pointers.delete(e.pointerId);if(pointers.size<2)targetZoom=1;if(!pointers.size)pointerLeave()}
+ canvas.addEventListener("pointerdown",pointerDown,{passive:true});
+ canvas.addEventListener("pointermove",e=>{if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pointerMove(e)},{passive:true});
+ canvas.addEventListener("pointerup",pointerUp,{passive:true});canvas.addEventListener("pointercancel",pointerUp,{passive:true});canvas.addEventListener("pointerleave",pointerLeave,{passive:true});
+ let orientationBase=null;
+ function onDeviceOrientation(e){
+  if(typeof e.beta!=="number"||typeof e.gamma!=="number")return;
+  if(!orientationBase)orientationBase={beta:e.beta,gamma:e.gamma};
+  const db=e.beta-orientationBase.beta,dg=e.gamma-orientationBase.gamma;
+  targetYaw=clamp(dg*.012,-.55,.55);targetPitch=clamp(db*.009,-.32,.32);
+  targetZoom=clamp(1+Math.hypot(db,dg)*.004,.84,1.28);gaze.inside=true;
+ }
+ window.addEventListener("deviceorientation",onDeviceOrientation,{passive:true});
+ function draw(now){
+  if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}
+  raf=requestAnimationFrame(draw);if(document.hidden||now-last<16)return;last=now;resize();
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const cx=w*.5,scale=Math.min(w*.72,h*.53)*zoom,cy=h*.43;
+  const state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening";
+  const target=palettes[emotion]||palettes.neutral;
+  zoom=mix(zoom,targetZoom,.075);canvas.dataset.zoom=zoom.toFixed(3);canvas.dataset.yaw=yaw.toFixed(3);
+  canvas.dataset.eyeScreenY=(cy-.285*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.41*scale).toFixed(2);canvas.dataset.faceAnatomy="upright-v2";
+  palette.a=palette.a.map((v,i)=>mix(v,target.a[i],.065));palette.b=palette.b.map((v,i)=>mix(v,target.b[i],.065));palette.c=palette.c.map((v,i)=>mix(v,target.c[i],.065));
+  yaw+=(targetYaw-yaw)*(gaze.inside?.12:.045);pitch+=(targetPitch-pitch)*.09;rotation+=.00010;pulse*=.91;
+  if(now-lastBlink>4200+Math.sin(now*.0006)*420){blink=1;lastBlink=now}blink=Math.max(0,blink-.13);
+  const joy=emotion==="joy"?.18:emotion==="empathy"?.07:emotion==="sad"?-.12:0;
+  mouth.smile=mix(mouth.smile,joy,.075);
+  let audio=clamp(Number(window.__iridiumVoiceLevel)||0,0,1);
+  if(window.__iridiumVoiceAnalyser&&window.__iridiumVoiceBuffer){
+   const an=window.__iridiumVoiceAnalyser,buf=window.__iridiumVoiceBuffer;an.getByteTimeDomainData(buf);let sum=0;
+   for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;sum+=v*v}
+   audio=clamp(Math.sqrt(sum/buf.length)*4.0,0,1);window.__iridiumVoiceLevel=audio;
+  }
+  mouth.open=mix(mouth.open,speaking?.012+audio*.20+(audio>.06?Math.abs(Math.sin(now*.014))*.018:0):listening?.008:0,.34);
+  const aura=ctx.createRadialGradient(cx,cy,scale*.05,cx,cy,scale*.94);
+  aura.addColorStop(0,"rgba("+palette.a.join(",")+",.075)");aura.addColorStop(.52,"rgba("+palette.b.join(",")+",.035)");aura.addColorStop(1,"rgba(2,5,14,0)");
+  ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
+  ctx.globalCompositeOperation="lighter";
+  for(const p of head){
+   const q=project(p,cx,cy,scale),tw=.78+.22*Math.sin(now*.0012+p.phase),depthAlpha=.25+clamp((q.z+.65)/1.3,0,1)*.52;
+   dot(q.x,q.y,q.size*.92,depthAlpha*tw,p.seed%3?palette.a:palette.b);
+  }
+  for(const p of features){
+   const q=project(p,cx,cy,scale);let x=q.x,y=q.y,alpha=.72,r=q.size,color=palette.c;
+   if(p.kind==="eye"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=.84*eyeScale;color=palette.a}
+   if(p.kind==="iris"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=.9*eyeScale;color=palette.c}
+   if(p.kind==="pupil"){const eyeScale=1-blink*.96;x+=clamp(gaze.x,-1,1)*scale*.018;y=cy+(p.y+pitch)*scale*eyeScale+clamp(gaze.y,-1,1)*scale*.010;alpha=.98*eyeScale;color=palette.a}
+   if(p.kind==="brow"){const lift=emotion==="surprise"?.045:emotion==="anger"?-.035:emotion==="sad"&&p.t<.5?.025:0;y=cy+(p.y+pitch+lift)*scale;alpha=.88;color=palette.c}
+   if(p.kind==="nose"||p.kind==="nostril"){alpha=.72;color=palette.b}
+   if(p.kind==="upperLip"){y+=mouth.smile*scale*.035-mouth.open*scale*.34;alpha=.98;color=palette.c}
+   if(p.kind==="lowerLip"){y+=mouth.smile*scale*-.025+mouth.open*scale*.58;alpha=.98;color=palette.a}
+   dot(x,y,r,alpha,color);
+  }
+  const projected=neck.map(p=>{const q=project(p,cx,cy,scale);q.x+=Math.sin(now*.0007+p.phase)*p.drift*scale;q.y+=Math.cos(now*.0006+p.phase)*p.drift*scale;return q});
+  ctx.lineWidth=Math.max(.45,scale*.0010);
+  for(const [i,j] of links){const p=projected[i],q=projected[j],alpha=.075+.08*(.5+.5*Math.sin(now*.001+p.x*.03));ctx.strokeStyle="rgba("+palette.b.join(",")+","+alpha+")";ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()}
+  for(let i=0;i<neck.length;i++){const q=projected[i],f=.22+.31*(.5+.5*Math.sin(now*.0011+neck[i].phase));dot(q.x,q.y,q.size,f,i%3?palette.b:palette.a)}
+  if(pulse>.025){const tx=cx+Number(canvas.dataset.touchX||0)*scale,ty=cy+Number(canvas.dataset.touchY||0)*scale;ctx.beginPath();ctx.arc(tx,ty,(1-pulse)*scale*.22,0,Math.PI*2);ctx.strokeStyle="rgba("+palette.c.join(",")+","+(pulse*.24)+")";ctx.lineWidth=1;ctx.stroke()}
+  ctx.globalCompositeOperation="source-over";
+ }
+ observer=new ResizeObserver(resize);observer.observe(host);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!raf)raf=requestAnimationFrame(draw)});
+ resize();raf=requestAnimationFrame(draw);
 }
 function setCharacterState(state,label){
  document.body.dataset.characterState=state;
@@ -768,7 +960,18 @@ function stopTinyAva(){
  tinyAvaRun++;for(const src of tinyAvaSources){try{src.stop()}catch(e){}}tinyAvaSources=[];
  tinyAvaNext=0;if(tinyAvaResolve)tinyAvaResolve(null);tinyAvaResolve=tinyAvaReject=null;
 }
-function tinyAvaLoad(){const w=getTinyAvaWorker();tinyAvaStatus("در حال دریافت مدل‌های صوتی (حدود ۴۶ مگابایت، فقط بار اول)…");w.postMessage({type:"load"})}
+
+let tinyAvaWarmupStarted=false;
+function prewarmTinyAva(){
+ if(tinyAvaWarmupStarted)return;tinyAvaWarmupStarted=true;
+ try{if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+ tinyAvaLoad();
+}
+function tinyAvaLoad(){
+ const w=getTinyAvaWorker();
+ tinyAvaStatus("بررسی حافظه محلی و آماده‌سازی موتور صدا…");
+ w.postMessage({type:"load"});
+}
 function fallbackDeviceSpeech(text){
  if(!text||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;
  try{
@@ -796,7 +999,7 @@ function speak(text){
  if(!voiceEnabled||!text)return;lastAssistantSpeech=String(text);setCharacterEmotion(lastAssistantSpeech);stopTinyAva();
  const ctx=unlockVoiceAudio();if(!ctx){tinyAvaStatus("موتور صوتی مرورگر در دسترس نیست؛ استفاده از صدای دستگاه.");fallbackDeviceSpeech(text);return}
  const w=getTinyAvaWorker(),id=++tinyAvaRun;tinyAvaNext=ctx.currentTime+.03;
- const voice=document.querySelector("#tinyAvaVoice")?.value||"mana";
+ const voice=document.querySelector("#settingsVoice")?.value||document.querySelector("#tinyAvaVoice")?.value||localStorage.getItem("iridium_tiny_ava_voice")||"mana";
  tinyAvaStatus("در حال آماده‌سازی صدای فارسی؛ دریافت اولیه مدل ممکن است زمان ببرد…");
  return new Promise((resolve,reject)=>{tinyAvaResolve=resolve;tinyAvaReject=reject;w.postMessage({type:"speak",id,text:String(text).slice(0,6000),voice,speed:1.08,pitchShift:0,pitchRange:1.0})})
  .catch(err=>{tinyAvaStatus("موتور آفلاین خطا داد: "+err.message+"؛ تلاش با صدای دستگاه.");if(!fallbackDeviceSpeech(lastAssistantSpeech))setCharacterState("ready")});
@@ -838,7 +1041,7 @@ async function streamChat(prompt,conversationId,box,pending){
  if(!response.ok)throw Error("Streaming request failed ("+response.status+")");if(!response.body)throw Error("Streaming response body is unavailable.");
  const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="",answer="",id=conversationId,speechBuffer="",speechChain=Promise.resolve(),speechQueued=false;
  const enqueue=sentence=>{const clean=String(sentence||"").replace(/\s+/g," ").trim();if(!clean||!voiceEnabled)return;speechQueued=true;speechChain=speechChain.then(async()=>{if(!voiceEnabled)return;setCharacterEmotion(clean);await speak(clean);const ctx=voiceContext;if(ctx){const wait=Math.max(0,(tinyAvaNext-ctx.currentTime)*1000);if(wait>0)await new Promise(r=>setTimeout(r,wait+45))}}).catch(err=>tinyAvaStatus("پخش جمله ناموفق بود: "+err.message))};
- const drain=final=>{if(!voiceEnabled)return;while(speechBuffer){const m=speechBuffer.match(/^([\s\S]{24,}?[.!؟?…])(?:\s+|$)/);if(m){enqueue(m[1]);speechBuffer=speechBuffer.slice(m[0].length);continue}if(speechBuffer.length>155){const cut=Math.max(speechBuffer.lastIndexOf("،",150),speechBuffer.lastIndexOf("؛",150),speechBuffer.lastIndexOf(",",150));if(cut>55){enqueue(speechBuffer.slice(0,cut+1));speechBuffer=speechBuffer.slice(cut+1).trim();continue}}if(final){enqueue(speechBuffer);speechBuffer=""}break}};
+ const drain=final=>{if(!voiceEnabled)return;while(speechBuffer){const m=speechBuffer.match(/^([\s\S]{24,}?[.!؟?…])(?:\s+|$)/);if(m){enqueue(m[1]);speechBuffer=speechBuffer.slice(m[0].length);continue}if(speechBuffer.length>92){const cut=Math.max(speechBuffer.lastIndexOf("،",88),speechBuffer.lastIndexOf("؛",88),speechBuffer.lastIndexOf(",",88),speechBuffer.lastIndexOf(" ",88));if(cut>42){enqueue(speechBuffer.slice(0,cut+1));speechBuffer=speechBuffer.slice(cut+1).trim();continue}}if(final){enqueue(speechBuffer);speechBuffer=""}break}};
  const handle=block=>{let event="message",data="";for(const line of block.split(/\r?\n/)){if(line.startsWith("event:"))event=line.slice(6).trim();else if(line.startsWith("data:"))data+=line.slice(5).trim()}if(!data)return;let payload;try{payload=JSON.parse(data)}catch{return}if(event==="meta"){id=payload.conversation_id||id;return}if(event==="done"){id=payload.conversation_id||id;return}if(event==="error")throw Error(payload.message||"پاسخ زنده قطع شد.");if(typeof payload.token==="string"&&payload.token.length){answer+=payload.token;pending.textContent=answer;box.scrollTop=box.scrollHeight;if(voiceEnabled){speechBuffer+=payload.token;drain(false)}if(answer.length<220)setCharacterEmotion(answer)}};
  while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,"\n");let boundary;while((boundary=buffer.indexOf("\n\n"))>=0){const block=buffer.slice(0,boundary);buffer=buffer.slice(boundary+2);handle(block)}}
  buffer+=decoder.decode();if(buffer.trim())handle(buffer);if(voiceEnabled){drain(true);lastAssistantSpeech=answer}
@@ -877,6 +1080,7 @@ async function start(force=false){
   $("auth").classList.add("hidden");$("app").classList.remove("hidden");
   $("emailview").textContent=session.user?.email||"";
   await load();
+  setTimeout(()=>prewarmTinyAva(),1100);
  })();
  startInProgress=run;
  try{return await run}finally{if(startInProgress===run)startInProgress=null}
