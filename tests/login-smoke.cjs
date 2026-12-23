@@ -89,23 +89,22 @@ const server = http.createServer((req, res) => {
     }
     try {
       await page.waitForFunction(() => {
-        const canvas = document.querySelector("#entityCgiParticleV5");
+        const canvas = document.querySelector("#entityCgi");
         return canvas && canvas.width > 0 && canvas.height > 0 && canvas.dataset.ready === "1" &&
-          Number(canvas.dataset.particles) > 1200;
+          Number(canvas.dataset.referenceParticles) > 1200 && canvas.dataset.renderer === "depth-projected-3d-particles";
       }, null, { timeout: 8000 });
     } catch (e) {
-      console.error("CORA FACE DIAGNOSTICS", await page.locator("#entityCgiParticleV5").evaluate(c => ({
-        ready:c.dataset.ready, particles:c.dataset.particles, renderer:c.dataset.renderer,
-        face:typeof window.__coraFaceSetIteration,
+      console.error("CORA FACE DIAGNOSTICS", await page.locator("#entityCgi").evaluate(c => ({
+        ready:c.dataset.ready, particles:c.dataset.referenceParticles, renderer:c.dataset.renderer,
         script:[...document.scripts].map(x=>x.src).filter(Boolean)
       })));
       throw e;
     }
-    const faceLoad = await page.locator("#entityCgiParticleV5").evaluate(c => ({renderer:c.dataset.renderer,particles:Number(c.dataset.particles)}));
-    if (faceLoad.renderer !== "lightweight-2d-particles" || faceLoad.particles < 1200) throw new Error("Cora particle portrait did not generate enough points: " + JSON.stringify(faceLoad));
-    await page.waitForTimeout(180);
-    const renderState = await page.locator("#entityCgiParticleV5").evaluate(c => ({frames:Number(c.dataset.frames),particles:Number(c.dataset.particles)}));
-    if (renderState.frames < 1 || renderState.particles < 1200) throw new Error("2D particle renderer did not draw a frame: " + JSON.stringify(renderState));
+    const faceLoad = await page.locator("#entityCgi").evaluate(c => ({renderer:c.dataset.renderer,particles:Number(c.dataset.referenceParticles)}));
+    if (faceLoad.renderer !== "depth-projected-3d-particles" || faceLoad.particles < 1200) throw new Error("Cora 3D particle portrait did not generate enough points: " + JSON.stringify(faceLoad));
+    await page.waitForTimeout(220);
+    const renderState = await page.locator("#entityCgi").evaluate(c => ({frames:Number(c.dataset.renderedFrames),motion:c.dataset.particleMotion,particles:Number(c.dataset.referenceParticles)}));
+    if (renderState.frames < 2 || renderState.motion !== "orbital-depth-flow" || renderState.particles < 1200) throw new Error("3D particle renderer did not animate: " + JSON.stringify(renderState));
     fs.mkdirSync("artifacts", { recursive: true });
     await page.mouse.move(640, 360);
     await page.screenshot({ path: "artifacts/cora-preflight.png" });
@@ -115,11 +114,12 @@ const server = http.createServer((req, res) => {
     }).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className||""),text:(e.textContent||"").trim().slice(0,80),top:Math.round(e.getBoundingClientRect().top)})))));
 
     if (fs.statSync("artifacts/cora-preflight.png").size < 10000) throw new Error("Cora screenshot unexpectedly small");
-    const anatomy = await page.locator("#entityCgiParticleV5").evaluate(c => ({
-      marker: c.dataset.renderer, particles: Number(c.dataset.particles),
-      ready: c.dataset.ready, width: c.width, height: c.height
+    const anatomy = await page.locator("#entityCgi").evaluate(c => ({
+      marker: c.dataset.renderer, particles: Number(c.dataset.referenceParticles),
+      ready: c.dataset.ready, width: c.width, height: c.height,
+      motion:c.dataset.particleMotion
     }));
-    if (anatomy.marker !== "lightweight-2d-particles" || anatomy.ready !== "1" || anatomy.particles < 1200 || anatomy.width < 250 || anatomy.height < 300) throw new Error("Cora frontal particle map is invalid: " + JSON.stringify(anatomy));
+    if (anatomy.marker !== "depth-projected-3d-particles" || anatomy.ready !== "1" || anatomy.particles < 1200 || anatomy.width < 250 || anatomy.height < 300 || anatomy.motion !== "orbital-depth-flow") throw new Error("Cora 3D frontal particle map is invalid: " + JSON.stringify(anatomy));
     const voiceWorkerSource = fs.readFileSync(path.join(__dirname, "..", "voice", "tiny-ava-worker.js"), "utf8");
     if (!voiceWorkerSource.includes("caches.open(CACHE_NAME)") || !voiceWorkerSource.includes("store.match(url)") || !voiceWorkerSource.includes("store.put(url")) {
       throw new Error("Offline TTS persistent cache path is missing");
@@ -133,25 +133,14 @@ const server = http.createServer((req, res) => {
     });
     await page.waitForFunction(() => {
       const c=document.querySelector("#entityCgi");
-      return document.querySelector("#entityCgiParticleV5")?.dataset.emotion === "joy" && Number(document.querySelector("#entityCgiParticleV5")?.dataset.mouthOpen) > 0.005;
+      return document.querySelector("#entityCgi")?.dataset.emotion === "joy" && Number(document.querySelector("#entityCgi")?.dataset.mouthOpen) > 0.005;
     }, null, {timeout:3000});
     await page.evaluate(() => {
       document.body.dataset.characterState = "ready";
       document.body.dataset.characterEmotion = "neutral";
       window.__iridiumVoiceLevel = 0;
     });
-    // Forty complete visual tuning passes: render each particle-density/depth/color/glow preset.
-    fs.mkdirSync("artifacts/cora-40", { recursive: true });
-    for (let iteration = 0; iteration < 40; iteration++) {
-      const result = await page.evaluate(i => window.__coraFaceSetIteration(i), iteration);
-      if (!result || result.iteration !== iteration) throw new Error("Cora design iteration failed: " + iteration);
-      await page.waitForTimeout(55);
-      if (iteration % 5 === 0 || iteration === 39) {
-        await page.screenshot({ path: "artifacts/cora-40/iteration-" + String(iteration + 1).padStart(2, "0") + ".jpg", type: "jpeg", quality: 62 });
-      }
-    }
-    await page.evaluate(() => window.__coraFaceSetIteration(33));
-    await page.waitForTimeout(120);
+    await page.waitForTimeout(250);
     await page.screenshot({ path: "artifacts/cora-final.png" });
     const visualLayout = await page.evaluate(() => ({
       page: document.body.dataset.page,
@@ -173,26 +162,27 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
     if (await page.locator("body").getAttribute("data-character-emotion") !== "joy") throw new Error("Emotion reaction did not update");
     // Pointer tracking must respond without requiring WebGL or device sensors.
-    await page.locator("#entityCgiParticleV5").dispatchEvent("pointermove", { pointerId: 21, clientX: 640, clientY: 360, bubbles: true });
+    await page.locator("#entityCgi").dispatchEvent("pointermove", { pointerId: 21, clientX: 640, clientY: 360, bubbles: true });
     await page.waitForTimeout(120);
-    const pointerState = await page.locator("#entityCgiParticleV5").evaluate(c => ({ ready:c.dataset.ready, frames:Number(c.dataset.frames) }));
-    if (pointerState.ready !== "1" || pointerState.frames < 2) throw new Error("Particle portrait stopped after pointer interaction: " + JSON.stringify(pointerState));
+    const pointerState = await page.locator("#entityCgi").evaluate(c => ({ ready:c.dataset.ready, frames:Number(c.dataset.renderedFrames), yaw:Number(c.dataset.yaw) }));
+    if (pointerState.ready !== "1" || pointerState.frames < 2 || !Number.isFinite(pointerState.yaw)) throw new Error("3D particle portrait stopped after pointer interaction: " + JSON.stringify(pointerState));
     // Match the user's 800px-wide Android tablet viewport and verify the face keeps rendering.
     await page.setViewportSize({ width: 800, height: 1333 });
     await page.waitForTimeout(500);
-    const tabletState = await page.locator("#entityCgiParticleV5").evaluate(c => ({
+    const tabletState = await page.locator("#entityCgi").evaluate(c => ({
       renderer:c.dataset.renderer, ready:c.dataset.ready,
-      width:c.width,height:c.height,frames:Number(c.dataset.frames),particles:Number(c.dataset.particles)
+      width:c.width,height:c.height,frames:Number(c.dataset.renderedFrames),particles:Number(c.dataset.referenceParticles),
+      motion:c.dataset.particleMotion
     }));
     if (tabletState.ready !== "1" || tabletState.width < 250 || tabletState.height < 300 ||
         tabletState.frames < 2 || tabletState.particles < 1200 ||
-        tabletState.renderer !== "lightweight-2d-particles") {
+        tabletState.renderer !== "depth-projected-3d-particles" || tabletState.motion !== "orbital-depth-flow") {
       throw new Error("Android tablet viewport face rendering failed: " + JSON.stringify(tabletState));
     }
     await page.screenshot({ path: "artifacts/cora-android-tablet.png" });
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
-    console.log("PASS: login; 40 Cora face design iterations; reference-derived 3D particle portrait; settings drawer/menu; emotion state reaction.");
+    console.log("PASS: login; reference-derived animated 3D particle portrait; pointer interaction; settings drawer/menu; emotion state reaction.");
     await context.close();
 
     // Failed sign-in: verify the same button submits and exposes the server error.
