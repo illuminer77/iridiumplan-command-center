@@ -9,11 +9,11 @@ const vertex=[
 "varying vec3 vColor;","varying float vAlpha;",
 "void main(){",
 " vec3 p=aPosition;p.z*=uDepth;",
-" if(aEye>.12){float eyeScale=uEyeScale*(1.0-uBlink*.92);p.y=-0.13+(p.y+0.13)*eyeScale;p.x+=uGaze.x*.025*aEye;p.y+=uGaze.y*.016*aEye;}",
-" float brow=exp(-1.7*(pow(p.x/.36,2.0)+pow((p.y+.235)/.07,2.0)));p.y-=brow*uBrowLift;",
+" if(aEye>.12){float eyeScale=uEyeScale*(1.0-uBlink*.92);p.y=-0.14+(p.y+0.14)*eyeScale;p.x+=uGaze.x*.025*aEye;p.y+=uGaze.y*.016*aEye;}",
+" float brow=exp(-1.7*(pow(p.x/.36,2.0)+pow((p.y+.255)/.07,2.0)));p.y-=brow*uBrowLift;",
 " float cheek=exp(-1.7*(pow((abs(p.x)-.30)/.18,2.0)+pow((p.y-.10)/.16,2.0)));p.y-=cheek*uCheekRaise;",
 " float jaw= smoothstep(.34,.68,p.y);p.y+=jaw*uJawOpen*.16;",
-" if(aMouth>.08){float upper=sign(p.y-0.355);float corner=clamp(abs(p.x-.035)/.20,0.0,1.0);p.y+=upper*uMouthOpen*uDepth*aMouth*.54;p.y+=(uSmile<0.0?1.0:-1.0)*abs(uSmile)*corner*aMouth*.16;p.x+=aSide*uSmile*aMouth*.09;}",
+" if(aMouth>.08){float upper=sign(p.y-0.38);float corner=clamp(abs(p.x-.035)/.20,0.0,1.0);p.y+=upper*uMouthOpen*uDepth*aMouth*.54;p.y+=(uSmile<0.0?1.0:-1.0)*abs(uSmile)*corner*aMouth*.16;p.x+=aSide*uSmile*aMouth*.09;}",
 " p.x+=sin(uTime*.0007+p.y*7.0)*.0018;",
 " p.y+=cos(uTime*.0008+p.x*5.0)*.0013;",
 " float angle=uYaw+sin(uTime*.00012)*uTurn*.10;",
@@ -23,8 +23,8 @@ const vertex=[
 " float perspective=2.9/(2.9+z*.30);",
 " vec2 clip=vec2(xr*uScale*2.0/uResolution.x,-yr*uScale*2.0/uResolution.y)*perspective;",
 " gl_Position=vec4(clip,clamp(z*.04,-.9,.9),1.0);",
-" gl_PointSize=clamp(aSize*uRadius*uDpr*(1.70+aLum*.55)*perspective,2.0,12.0);",
-" vColor=clamp(mix(aColor,uTint,uTintAmount*(.78+.22*aLum))*clamp(1.05+z*.25,.80,1.45)*1.50,0.0,1.0);",
+" gl_PointSize=clamp(aSize*uRadius*uDpr*(1.35+aLum*.35)*perspective,1.5,7.0);",
+" vColor=clamp(mix(aColor,uTint,uTintAmount*(.78+.22*aLum))*clamp(.98+z*.18,.72,1.25)*1.24,0.0,1.0);",
 " vAlpha=min(1.0,aAlpha*(.98+aLum*.02));",
 "}"
 ].join("\n");
@@ -52,7 +52,7 @@ function initEntityVisual(){
   z+=.27*gauss(x,y,.04,.18,.15,.105);
   z+=.085*(gauss(x,y,-.31,.10,.19,.18)+gauss(x,y,.31,.10,.19,.18));
   z+=.075*gauss(x,y,.02,-.35,.38,.16);
-  z-=.13*(gauss(x,y,-.20,-.13,.14,.085)+gauss(x,y,.22,-.13,.14,.085));
+  z-=.13*(gauss(x,y,-.245,-.14,.14,.085)+gauss(x,y,.245,-.14,.14,.085));
   z+=.06*gauss(x,y,.03,.48,.24,.10);
   return z;
  }
@@ -76,11 +76,11 @@ function initEntityVisual(){
   for(let py=0;py<ih;py+=step)for(let px=0;px<iw;px+=step){
    const sx=clamp(px+(hash(px+3,py+7)-.5)*step*.88,0,iw-1),sy=clamp(py+(hash(px+17,py+11)-.5)*step*.88,0,ih-1);
    const k=(Math.floor(sy)*iw+Math.floor(sx))*4,a=data[k+3]/255;if(a<.20)continue;
-   const r=Math.pow(data[k]/255,.42),g=Math.pow(data[k+1]/255,.42),b=Math.pow(data[k+2]/255,.42);
-   const x=(sx/iw-.5)*1.64,y=(sy/ih-.5)*1.98,lum=.2126*r+.7152*g+.0722*b;
+   const r=Math.pow(data[k]/255,.58),g=Math.pow(data[k+1]/255,.58),b=Math.pow(data[k+2]/255,.58);
+   const x=(sx/iw-.55)*1.64,y=(sy/ih-.5)*1.98,lum=.2126*r+.7152*g+.0722*b;
    const z=faceDepth(x,y)*.92+(lum-.45)*.055+(hash(px+29,py+23)-.5)*.026;
-   const eye=Math.max(gauss(x,y,-.205,-.13,.115,.065),gauss(x,y,.215,-.13,.115,.065));
-   const mouth=gauss(x,y,.035,.355,.205,.075);
+   const eye=Math.max(gauss(x,y,-.245,-.14,.115,.065),gauss(x,y,.245,-.14,.115,.065));
+   const mouth=gauss(x,y,.035,.38,.205,.075);
    const particleSize=.78+lum*.72+hash(px+31,py+13)*.42;
    arr.push(x,y,z,r,g,b,a,particleSize,eye,mouth,x<.035?-1:1,lum);
   }
@@ -93,19 +93,19 @@ function initEntityVisual(){
   for(const side of [-1,1]){
    for(let j=0;j<52;j++){
     const t=j/51,arch=Math.sin(Math.PI*t),x=side*(.205+(t-.5)*.205);
-    addFeature(x,-.13-.031*arch,[.78,.82,.90],.76,.92,1,0);
-    if(j%2===0)addFeature(x,-.13+.019*arch,[.68,.74,.84],.54,.72,1,0);
+    addFeature(x,-.14-.031*arch,[.78,.82,.90],.76,.92,1,0);
+    if(j%2===0)addFeature(x,-.14+.019*arch,[.68,.74,.84],.54,.72,1,0);
    }
    for(let j=0;j<32;j++){
-    const t=j/31,x=side*(.12+t*.18),y=-.235-.034*Math.sin(Math.PI*t);
+    const t=j/31,x=side*(.15+t*.18),y=-.255-.034*Math.sin(Math.PI*t);
     addFeature(x,y,[.47,.49,.58],.62,.82,0,0);
    }
    for(let j=0;j<38;j++){
-    const a=j/38*Math.PI*2,x=side*.205+Math.cos(a)*.026,y=-.13+Math.sin(a)*.023;
+    const a=j/38*Math.PI*2,x=side*.245+Math.cos(a)*.026,y=-.14+Math.sin(a)*.023;
     addFeature(x,y,[.48,.57,.72],.68,.78,1,0);
    }
    for(let j=0;j<18;j++){
-    const x=side*.205+(hash(j+41,side+9)-.5)*.018,y=-.13+(hash(j+3,side+19)-.5)*.018;
+    const x=side*.245+(hash(j+41,side+9)-.5)*.018,y=-.14+(hash(j+3,side+19)-.5)*.018;
     addFeature(x,y,[.045,.055,.075],.96,1.08,1,0);
    }
    for(let j=0;j<15;j++){
@@ -120,8 +120,8 @@ function initEntityVisual(){
   }
   for(let j=0;j<44;j++){
    const t=j/43,x=.035+(t-.5)*.215,arch=Math.sin(Math.PI*t);
-   addFeature(x,.355-.024*arch,[.88,.64,.66],.82,.88,0,1);
-   if(j%2===0)addFeature(x,.355+.018*arch,[.94,.76,.75],.76,.84,0,1);
+   addFeature(x,.38-.024*arch,[.88,.64,.66],.82,.88,0,1);
+   if(j%2===0)addFeature(x,.38+.018*arch,[.94,.76,.75],.76,.84,0,1);
   }
   canvas.dataset.facialFeatureParticles=String(arr.length/12-featureStart);
   points=new Float32Array(arr);count=arr.length/12;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,points,gl.STATIC_DRAW);
@@ -149,7 +149,7 @@ function initEntityVisual(){
   const talking=state==="speaking",openTarget=talking?.012+voice*.24+(voice>.04?Math.abs(Math.sin(now*.013))*.018:0):state==="listening"?.006:0;
   mouthOpen=mix(mouthOpen,openTarget,.30);const smileTarget=emotion==="joy"?.13:emotion==="empathy"?.055:emotion==="sad"?-.08:0;smile=mix(smile,smileTarget,.06);
   const cx=w*.5,cy=h*.46,scale=Math.min(w/1.82,h/2.16)*1.02*zoom;
-  canvas.dataset.eyeScreenY=(cy-.13*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.355*scale).toFixed(2);canvas.dataset.mouthOpen=mouthOpen.toFixed(3);
+  canvas.dataset.eyeScreenY=(cy-.14*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.38*scale).toFixed(2);canvas.dataset.mouthOpen=mouthOpen.toFixed(3);
   canvas.dataset.faceAnatomy="reference-depth-webgl";canvas.dataset.emotion=emotion;canvas.dataset.yaw=yaw.toFixed(3);canvas.dataset.zoom=zoom.toFixed(3);
   gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   gl.uniform2f(locations.uResolution,w,h);gl.uniform1f(locations.uScale,scale);gl.uniform1f(locations.uDpr,dpr);
