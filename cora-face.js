@@ -60,10 +60,11 @@ function initEntityVisual(){
  try{program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program)||"shader link failed");gl.useProgram(program)}catch(e){canvas.dataset.error=String(e);return}
  const attrs=["aPosition","aColor","aAlpha","aSize","aEye","aMouth","aSide","aLum"];
  const stride=12*4,offsets=[0,3*4,6*4,7*4,8*4,9*4,10*4,11*4],sizes=[3,3,1,1,1,1,1,1];
+ buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
  attrs.forEach((name,i)=>{const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,sizes[i],gl.FLOAT,false,stride,offsets[i])});
- const uniforms=["uResolution","uScale","uDpr","uYaw","uPitch","uZoom","uBlink","uMouthOpen","uSmile","uTime","uRadius","uDepth","uTurn","uTint","uTintAmount"];
+ const uniforms=["uResolution","uScale","uDpr","uYaw","uPitch","uZoom","uBlink","uMouthOpen","uSmile","uBrowLift","uCheekRaise","uEyeScale","uJawOpen","uGaze","uTime","uRadius","uDepth","uTurn","uTint","uTintAmount","uGlow"];
  uniforms.forEach(n=>locations[n]=gl.getUniformLocation(program,n));
- buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
  let points=[],tune={...variants[33]},emotion="neutral",targetTint=palettes.neutral.slice(),tint=palettes.neutral.slice();
  let yaw=0,tyaw=0,pitch=0,tpitch=0,zoom=1,tzoom=1,blink=0,blinkAt=0,pulse=0,mouthOpen=0,smile=0,voice=0,gazeX=0,gazeY=0;
  const pointer=new Map();let orientationBase=null;
@@ -118,7 +119,7 @@ function initEntityVisual(){
   gl.uniform1f(locations.uTime,now);
   gl.uniform1f(locations.uRadius,tune.radius);gl.uniform1f(locations.uDepth,tune.depth);gl.uniform1f(locations.uTurn,tune.turn);gl.uniform1f(locations.uGlow,.16+tune.glow*1.35);
   gl.uniform3f(locations.uTint,tint[0],tint[1],tint[2]);gl.uniform1f(locations.uTintAmount,tune.tint);
-  gl.drawArrays(gl.POINTS,0,count);canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);
+  gl.drawArrays(gl.POINTS,0,count);canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.vertexCount=String(count);canvas.dataset.glError=String(gl.getError());
  }
  function render(){const frame=now=>{if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(frame);if(document.hidden||now-last<(compact?32:18))return;last=now;resize();draw(now)};resize();observer=new ResizeObserver(resize);observer.observe(host);raf=requestAnimationFrame(frame)}
  const img=new Image();img.onload=()=>{canvas.dataset.imageLoaded="1";try{buildPoints(img)}catch(e){canvas.dataset.error=String(e);console.error("CORA_WEBGL_BUILD",e)}};img.onerror=()=>{canvas.dataset.error="reference-image-load-failed"};img.src=IMAGE;
