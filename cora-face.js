@@ -23,9 +23,9 @@ const vertex=[
 " float perspective=2.9/(2.9+z*.30);",
 " vec2 clip=vec2(xr*uScale*2.0/uResolution.x,-yr*uScale*2.0/uResolution.y)*perspective;",
 " gl_Position=vec4(clip,clamp(z*.04,-.9,.9),1.0);",
-" gl_PointSize=clamp(aSize*uRadius*uDpr*(.95+aLum*.42)*perspective,1.0,7.5);",
-" vColor=mix(aColor,uTint,uTintAmount*(.78+.22*aLum))*clamp(.76+z*.18,.55,1.12);",
-" vAlpha=aAlpha*(.82+aLum*.18);",
+" gl_PointSize=clamp(aSize*uRadius*uDpr*(1.70+aLum*.55)*perspective,2.0,12.0);",
+" vColor=clamp(mix(aColor,uTint,uTintAmount*(.78+.22*aLum))*clamp(1.05+z*.25,.80,1.45)*1.50,0.0,1.0);",
+" vAlpha=min(1.0,aAlpha*(.98+aLum*.02));",
 "}"
 ].join("\n");
 const fragment=[
