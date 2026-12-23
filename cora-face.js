@@ -65,7 +65,7 @@ function initCanvasFallback(canvas,imageUrl,provisional=false){
  const ctx=layer.getContext("2d",{alpha:true});if(!ctx){canvas.dataset.error="no-webgl-or-2d";return}
  const src=createFaceSource(),iw=src.width,ih=src.height,off=document.createElement("canvas");off.width=iw;off.height=ih;
  const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(src,0,0);
- const data=oc.getImageData(0,0,iw,ih).data,dots=[];let w=1,h=1,dpr=1,raf=0,last=0;
+ const data=oc.getImageData(0,0,iw,ih).data,dots=[];const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)};let w=1,h=1,dpr=1,raf=0,last=0;
  const step=5;
  for(let y=0;y<ih;y+=step)for(let x=0;x<iw;x+=step){const k=(y*iw+x)*4,alpha=data[k+3]/255;if(alpha<.2)continue;const lum=(data[k]*.2126+data[k+1]*.7152+data[k+2]*.0722)/255;dots.push({x:(x/iw-.5)*1.64,y:(y/ih-.5)*1.98,l:lum,a:alpha,r:.75+lum*1.1+hash(x,y)*.4})}
  const resize=()=>{const r=layer.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(1.15,devicePixelRatio||1);layer.width=Math.round(w*dpr);layer.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)};
