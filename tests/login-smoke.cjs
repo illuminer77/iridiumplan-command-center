@@ -118,6 +118,10 @@ const server = http.createServer((req, res) => {
       mouth: Number(c.dataset.mouthScreenY)
     }));
     if (anatomy.marker !== "reference-depth-webgl" || anatomy.source !== "approved-iridium-portrait" || anatomy.iterations !== 40 || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 5000) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
+    const voiceWorkerSource = fs.readFileSync(path.join(__dirname, "..", "voice", "tiny-ava-worker.js"), "utf8");
+    if (!voiceWorkerSource.includes("caches.open(CACHE_NAME)") || !voiceWorkerSource.includes("store.match(url)") || !voiceWorkerSource.includes("store.put(url")) {
+      throw new Error("Offline TTS persistent cache path is missing");
+    }
     // Forty complete visual tuning passes: render each particle-density/depth/color/glow preset.
     fs.mkdirSync("artifacts/cora-40", { recursive: true });
     for (let iteration = 0; iteration < 40; iteration++) {
