@@ -104,8 +104,8 @@ const server = http.createServer((req, res) => {
     const faceLoad = await page.locator("#entityCgi").evaluate(c => ({loaded:c.dataset.imageLoaded,error:c.dataset.error,particles:Number(c.dataset.referenceParticles)}));
     if (faceLoad.error || faceLoad.particles < 5000) throw new Error("Reference portrait did not generate enough particles: " + JSON.stringify(faceLoad));
     await page.waitForTimeout(140);
-    const renderState = await page.locator("#entityCgi").evaluate(c => ({frames:Number(c.dataset.renderedFrames),particles:Number(c.dataset.referenceParticles)}));
-    if (renderState.frames < 1 || renderState.particles < 5000) throw new Error("WebGL particle renderer did not draw a frame: " + JSON.stringify(renderState));
+    const renderState = await page.locator("#entityCgi").evaluate(c => ({frames:Number(c.dataset.renderedFrames),particles:Number(c.dataset.referenceParticles),vertices:Number(c.dataset.vertexCount),glError:Number(c.dataset.glError)}));
+    if (renderState.frames < 1 || renderState.particles < 5000 || renderState.vertices < 5000 || renderState.glError !== 0) throw new Error("WebGL particle renderer did not draw a frame: " + JSON.stringify(renderState));
     fs.mkdirSync("artifacts", { recursive: true });
     await page.screenshot({ path: "artifacts/cora-preflight.png" });
     if (fs.statSync("artifacts/cora-preflight.png").size < 10000) throw new Error("Cora screenshot unexpectedly small");
