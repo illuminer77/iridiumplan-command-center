@@ -112,7 +112,7 @@ function initEntityVisual(){
   gl.uniform1f(locations.uMouthOpen,mouthOpen);gl.uniform1f(locations.uSmile,smile);gl.uniform1f(locations.uTime,now);
   gl.uniform1f(locations.uRadius,tune.radius);gl.uniform1f(locations.uDepth,tune.depth);gl.uniform1f(locations.uTurn,tune.turn);
   gl.uniform3f(locations.uTint,tint[0],tint[1],tint[2]);gl.uniform1f(locations.uTintAmount,tune.tint);
-  gl.drawArrays(gl.POINTS,0,count);
+  gl.drawArrays(gl.POINTS,0,count);canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);
  }
  function render(){const frame=now=>{if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(frame);if(document.hidden||now-last<(compact?32:18))return;last=now;resize();draw(now)};resize();observer=new ResizeObserver(resize);observer.observe(host);raf=requestAnimationFrame(frame)}
  const img=new Image();img.onload=()=>{canvas.dataset.imageLoaded="1";try{buildPoints(img)}catch(e){canvas.dataset.error=String(e);console.error("CORA_WEBGL_BUILD",e)}};img.onerror=()=>{canvas.dataset.error="reference-image-load-failed"};img.src=IMAGE;
