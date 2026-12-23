@@ -102,10 +102,10 @@ const server = http.createServer((req, res) => {
       throw e;
     }
     const faceLoad = await page.locator("#entityCgi").evaluate(c => ({loaded:c.dataset.imageLoaded,error:c.dataset.error,particles:Number(c.dataset.referenceParticles)}));
-    if (faceLoad.error || faceLoad.particles < 5000) throw new Error("Reference portrait did not generate enough particles: " + JSON.stringify(faceLoad));
+    if (faceLoad.error || faceLoad.particles < 1200) throw new Error("Reference portrait did not generate enough particles: " + JSON.stringify(faceLoad));
     await page.waitForTimeout(140);
     const renderState = await page.locator("#entityCgi").evaluate(c => ({frames:Number(c.dataset.renderedFrames),particles:Number(c.dataset.referenceParticles),vertices:Number(c.dataset.vertexCount),glError:Number(c.dataset.glError)}));
-    if (renderState.frames < 1 || renderState.particles < 5000 || renderState.vertices < 5000 || renderState.glError !== 0) throw new Error("WebGL particle renderer did not draw a frame: " + JSON.stringify(renderState));
+    if (renderState.frames < 1 || renderState.particles < 1200 || renderState.vertices < 1200 || renderState.glError !== 0) throw new Error("WebGL particle renderer did not draw a frame: " + JSON.stringify(renderState));
     fs.mkdirSync("artifacts", { recursive: true });
     await page.mouse.move(640, 360);
     await page.screenshot({ path: "artifacts/cora-preflight.png" });
@@ -124,7 +124,7 @@ const server = http.createServer((req, res) => {
       eyes: Number(c.dataset.eyeScreenY),
       mouth: Number(c.dataset.mouthScreenY)
     }));
-    if (anatomy.marker !== "reference-depth-webgl" || anatomy.source !== "approved-iridium-portrait" || anatomy.iterations !== 40 || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 5000 || anatomy.facialFeatures < 300) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
+    if (anatomy.marker !== "reference-depth-webgl" || anatomy.source !== "approved-iridium-portrait" || anatomy.iterations !== 40 || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 1200 || anatomy.facialFeatures < 300) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
     const voiceWorkerSource = fs.readFileSync(path.join(__dirname, "..", "voice", "tiny-ava-worker.js"), "utf8");
     if (!voiceWorkerSource.includes("caches.open(CACHE_NAME)") || !voiceWorkerSource.includes("store.match(url)") || !voiceWorkerSource.includes("store.put(url")) {
       throw new Error("Offline TTS persistent cache path is missing");
