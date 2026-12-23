@@ -655,11 +655,30 @@ body[data-page] .entity-cgi,.entity-cgi{display:block!important;position:fixed!i
 html,body,#app,#view{width:100%!important;height:100%!important;min-height:100%!important;margin:0!important;overflow:hidden!important;background:#03050b!important}
 #app.hidden{display:none!important;visibility:hidden!important;pointer-events:none!important}
 #app.shell,#app .main,#app .content{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important;background:transparent!important}
-#app>.side,#app>.top,.entity-head,.entity-copy,.entity-facts,.entity-ring,.entity-aura,.entity-presence,.entity-identity,.entity-lower,.entity-composer,.entity-extra,.entity-halo,.entity-scan,.entity-settings-trigger,.entity-settings-drawer,.voice-status,.voice-setup{display:none!important}
+#app>.side,#app>.top,.entity-head,.entity-copy,.entity-facts,.entity-ring,.entity-aura,.entity-presence,.entity-identity,.entity-extra,.entity-halo,.entity-scan,.voice-status,.voice-setup{display:none!important}
 .entity-world{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:radial-gradient(ellipse at 50% 46%,#17233a 0%,#080d19 46%,#02040a 100%)!important}
 .entity-stage,.entity-core,.entity-portrait{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important;background:transparent!important;transform:none!important;filter:none!important}
 .entity-cgi{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-width:100vw!important;min-height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;z-index:10!important;opacity:1!important;visibility:visible!important;transform:none!important;filter:none!important;mix-blend-mode:screen!important;pointer-events:auto!important;touch-action:pan-y!important}
 @media(orientation:landscape) and (max-height:560px){.entity-cgi{touch-action:pan-x!important}}
+
+/* Keep the actual conversation controls: the head remains the only visual centerpiece. */
+.entity-lower{display:block!important;position:fixed!important;left:50%!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(560px,calc(100vw - 30px))!important;max-width:560px!important;margin:0!important;padding:0 10px!important;z-index:18!important;pointer-events:none!important}
+.entity-lower .entity-data{display:none!important}
+.entity-chat{display:block!important;max-height:68px!important;min-height:0!important;overflow:auto!important;padding:8px 14px!important;border:0!important;background:linear-gradient(180deg,transparent,#05091488)!important;color:#dce7f8!important;text-align:center!important;font-size:12px!important;pointer-events:auto!important}
+.entity-chat .msg{font-size:12px!important;text-align:center!important;line-height:1.55!important}
+.entity-composer{display:flex!important;position:fixed!important;left:50%!important;bottom:calc(14px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(600px,calc(100vw - 28px))!important;max-width:600px!important;min-height:54px!important;max-height:100px!important;margin:0!important;padding:7px 9px!important;align-items:center!important;gap:8px!important;z-index:22!important;border:1px solid #aebdd23d!important;border-radius:17px!important;background:rgba(10,15,26,.88)!important;box-shadow:0 14px 50px #0009!important;backdrop-filter:blur(18px)!important}
+.entity-composer textarea{min-width:0!important;min-height:36px!important;max-height:74px!important;resize:none!important;background:transparent!important;color:#f0f4fc!important;font-size:13px!important;line-height:1.5!important}
+.entity-composer textarea::placeholder{color:#99a8bd!important}
+.entity-composer .voice-btn,.entity-composer #send{display:inline-flex!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;align-items:center!important;justify-content:center!important;border-radius:12px!important}
+.entity-settings-trigger{display:grid!important;position:fixed!important;top:calc(12px + env(safe-area-inset-top))!important;right:14px!important;z-index:30!important;width:38px!important;height:38px!important;place-items:center!important;border:1px solid #aebdd233!important;border-radius:12px!important;background:#0b1220cc!important;color:#dce8f8!important}
+.entity-settings-drawer[hidden]{display:none!important}
+.entity-settings-drawer:not([hidden]){display:block!important}
+@media(max-width:600px){
+ .entity-lower{bottom:calc(76px + env(safe-area-inset-bottom))!important;width:calc(100vw - 18px)!important}
+ .entity-chat{max-height:54px!important;padding:5px 8px!important}
+ .entity-composer{bottom:calc(9px + env(safe-area-inset-bottom))!important;width:calc(100vw - 18px)!important;gap:5px!important;padding:6px!important}
+ .entity-composer .voice-btn,.entity-composer #send{flex-basis:34px!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important}
+}
 </style>
 </head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button type="submit" class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
