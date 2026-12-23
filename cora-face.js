@@ -58,7 +58,7 @@ function initCanvasFallback(canvas,imageUrl){
  const ctx=layer.getContext("2d",{alpha:true});if(!ctx){canvas.dataset.error="no-webgl-or-2d";return}
  const img=new Image();let dots=[],w=1,h=1,dpr=1,raf=0,last=0;
  const resize=()=>{const r=layer.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(1.15,devicePixelRatio||1);layer.width=Math.round(w*dpr);layer.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)};
- img.onload=()=>{try{const off=document.createElement("canvas"),iw=img.naturalWidth,ih=img.naturalHeight;off.width=iw;off.height=ih;const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(img,0,0);const data=oc.getImageData(0,0,iw,ih).data,step=matchMedia("(max-width:900px)").matches?5:4;
+ img.onload=()=>{try{const off=document.createElement("canvas"),iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;off.width=iw;off.height=ih;const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(img,0,0);const data=oc.getImageData(0,0,iw,ih).data,step=matchMedia("(max-width:900px)").matches?5:4;
  for(let y=0;y<ih;y+=step)for(let x=0;x<iw;x+=step){const k=(y*iw+x)*4,a=data[k+3]/255;if(a<.2)continue;const lum=(data[k]*.2126+data[k+1]*.7152+data[k+2]*.0722)/255;dots.push({x:(x/iw-.55)*1.64,y:(y/ih-.5)*1.98,l:lum,a,r:.7+lum*1.1+hash(x,y)*.5})}
  canvas.dataset.imageLoaded="1";canvas.dataset.referenceParticles=String(dots.length);canvas.dataset.facialFeatureParticles="0";canvas.dataset.faceAnatomy="reference-depth-canvas2d";canvas.dataset.renderer="canvas2d-fallback";canvas.dataset.ready="1";canvas.dataset.initializing="";resize();
  const draw=now=>{if(!layer.isConnected){cancelAnimationFrame(raf);return}raf=requestAnimationFrame(draw);if(document.hidden||now-last<32)return;last=now;ctx.clearRect(0,0,w,h);const scale=Math.min(w/1.82,h/2.16)*1.02,cy=h*.46,cx=w*.5,emotion=document.body.dataset.characterEmotion||"neutral",palette=({joy:[170,220,255],sad:[115,155,220],anger:[255,110,105],empathy:[190,165,245],surprise:[120,225,245],focus:[150,190,255]})[emotion]||[195,215,240],talking=document.body.dataset.characterState==="speaking",voice=Math.max(0,Math.min(1,Number(window.__iridiumVoiceLevel)||0)),mouth=talking?.02+voice*.12:0;
@@ -100,7 +100,7 @@ function initEntityVisual(){
  let yaw=0,tyaw=0,pitch=0,tpitch=0,zoom=1,tzoom=1,blink=0,blinkAt=0,pulse=0,mouthOpen=0,smile=0,voice=0,gazeX=0,gazeY=0;
  const pointer=new Map();let orientationBase=null;
  function buildPoints(img){
-  const off=document.createElement("canvas"),iw=img.naturalWidth,ih=img.naturalHeight;off.width=iw;off.height=ih;
+  const off=document.createElement("canvas"),iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;off.width=iw;off.height=ih;
   const ox=off.getContext("2d",{willReadFrequently:true});ox.drawImage(img,0,0);
   const data=ox.getImageData(0,0,iw,ih).data,step=compact?3:2,arr=[];
   for(let py=0;py<ih;py+=step)for(let px=0;px<iw;px+=step){
