@@ -122,6 +122,21 @@ const server = http.createServer((req, res) => {
     if (!voiceWorkerSource.includes("caches.open(CACHE_NAME)") || !voiceWorkerSource.includes("store.match(url)") || !voiceWorkerSource.includes("store.put(url")) {
       throw new Error("Offline TTS persistent cache path is missing");
     }
+    await page.evaluate(() => {
+      window.setCharacterEmotion?.("خوشحال و عالی");
+      document.body.dataset.characterState = "speaking";
+      window.__iridiumVoiceAnalyser = null;
+      window.__iridiumVoiceBuffer = null;
+      window.__iridiumVoiceLevel = 0.55;
+    });
+    await page.waitForFunction(() => {
+      const c=document.querySelector("#entityCgi");
+      return c?.dataset.emotion === "joy" && Number(c.dataset.mouthOpen) > 0.05;
+    }, null, {timeout:3000});
+    await page.evaluate(() => {
+      document.body.dataset.characterState = "ready";
+      window.__iridiumVoiceLevel = 0;
+    });
     // Forty complete visual tuning passes: render each particle-density/depth/color/glow preset.
     fs.mkdirSync("artifacts/cora-40", { recursive: true });
     for (let iteration = 0; iteration < 40; iteration++) {
