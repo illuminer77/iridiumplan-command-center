@@ -17,12 +17,12 @@ function initEntityVisual(){
  const img=new Image();
  function faceDepth(x,y){
   let z=.18*Math.sqrt(Math.max(0,1-(x/.82)**2-(y/1.04)**2));
-  z+=.20*gauss(x,y,.035,.15,.095,.34);
-  z+=.27*gauss(x,y,.04,.36,.15,.105);
+  z+=.20*gauss(x,y,.035,.015,.095,.34);
+  z+=.27*gauss(x,y,.04,.18,.15,.105);
   z+=.085*(gauss(x,y,-.31,.10,.19,.18)+gauss(x,y,.31,.10,.19,.18));
   z+=.075*gauss(x,y,.02,-.35,.38,.16);
   z-=.13*(gauss(x,y,-.20,-.13,.14,.085)+gauss(x,y,.22,-.13,.14,.085));
-  z+=.06*gauss(x,y,.03,.60,.24,.10);
+  z+=.06*gauss(x,y,.03,.48,.24,.10);
   return z;
  }
  function buildPoints(){
@@ -39,7 +39,7 @@ function initEntityVisual(){
    const hairMask=1-faceMask;
    const z=faceDepth(x,y)*.78+(lum-.45)*.045;
    const eyeL=gauss(x,y,-.205,-.13,.115,.065),eyeR=gauss(x,y,.215,-.13,.115,.065);
-   const mouthMask=gauss(x,y,.035,.60,.205,.075);
+   const mouthMask=gauss(x,y,.035,.355,.205,.075);
    points.push({x,y,z,r,g,b,a,lum,phase:(px*13+py*7)%628/100,eye:Math.max(eyeL,eyeR),mouth:mouthMask,side:x<.035?-1:1,baseX:x,baseY:y});
    luminance+=lum;coverage++;
   }
@@ -90,7 +90,7 @@ function initEntityVisual(){
    const smileTarget=emotion==="joy"?.13:emotion==="empathy"?.055:emotion==="sad"?-.08:0;smile=mix(smile,smileTarget,.055);
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
    const cx=w*.5,cy=h*.47,scale=Math.min(w/1.82,h/2.16)*.90*zoom;
-   canvas.dataset.eyeScreenY=(cy-.13*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.60*scale).toFixed(2);
+   canvas.dataset.eyeScreenY=(cy-.13*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.355*scale).toFixed(2);
    canvas.dataset.faceAnatomy="reference-depth-particle";canvas.dataset.emotion=emotion;canvas.dataset.yaw=yaw.toFixed(3);canvas.dataset.zoom=zoom.toFixed(3);
    const bg=ctx.createRadialGradient(cx,cy,scale*.06,cx,cy,scale*1.12);bg.addColorStop(0,"rgba(116,155,204,"+(tune.glow*.18)+")");bg.addColorStop(.52,"rgba(75,93,146,"+(tune.glow*.10)+")");bg.addColorStop(1,"rgba(0,0,0,0)");
    ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
@@ -100,7 +100,7 @@ function initEntityVisual(){
     // The eyes blink as a single anatomical region, rather than as independent rings.
     if(p.eye>.22){const eyeY=p.baseY; y=eyeY*(1-blink*.92)+(-.13)*blink*.92}
     // Mouth particles separate around the philtrum, symmetrically and only inside the lip region.
-    if(p.mouth>.12){const local=(p.baseY-.60);const upper=local<0?-1:1;const opening=mouthOpen*tune.depth*p.mouth;y+=upper*opening*.54; x+=Math.sign(p.baseX-.035)*Math.abs(smile)*.035*p.mouth;}
+    if(p.mouth>.12){const local=(p.baseY-.355);const upper=local<0?-1:1;const opening=mouthOpen*tune.depth*p.mouth;y+=upper*opening*.54; x+=Math.sign(p.baseX-.035)*Math.abs(smile)*.035*p.mouth;}
     // Subtle cheek/brow response makes emotion readable without cartoon exaggeration.
     const brow=gauss(x,y,0,-.235,.36,.07);y-=brow*(emotion==="surprise"?.025:emotion==="sad"?.012:emotion==="anger"?-.018:0);
     const q=project({x,y,z:z*tune.depth,r:1},cx,cy,scale);
