@@ -1149,5 +1149,5 @@ async function start(force=false){
 }
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();data=null;conversation=null;start()});document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));sb.auth.onAuthStateChange((_e)=>{if(!_e||_e==="SIGNED_OUT")start()});start();
 })();
-</script><script src="./cora-face.js?v=3"></script>
+</script><script src="./cora-face.js?v=4"></script>
 </body></html>
