@@ -107,6 +107,7 @@ const server = http.createServer((req, res) => {
     const renderState = await page.locator("#entityCgi").evaluate(c => ({frames:Number(c.dataset.renderedFrames),particles:Number(c.dataset.referenceParticles),vertices:Number(c.dataset.vertexCount),glError:Number(c.dataset.glError)}));
     if (renderState.frames < 1 || renderState.particles < 5000 || renderState.vertices < 5000 || renderState.glError !== 0) throw new Error("WebGL particle renderer did not draw a frame: " + JSON.stringify(renderState));
     fs.mkdirSync("artifacts", { recursive: true });
+    await page.mouse.move(640, 360);
     await page.screenshot({ path: "artifacts/cora-preflight.png" });
     console.log("TOP_VISIBLE_TEXT", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("body *")].filter(e => {
       const r=e.getBoundingClientRect(),c=getComputedStyle(e);
