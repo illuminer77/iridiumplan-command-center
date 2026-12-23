@@ -57,11 +57,11 @@ const fragment=[
 " if(alpha<.012)discard;",
 " gl_FragColor=vec4(vColor,alpha);}"
 ].join("\n");
-function initCanvasFallback(canvas,imageUrl){
- const host=canvas.parentElement||canvas;if(host.querySelector("#entityCgiFallback"))return;
+function initCanvasFallback(canvas,imageUrl,provisional=false){
+ const host=canvas.parentElement||canvas;const existing=host.querySelector("#entityCgiFallback");if(existing)return existing;
  const layer=document.createElement("canvas");layer.id="entityCgiFallback";layer.setAttribute("aria-hidden","true");
  Object.assign(layer.style,{position:"absolute",inset:"-6% -6%",width:"112%",height:"112%",zIndex:"3",pointerEvents:"none",display:"block"});
- host.appendChild(layer);canvas.dataset.renderer="canvas2d-fallback";canvas.dataset.ready="";canvas.dataset.initializing="1";
+ host.appendChild(layer);canvas.dataset.renderer="canvas2d-fallback";canvas.dataset.ready=provisional?"":"1";canvas.dataset.initializing="1";
  const ctx=layer.getContext("2d",{alpha:true});if(!ctx){canvas.dataset.error="no-webgl-or-2d";return}
  const src=createFaceSource(),iw=src.width,ih=src.height,off=document.createElement("canvas");off.width=iw;off.height=ih;
  const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(src,0,0);
@@ -69,15 +69,17 @@ function initCanvasFallback(canvas,imageUrl){
  const step=5;
  for(let y=0;y<ih;y+=step)for(let x=0;x<iw;x+=step){const k=(y*iw+x)*4,alpha=data[k+3]/255;if(alpha<.2)continue;const lum=(data[k]*.2126+data[k+1]*.7152+data[k+2]*.0722)/255;dots.push({x:(x/iw-.5)*1.64,y:(y/ih-.5)*1.98,l:lum,a:alpha,r:.75+lum*1.1+hash(x,y)*.4})}
  const resize=()=>{const r=layer.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(1.15,devicePixelRatio||1);layer.width=Math.round(w*dpr);layer.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)};
- canvas.dataset.imageLoaded="1";canvas.dataset.referenceParticles=String(dots.length);canvas.dataset.faceAnatomy="procedural-frontal-face-2d";canvas.dataset.ready="1";canvas.dataset.initializing="";resize();
+ canvas.dataset.imageLoaded="1";canvas.dataset.referenceParticles=String(dots.length);canvas.dataset.faceAnatomy="procedural-frontal-face-2d";if(!provisional){canvas.dataset.ready="1";canvas.dataset.initializing=""}resize();
  const draw=now=>{if(!layer.isConnected){cancelAnimationFrame(raf);return}raf=requestAnimationFrame(draw);if(document.hidden||now-last<32)return;last=now;ctx.clearRect(0,0,w,h);const scale=Math.min(w/1.82,h/2.16)*1.02,cy=h*.46,cx=w*.5,emotion=document.body.dataset.characterEmotion||"neutral",palette=({joy:[170,220,255],sad:[115,155,220],anger:[255,110,105],empathy:[190,165,245],surprise:[120,225,245],focus:[150,190,255]})[emotion]||[195,215,240],talking=document.body.dataset.characterState==="speaking",voice=Math.max(0,Math.min(1,Number(window.__iridiumVoiceLevel)||0)),mouth=talking?.02+voice*.12:0;
  for(const p of dots){const x=cx+p.x*scale+Math.sin(now*.0005+p.y*8)*1.1,y=cy+p.y*scale+Math.sin(now*.001+p.x*5)*1.2,mouthMask=Math.max(0,1-Math.abs(p.y-.38)/.08)*Math.max(0,1-Math.abs(p.x-.035)/.23),open=mouth*mouthMask*scale*.45;ctx.fillStyle="rgba("+palette[0]+","+palette[1]+","+palette[2]+","+Math.min(.92,p.a*(.42+p.l*.5))+")";ctx.beginPath();ctx.arc(x,y+(p.y>.32?open:0),Math.max(.6,p.r*(.68+p.l*.5)),0,Math.PI*2);ctx.fill()}
- canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.mouthOpen=mouth.toFixed(3);canvas.dataset.emotion=emotion};raf=requestAnimationFrame(draw);
+ canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.mouthOpen=mouth.toFixed(3);canvas.dataset.emotion=emotion};raf=requestAnimationFrame(draw);return layer;
 }
 function initEntityVisual(){
  const canvas=document.getElementById("entityCgi");if(!canvas||canvas.dataset.ready==="1")return;
+ const safetyLayer=initCanvasFallback(canvas,IMAGE,true);
+ const showSafetyFallback=()=>{if(safetyLayer)safetyLayer.style.display="block";canvas.dataset.renderer="canvas2d-fallback";canvas.dataset.ready="1";canvas.dataset.initializing=""};
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true,premultipliedAlpha:false,desynchronized:true});
- if(!gl){canvas.dataset.error="webgl-unavailable";initCanvasFallback(canvas,IMAGE);return;}
+ if(!gl){canvas.dataset.error="webgl-unavailable";showSafetyFallback();return;}
  canvas.dataset.ready="";canvas.dataset.initializing="1";canvas.dataset.renderer="webgl-particles";canvas.dataset.faceAnatomy="reference-depth-webgl";
  const compact=matchMedia("(max-width:900px)").matches,host=canvas.parentElement||canvas;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
@@ -95,7 +97,7 @@ function initEntityVisual(){
  }
  function compile(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh)||"shader compile failed");return sh}
  let program,buffer,count=0,locations={},w=1,h=1,dpr=1,raf=0,observer=null,last=0;
- try{program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program)||"shader link failed");gl.useProgram(program)}catch(e){canvas.dataset.error="webgl-shader:"+String(e);initCanvasFallback(canvas,IMAGE);return}
+ try{program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program)||"shader link failed");gl.useProgram(program)}catch(e){canvas.dataset.error="webgl-shader:"+String(e);showSafetyFallback();return}
  const attrs=["aPosition","aColor","aAlpha","aSize","aEye","aMouth","aSide","aLum"];
  const stride=12*4,offsets=[0,3*4,6*4,7*4,8*4,9*4,10*4,11*4],sizes=[3,3,1,1,1,1,1,1];
  buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -103,7 +105,7 @@ function initEntityVisual(){
  const uniforms=["uResolution","uScale","uDpr","uYaw","uPitch","uZoom","uBlink","uMouthOpen","uSmile","uBrowLift","uCheekRaise","uEyeScale","uJawOpen","uGaze","uTime","uRadius","uDepth","uTurn","uTint","uTintAmount","uGlow"];
  uniforms.forEach(n=>locations[n]=gl.getUniformLocation(program,n));
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
- let points=[],tune={...variants[33]},emotion="neutral",targetTint=palettes.neutral.slice(),tint=palettes.neutral.slice();
+ let points=[],tune={...variants[33]},emotion="neutral",targetTint=palettes.neutral.slice(),tint=palettes.neutral.slice(),safetyVerified=false;
  let yaw=0,tyaw=0,pitch=0,tpitch=0,zoom=1,tzoom=1,blink=0,blinkAt=0,pulse=0,mouthOpen=0,smile=0,voice=0,gazeX=0,gazeY=0;
  const pointer=new Map();let orientationBase=null;
  function buildPoints(img){
@@ -163,7 +165,7 @@ function initEntityVisual(){
   canvas.dataset.facialFeatureParticles=String(arr.length/12-featureStart);
   points=new Float32Array(arr);count=arr.length/12;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,points,gl.STATIC_DRAW);
   canvas.dataset.referenceParticles=String(count);canvas.dataset.referenceCoverage=(count/(iw*ih/(step*step))).toFixed(3);
-  canvas.dataset.referenceAspect=(iw/ih).toFixed(3);canvas.dataset.faceSource="approved-iridium-portrait";
+  canvas.dataset.referenceAspect=(iw/ih).toFixed(3);canvas.dataset.faceSource="procedural-frontal-particle-face";
   canvas.dataset.designIterations="40";canvas.dataset.designIteration="33";
   window.__coraFaceSetIteration=(i)=>{const v=variants[((i%40)+40)%40];tune={...v};canvas.dataset.designIteration=String(i);return {...v,iteration:i}};
   render();
@@ -199,12 +201,12 @@ function initEntityVisual(){
   gl.uniform1f(locations.uTime,now);
   gl.uniform1f(locations.uRadius,tune.radius*1.08);gl.uniform1f(locations.uDepth,tune.depth);gl.uniform1f(locations.uTurn,tune.turn);gl.uniform1f(locations.uGlow,.34+tune.glow*1.75);
   gl.uniform3f(locations.uTint,tint[0],tint[1],tint[2]);gl.uniform1f(locations.uTintAmount,Math.min(.42,tune.tint+.16+(emotion==="neutral"?.06:.14)));
-  gl.drawArrays(gl.POINTS,0,count);canvas.dataset.ready="1";canvas.dataset.initializing="";clearTimeout(loadWatchdog);canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.vertexCount=String(count);canvas.dataset.glError=String(gl.getError());
+  gl.drawArrays(gl.POINTS,0,count);const drawError=gl.getError();if(!safetyVerified&&!drawError){const sample=new Uint8Array(32*32*4),sx=Math.max(0,Math.floor(canvas.width/2)-16),sy=Math.max(0,Math.floor(canvas.height/2)-16);gl.readPixels(sx,sy,32,32,gl.RGBA,gl.UNSIGNED_BYTE,sample);for(let i=3;i<sample.length;i+=4){if(sample[i]>8){safetyVerified=true;break}}if(safetyVerified&&safetyLayer)safetyLayer.style.display="none"}canvas.dataset.ready="1";canvas.dataset.initializing="";clearTimeout(loadWatchdog);canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.vertexCount=String(count);canvas.dataset.glError=String(drawError);
  }
  function render(){const frame=now=>{if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(frame);if(document.hidden||now-last<33)return;last=now;resize();draw(now)};resize();observer=new ResizeObserver(resize);observer.observe(host);raf=requestAnimationFrame(frame)}
- const loadWatchdog=setTimeout(()=>{if(!canvas.dataset.renderedFrames){canvas.dataset.error="webgl-image-or-render-timeout";initCanvasFallback(canvas,IMAGE)}},4500);
- canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();canvas.dataset.error="webgl-context-lost";initCanvasFallback(canvas,IMAGE)},{passive:false});
- const img=createFaceSource();canvas.dataset.imageLoaded="1";try{buildPoints(img)}catch(e){canvas.dataset.error="webgl-build-failed:"+String(e&&e.message||e);console.error("CORA_WEBGL_BUILD_FALLBACK",e);initCanvasFallback(canvas,null)}
+ const loadWatchdog=setTimeout(()=>{if(!safetyVerified){canvas.dataset.error=canvas.dataset.error||"webgl-pixel-output-timeout";showSafetyFallback()}},2200);
+ canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();canvas.dataset.error="webgl-context-lost";showSafetyFallback()},{passive:false});
+ const img=createFaceSource();canvas.dataset.imageLoaded="1";try{buildPoints(img)}catch(e){canvas.dataset.error="webgl-build-failed:"+String(e&&e.message||e);console.error("CORA_WEBGL_BUILD_FALLBACK",e);showSafetyFallback()}
 }
 window.initEntityVisual=()=>{
  const c=document.getElementById("entityCgi");if(!c||c.dataset.initializing==="1"||c.dataset.ready==="1")return;
