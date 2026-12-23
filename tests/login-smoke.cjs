@@ -167,10 +167,12 @@ const server = http.createServer((req, res) => {
     const faceOnly = await page.evaluate(() => ({
       canvasVisible: (() => { const r=document.querySelector("#entityCgi").getBoundingClientRect(); return r.width>=innerWidth*.95 && r.height>=innerHeight*.95; })(),
       canvasRect: (() => { const r=document.querySelector("#entityCgi").getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,iw:innerWidth,ih:innerHeight}; })(),
-      hidden: [".side",".top",".entity-head",".entity-copy",".entity-facts",".entity-lower",".entity-composer",".entity-extra"].every(sel => getComputedStyle(document.querySelector(sel)).display==="none"),
+      hidden: [".side",".top",".entity-head",".entity-copy",".entity-facts",".entity-extra"].every(sel => getComputedStyle(document.querySelector(sel)).display==="none"),
+      composer: (() => { const r=document.querySelector(".entity-composer").getBoundingClientRect(); return {display:getComputedStyle(document.querySelector(".entity-composer")).display,width:r.width,bottom:r.bottom}; })(),
+      chatVisible: getComputedStyle(document.querySelector(".entity-chat")).display!=="none",
       coreWidth: document.querySelector(".entity-core")?.getBoundingClientRect().width
     }));
-    if (!faceOnly.canvasVisible || !faceOnly.hidden || faceOnly.coreWidth < 500) {
+    if (!faceOnly.canvasVisible || !faceOnly.hidden || faceOnly.coreWidth < 500 || faceOnly.composer.display === "none" || faceOnly.composer.width < 280 || faceOnly.composer.bottom > innerHeight || !faceOnly.chatVisible) {
       throw new Error("Cora face-only immersive layout regression: " + JSON.stringify(faceOnly));
     }
     await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
@@ -196,7 +198,7 @@ const server = http.createServer((req, res) => {
     await page.screenshot({ path: "artifacts/cora-android-tablet.png" });
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
-    console.log("PASS: login; full-framed 3D particle face; 14 refinement passes; pointer interaction; emotion reaction; face-only viewport layout.");
+    console.log("PASS: login; full-framed 3D particle face; 14 refinement passes; pointer interaction; emotion reaction; face-centered interface; compact chat and voice controls; no dashboard chrome.");
     await context.close();
 
     // Failed sign-in: verify the same button submits and exposes the server error.
