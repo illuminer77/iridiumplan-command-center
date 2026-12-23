@@ -127,8 +127,10 @@ const server = http.createServer((req, res) => {
     for (let iteration = 0; iteration < 40; iteration++) {
       const result = await page.evaluate(i => window.__coraFaceSetIteration(i), iteration);
       if (!result || result.iteration !== iteration) throw new Error("Cora design iteration failed: " + iteration);
-      await page.waitForTimeout(70);
-      await page.screenshot({ path: "artifacts/cora-40/iteration-" + String(iteration + 1).padStart(2, "0") + ".png" });
+      await page.waitForTimeout(55);
+      if (iteration % 5 === 0 || iteration === 39) {
+        await page.screenshot({ path: "artifacts/cora-40/iteration-" + String(iteration + 1).padStart(2, "0") + ".jpg", type: "jpeg", quality: 62 });
+      }
     }
     await page.evaluate(() => window.__coraFaceSetIteration(33));
     await page.waitForTimeout(120);
