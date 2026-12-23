@@ -46,8 +46,6 @@ function initEntityVisual(){
   canvas.dataset.referenceParticles=String(points.length);canvas.dataset.referenceCoverage=(coverage/(iw*ih/(step*step))).toFixed(3);
   canvas.dataset.referenceAspect=(iw/ih).toFixed(3);
   canvas.dataset.faceSource="approved-iridium-portrait";
-  const candidates=variants.map((v,i)=>({i,...v,score:Math.abs(v.depth-1.10)*.18+Math.abs(v.radius-.96)*.12+Math.abs(v.tint-.22)*.16+Math.abs(v.glow-.14)*.10+Math.abs(v.turn-.18)*.08}));
-  const chosen=candidates.reduce((a,b)=>a.score<b.score?a:b);
   window.__coraFaceSetIteration=(i)=>{const v=variants[((i%40)+40)%40];canvas.dataset.designIteration=String(i);tune={...v};return {...v,iteration:i}};
   tune={...variants[27]};canvas.dataset.designIteration="27";
   canvas.dataset.designIterations="40";
@@ -56,7 +54,7 @@ function initEntityVisual(){
  let tune={...variants[27]};
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(compact?1.25:1.55,devicePixelRatio||1);const pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}}
  function project(p,cx,cy,scale){
-  const ca=Math.cos(yaw),sa=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const effectiveYaw=yaw+Math.sin(performance.now()*.00012)*tune.turn*.10;const ca=Math.cos(effectiveYaw),sa=Math.sin(effectiveYaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const xr=p.x*ca-p.z*sa,zr=p.x*sa+p.z*ca,yr=p.y*cp-zr*sp,z=zr*cp+p.y*sp;
   const persp=2.9/(2.9+z*.30);
   return{x:cx+xr*scale*persp,y:cy+yr*scale*persp,z,size:p.r*persp};
@@ -105,7 +103,7 @@ function initEntityVisual(){
     if(p.mouth>.12){const local=(p.baseY-.60);const upper=local<0?-1:1;const opening=mouthOpen*tune.depth*p.mouth;y+=upper*opening*.54; x+=Math.sign(p.baseX-.035)*Math.abs(smile)*.035*p.mouth;}
     // Subtle cheek/brow response makes emotion readable without cartoon exaggeration.
     const brow=gauss(x,y,0,-.235,.36,.07);y-=brow*(emotion==="surprise"?.025:emotion==="sad"?.012:emotion==="anger"?-.018:0);
-    const q=project({x,y,z,r:1},cx,cy,scale);
+    const q=project({x,y,z:z*tune.depth,r:1},cx,cy,scale);
     const depthLight=clamp(.70+q.z*.22, .42,1.12),pulseLight=1+.07*Math.sin(now*.0012+p.phase);
     const base=[p.r*255,p.g*255,p.b*255];
     const tintRGB=[177+50*tint[0],190+55*tint[1],212+40*tint[2]];
