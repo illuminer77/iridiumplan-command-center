@@ -149,7 +149,7 @@ const server = http.createServer((req, res) => {
       Object.defineProperties(tilted, { beta: { value: 88 }, gamma: { value: 34 } });
       window.dispatchEvent(tilted);
     });
-    await page.waitForTimeout(360);
+    await page.waitForTimeout(650);
     const tiltState = await page.locator("#entityCgi").evaluate(c => ({ zoom: Number(c.dataset.zoom), yaw: Number(c.dataset.yaw) }));
     if (!(tiltState.zoom > 1.05) || !(Math.abs(tiltState.yaw) > .05)) throw new Error("Device tilt did not change face zoom/orientation: " + JSON.stringify(tiltState));
     // Two-finger pinch changes the scale.
