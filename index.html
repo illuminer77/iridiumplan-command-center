@@ -734,6 +734,7 @@ function setCharacterEmotion(text){
  document.body.dataset.characterEmotion=emotion;
  window.__iridiumEmotion=emotion;
 }
+window.setCharacterEmotion=setCharacterEmotion;
 function speak(text){
  if(!voiceEnabled||!text)return;lastAssistantSpeech=String(text);setCharacterEmotion(lastAssistantSpeech);stopTinyAva();
  const ctx=unlockVoiceAudio();if(!ctx){tinyAvaStatus("موتور صوتی مرورگر در دسترس نیست؛ استفاده از صدای دستگاه.");fallbackDeviceSpeech(text);return}
