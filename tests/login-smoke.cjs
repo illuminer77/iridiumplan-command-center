@@ -106,6 +106,13 @@ const server = http.createServer((req, res) => {
       })));
       throw e;
     }
+    const faceFrame = await page.locator("#entityCgi").evaluate(c => ({
+      top:Number(c.dataset.faceTop),bottom:Number(c.dataset.faceBottom),centerX:Number(c.dataset.faceCenterX),
+      width:innerWidth,height:innerHeight
+    }));
+    if (!(faceFrame.top > 0 && faceFrame.bottom < faceFrame.height && Math.abs(faceFrame.centerX-faceFrame.width/2) < faceFrame.width*.03)) {
+      throw new Error("Cora full head is cropped or off-center: " + JSON.stringify(faceFrame));
+    }
     const faceLoad = await page.locator("#entityCgi").evaluate(c => ({renderer:c.dataset.renderer,particles:Number(c.dataset.referenceParticles)}));
     if (faceLoad.renderer !== "depth-projected-3d-particles" || faceLoad.particles < 1200) throw new Error("Cora 3D particle portrait did not generate enough points: " + JSON.stringify(faceLoad));
     await page.waitForTimeout(220);
