@@ -56,16 +56,16 @@ function initCanvasFallback(canvas,imageUrl){
  Object.assign(layer.style,{position:"absolute",inset:"-6% -6%",width:"112%",height:"112%",zIndex:"3",pointerEvents:"none",display:"block"});
  host.appendChild(layer);canvas.dataset.renderer="canvas2d-fallback";canvas.dataset.ready="";canvas.dataset.initializing="1";
  const ctx=layer.getContext("2d",{alpha:true});if(!ctx){canvas.dataset.error="no-webgl-or-2d";return}
- const img=new Image();let dots=[],w=1,h=1,dpr=1,raf=0,last=0;
+ const src=createFaceSource(),iw=src.width,ih=src.height,off=document.createElement("canvas");off.width=iw;off.height=ih;
+ const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(src,0,0);
+ const data=oc.getImageData(0,0,iw,ih).data,dots=[];let w=1,h=1,dpr=1,raf=0,last=0;
+ const step=5;
+ for(let y=0;y<ih;y+=step)for(let x=0;x<iw;x+=step){const k=(y*iw+x)*4,alpha=data[k+3]/255;if(alpha<.2)continue;const lum=(data[k]*.2126+data[k+1]*.7152+data[k+2]*.0722)/255;dots.push({x:(x/iw-.5)*1.64,y:(y/ih-.5)*1.98,l:lum,a:alpha,r:.75+lum*1.1+hash(x,y)*.4})}
  const resize=()=>{const r=layer.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(1.15,devicePixelRatio||1);layer.width=Math.round(w*dpr);layer.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)};
- img.onload=()=>{try{const off=document.createElement("canvas"),iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;off.width=iw;off.height=ih;const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(img,0,0);const data=oc.getImageData(0,0,iw,ih).data,step=matchMedia("(max-width:900px)").matches?5:4;
- for(let y=0;y<ih;y+=step)for(let x=0;x<iw;x+=step){const k=(y*iw+x)*4,a=data[k+3]/255;if(a<.2)continue;const lum=(data[k]*.2126+data[k+1]*.7152+data[k+2]*.0722)/255;dots.push({x:(x/iw-.55)*1.64,y:(y/ih-.5)*1.98,l:lum,a,r:.7+lum*1.1+hash(x,y)*.5})}
- canvas.dataset.imageLoaded="1";canvas.dataset.referenceParticles=String(dots.length);canvas.dataset.facialFeatureParticles="0";canvas.dataset.faceAnatomy="reference-depth-canvas2d";canvas.dataset.renderer="canvas2d-fallback";canvas.dataset.ready="1";canvas.dataset.initializing="";resize();
+ canvas.dataset.imageLoaded="1";canvas.dataset.referenceParticles=String(dots.length);canvas.dataset.faceAnatomy="procedural-frontal-face-2d";canvas.dataset.ready="1";canvas.dataset.initializing="";resize();
  const draw=now=>{if(!layer.isConnected){cancelAnimationFrame(raf);return}raf=requestAnimationFrame(draw);if(document.hidden||now-last<32)return;last=now;ctx.clearRect(0,0,w,h);const scale=Math.min(w/1.82,h/2.16)*1.02,cy=h*.46,cx=w*.5,emotion=document.body.dataset.characterEmotion||"neutral",palette=({joy:[170,220,255],sad:[115,155,220],anger:[255,110,105],empathy:[190,165,245],surprise:[120,225,245],focus:[150,190,255]})[emotion]||[195,215,240],talking=document.body.dataset.characterState==="speaking",voice=Math.max(0,Math.min(1,Number(window.__iridiumVoiceLevel)||0)),mouth=talking?.02+voice*.12:0;
- for(const p of dots){const x=cx+p.x*scale+Math.sin(now*.0005+p.y*8)*1.2,y=cy+p.y*scale+Math.sin(now*.001+p.x*5)*1.4,mouthMask=Math.max(0,1-Math.abs(p.y-.38)/.08)*Math.max(0,1-Math.abs(p.x-.035)/.23),open=mouth*mouthMask*scale*.45;ctx.fillStyle="rgba("+palette[0]+","+palette[1]+","+palette[2]+","+Math.min(.9,p.a*(.38+p.l*.5))+")";ctx.beginPath();ctx.arc(x,y+(p.y>.32?open:0),Math.max(.55,p.r*(.65+p.l*.5)),0,Math.PI*2);ctx.fill()}
+ for(const p of dots){const x=cx+p.x*scale+Math.sin(now*.0005+p.y*8)*1.1,y=cy+p.y*scale+Math.sin(now*.001+p.x*5)*1.2,mouthMask=Math.max(0,1-Math.abs(p.y-.38)/.08)*Math.max(0,1-Math.abs(p.x-.035)/.23),open=mouth*mouthMask*scale*.45;ctx.fillStyle="rgba("+palette[0]+","+palette[1]+","+palette[2]+","+Math.min(.92,p.a*(.42+p.l*.5))+")";ctx.beginPath();ctx.arc(x,y+(p.y>.32?open:0),Math.max(.6,p.r*(.68+p.l*.5)),0,Math.PI*2);ctx.fill()}
  canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.mouthOpen=mouth.toFixed(3);canvas.dataset.emotion=emotion};raf=requestAnimationFrame(draw);
- }catch(e){canvas.dataset.error="fallback-build:"+String(e);console.error("CORA_2D_FALLBACK",e)}};
- img.onerror=()=>{canvas.dataset.error="reference-image-load-failed"};img.src=imageUrl;
 }
 function initEntityVisual(){
  const canvas=document.getElementById("entityCgi");if(!canvas||canvas.dataset.ready==="1")return;
