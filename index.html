@@ -1048,7 +1048,7 @@ function fallbackSpeak(text,run){
 }
 async function requestVoiceAudio(text){
  const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("نشست کاربری منقضی شده است");
- const r=await fetch(VOICE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({text,language:"fa",voice:"Adrian",speed:.94})});
+ const r=await fetch(VOICE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({text:String(text).slice(0,700),language:"fa",voice:"Adrian",speed:1.08})});
  if(!r.ok){const j=await r.json().catch(()=>({}));throw Error(j.message||j.error||("خطای موتور صوتی: "+r.status))}return await r.blob();
 }
 async function checkVoiceStatus(){
@@ -1127,12 +1127,24 @@ function setCharacterEmotion(text){
  window.__iridiumEmotion=emotion;
 }
 window.setCharacterEmotion=setCharacterEmotion;
-function speak(text){
+async function speak(text){
  if(!voiceEnabled||!text)return;lastAssistantSpeech=String(text);setCharacterEmotion(lastAssistantSpeech);stopTinyAva();
  const ctx=unlockVoiceAudio();if(!ctx){tinyAvaStatus("موتور صوتی مرورگر در دسترس نیست؛ استفاده از صدای دستگاه.");fallbackDeviceSpeech(text);return}
+ // Prefer the already-configured low-latency server TTS; keep local offline TTS as fallback.
+ if(voiceConfigured){
+  try{
+   tinyAvaStatus("در حال ساخت صدای فارسی…");
+   const blob=await requestVoiceAudio(lastAssistantSpeech.slice(0,700));
+   const audioBuffer=await ctx.decodeAudioData(await blob.arrayBuffer());
+   const src=ctx.createBufferSource();src.buffer=audioBuffer;src.connect(voiceAnalyser||ctx.destination);
+   const startAt=Math.max(ctx.currentTime+.02,tinyAvaNext);src.start(startAt);tinyAvaNext=startAt+audioBuffer.duration+.03;
+   tinyAvaSources.push(src);src.onended=()=>{tinyAvaSources=tinyAvaSources.filter(x=>x!==src);if(!tinyAvaSources.length){setCharacterState("ready");window.__iridiumVoiceLevel=0}};
+   setCharacterState("speaking");tinyAvaStatus("صدای فارسی آنلاین فعال است.");return;
+  }catch(err){voiceConfigured=false;tinyAvaStatus("صدای آنلاین پاسخ نداد؛ تغییر به موتور آفلاین: "+err.message);prewarmTinyAva()}
+ }
  const w=getTinyAvaWorker(),id=++tinyAvaRun;tinyAvaNext=ctx.currentTime+.03;
  const voice=document.querySelector("#settingsVoice")?.value||document.querySelector("#tinyAvaVoice")?.value||localStorage.getItem("iridium_tiny_ava_voice")||"mana";
- tinyAvaStatus("در حال آماده‌سازی صدای فارسی؛ دریافت اولیه مدل ممکن است زمان ببرد…");
+ tinyAvaStatus("در حال آماده‌سازی موتور صدای آفلاین…");
  return new Promise((resolve,reject)=>{tinyAvaResolve=resolve;tinyAvaReject=reject;w.postMessage({type:"speak",id,text:String(text).slice(0,6000),voice,speed:1.08,pitchShift:0,pitchRange:1.0})})
  .catch(err=>{tinyAvaStatus("موتور آفلاین خطا داد: "+err.message+"؛ تلاش با صدای دستگاه.");if(!fallbackDeviceSpeech(lastAssistantSpeech))setCharacterState("ready")});
 }
@@ -1151,6 +1163,7 @@ function bindVoiceControls(){
  speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";
  speaker.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;if(voiceEnabled)unlockVoiceAudio();speaker.classList.toggle("active",voiceEnabled);speaker.textContent=voiceEnabled?"🔊":"🔇";speaker.title=voiceEnabled?"صدای دستیار روشن":"صدای دستیار خاموش";if(!voiceEnabled){speechRun++;stopTinyAva();if(window.speechSynthesis)window.speechSynthesis.cancel();setCharacterState("ready")}else if(lastAssistantSpeech)speak(lastAssistantSpeech)});
  replay.addEventListener("click",()=>{unlockVoiceAudio();if(lastAssistantSpeech){voiceEnabled=true;speaker.classList.add("active");speaker.textContent="🔊";speak(lastAssistantSpeech)}});
+ checkVoiceStatus().then(()=>{if(!voiceConfigured)prewarmTinyAva()}).catch(()=>prewarmTinyAva());
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){mic.disabled=true;mic.title="ورودی صوتی در این مرورگر پشتیبانی نمی‌شود";return}
  mic.addEventListener("click",()=>{
@@ -1209,7 +1222,6 @@ async function start(force=false){
   if(!session){$("auth").classList.remove("hidden");$("app").classList.add("hidden");return}
   $("auth").classList.add("hidden");$("app").classList.remove("hidden");
   $("emailview").textContent=session.user?.email||"";
-  setTimeout(()=>prewarmTinyAva(),350);
   await load();
  })();
  startInProgress=run;
