@@ -596,6 +596,10 @@ body[data-page="overview"] #replayVoice,body[data-page="overview"] #voiceSetup{d
 body[data-page="overview"] .entity-composer{width:min(700px,calc(100vw - 42px))!important}
 body[data-page="overview"] .entity-composer .voice-btn{width:38px!important;height:38px!important;flex:0 0 38px!important}
 </style>
+<style id="cora-final-cleanup-v13">
+body[data-page="overview"] .entity-world:before{content:none!important;display:none!important}
+body[data-page="overview"] .entity-settings-trigger{outline:none!important}
+</style>
 </head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button type="submit" class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
@@ -636,7 +640,7 @@ async function call(action,extra={}){const session=(await sb.auth.getSession()).
 
 function bindEntitySettings(){
  if(document.getElementById("entitySettingsButton"))return;
- const button=document.createElement("button");button.id="entitySettingsButton";button.type="button";button.className="entity-settings-trigger";button.setAttribute("aria-label","تنظیمات و منوها");button.title="تنظیمات و منوها";button.textContent="⚙";
+ const button=document.createElement("button");button.id="entitySettingsButton";button.type="button";button.className="entity-settings-trigger";button.setAttribute("aria-label","تنظیمات و منوها");button.textContent="⚙";
  const drawer=document.createElement("aside");drawer.id="entitySettingsDrawer";drawer.className="entity-settings-drawer";drawer.hidden=true;
  drawer.innerHTML='<div class="entity-settings-backdrop" data-settings-close></div><section class="entity-settings-panel" role="dialog" aria-modal="true" aria-label="تنظیمات Iridiumplan"><header><div><small>IRIDIUMPLAN · CONTROL</small><h2>تنظیمات و منوها</h2></div><button type="button" data-settings-close aria-label="بستن">×</button></header><div class="entity-settings-scroll"><div class="entity-settings-section"><div class="entity-settings-label">بخش‌های نرم‌افزار</div><nav class="entity-settings-menu" id="entitySettingsMenu"></nav></div><div class="entity-settings-section"><div class="entity-settings-label">تنظیمات Cora</div><label class="entity-settings-toggle"><span>پاسخ صوتی</span><input id="settingsVoiceEnabled" type="checkbox" checked></label><label class="entity-settings-label" for="settingsVoice">صدای دستیار</label><select id="settingsVoice"><option value="mana">مانا</option><option value="parisa">پریسا</option></select><div class="entity-settings-actions"><button type="button" id="settingsPrepareVoice">آماده‌سازی موتور صدا</button><button type="button" id="settingsTestVoice">آزمایش صدا</button></div><p id="settingsVoiceInfo">مدل صوتی روی همین دستگاه ذخیره می‌شود؛ پس از دریافت اولیه، فایل‌ها دوباره از اینترنت دریافت نمی‌شوند.</p></div><div class="entity-settings-section"><div class="entity-settings-label">حساب کاربری</div><button type="button" id="settingsLogout" class="entity-settings-logout">خروج از حساب</button></div></div></section>';
  document.body.append(button,drawer);
