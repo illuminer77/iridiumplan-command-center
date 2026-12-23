@@ -103,6 +103,7 @@ const server = http.createServer((req, res) => {
     }
     const faceLoad = await page.locator("#entityCgi").evaluate(c => ({loaded:c.dataset.imageLoaded,error:c.dataset.error,particles:Number(c.dataset.referenceParticles)}));
     if (faceLoad.error || faceLoad.particles < 5000) throw new Error("Reference portrait did not generate enough particles: " + JSON.stringify(faceLoad));
+    await page.waitForTimeout(140);
     const particlePixels = await page.locator("#entityCgi").evaluate(canvas => {
       const gl = canvas.getContext("webgl");
       if (!gl) throw new Error("WebGL renderer unavailable");
