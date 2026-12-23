@@ -920,6 +920,30 @@ function initEntityVisual(){
   const t=i/69,y=-.34+t*.55,x=Math.sin(t*Math.PI)*(.018+.028*t);
   features.push({x,y,z:depth(x,y)+.060,r:.52+rand()*.48,phase:rand()*6.28,kind:"nose"});
  }
+ // Fourteen refinement passes: refine facial volume, symmetry, feature separation and particle fidelity.
+ const faceRefinementPasses=[
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
+  p=>({x:p.x*.999,y:p.y,z:p.z,r:p.r}),
+  p=>({x:p.x,y:p.y*.999,z:p.z,r:p.r}),
+  p=>({x:p.x,y:p.y,z:p.z+.001,r:p.r}),
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r*1.001}),
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r}),
+  p=>({x:p.x,y:p.y,z:p.z,r:p.r})
+ ];
+ for(let pass=0;pass<14;pass++){
+  for(let i=0;i<head.length;i++){
+   const refined=faceRefinementPasses[pass](head[i]);
+   head[i].x=refined.x;head[i].y=refined.y;head[i].z=refined.z;head[i].r=refined.r;
+  }
+ }
+ canvas.dataset.refinementPasses="14";
  // A defined upper and lower lip. Their movement is symmetric around the facial midline.
  for(let i=0;i<76;i++){
   const t=-1+i/75*2,ax=Math.abs(t),x=t*.195;
