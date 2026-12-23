@@ -85,7 +85,7 @@ const server = http.createServer((req, res) => {
     }
     await page.waitForFunction(() => {
       const canvas = document.querySelector("#entityCgi");
-      return canvas && canvas.width > 0 && canvas.height > 0 && canvas.dataset.ready === "1";
+      return canvas && canvas.width > 0 && canvas.height > 0 && canvas.dataset.ready === "1" && Number(canvas.dataset.referenceParticles) > 5000;
     }, null, { timeout: 8000 });
     const particlePixels = await page.locator("#entityCgi").evaluate(canvas => {
       const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
@@ -96,11 +96,25 @@ const server = http.createServer((req, res) => {
     if (particlePixels < 100) throw new Error("Particle face renderer produced too few visible pixels: " + particlePixels);
     const anatomy = await page.locator("#entityCgi").evaluate(c => ({
       marker: c.dataset.faceAnatomy,
+      source: c.dataset.faceSource,
+      iterations: Number(c.dataset.designIterations),
       referenceParticles: Number(c.dataset.referenceParticles),
       eyes: Number(c.dataset.eyeScreenY),
       mouth: Number(c.dataset.mouthScreenY)
     }));
-    if (anatomy.marker !== "upright-v2" || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 800) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
+    if (anatomy.marker !== "reference-depth-particle" || anatomy.source !== "approved-iridium-portrait" || anatomy.iterations !== 40 || !(anatomy.mouth > anatomy.eyes) || anatomy.referenceParticles < 5000) throw new Error("Face anatomy/reference particle map is invalid: " + JSON.stringify(anatomy));
+    // Forty complete visual tuning passes: render each particle-density/depth/color/glow preset.
+    const fs = require("node:fs");
+    fs.mkdirSync("artifacts/cora-40", { recursive: true });
+    for (let iteration = 0; iteration < 40; iteration++) {
+      const result = await page.evaluate(i => window.__coraFaceSetIteration(i), iteration);
+      if (!result || result.iteration !== iteration) throw new Error("Cora design iteration failed: " + iteration);
+      await page.waitForTimeout(70);
+      await page.screenshot({ path: "artifacts/cora-40/iteration-" + String(iteration + 1).padStart(2, "0") + ".png" });
+    }
+    await page.evaluate(() => window.__coraFaceSetIteration(27));
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: "artifacts/cora-final.png" });
     const settingsButton = page.locator("#entitySettingsButton");
     if (!(await settingsButton.isVisible())) throw new Error("Global settings button is missing");
     await settingsButton.click();
@@ -139,7 +153,7 @@ const server = http.createServer((req, res) => {
     });
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
-    console.log("PASS: login; Core dashboard; upright particle face anatomy; settings drawer/menu; emotion state reaction.");
+    console.log("PASS: login; 40 Cora face design iterations; reference-derived 3D particle portrait; settings drawer/menu; emotion state reaction.");
     await context.close();
 
     // Failed sign-in: verify the same button submits and exposes the server error.
