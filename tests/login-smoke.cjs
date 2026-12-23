@@ -97,7 +97,7 @@ const server = http.createServer((req, res) => {
       await page.waitForFunction(() => {
         const canvas = document.querySelector("#entityCgi");
         return canvas && canvas.width > 0 && canvas.height > 0 && canvas.dataset.ready === "1" &&
-          Number(canvas.dataset.referenceParticles) > 1200 && canvas.dataset.renderer === "depth-projected-3d-particles";
+          Number(canvas.dataset.referenceParticles) > 1200 && canvas.dataset.renderer === "depth-projected-3d-particles" && canvas.dataset.refinementPasses === "14";
       }, null, { timeout: 8000 });
     } catch (e) {
       console.error("CORA FACE DIAGNOSTICS", await page.locator("#entityCgi").evaluate(c => ({
@@ -110,7 +110,7 @@ const server = http.createServer((req, res) => {
       top:Number(c.dataset.faceTop),bottom:Number(c.dataset.faceBottom),centerX:Number(c.dataset.faceCenterX),
       width:innerWidth,height:innerHeight
     }));
-    if (!(faceFrame.top > 0 && faceFrame.bottom < faceFrame.height && Math.abs(faceFrame.centerX-faceFrame.width/2) < faceFrame.width*.03)) {
+    if (!(faceFrame.top >= faceFrame.height*.04 && faceFrame.bottom <= faceFrame.height*.96 && Math.abs(faceFrame.centerX-faceFrame.width/2) < faceFrame.width*.03)) {
       throw new Error("Cora full head is cropped or off-center: " + JSON.stringify(faceFrame));
     }
     const faceLoad = await page.locator("#entityCgi").evaluate(c => ({renderer:c.dataset.renderer,particles:Number(c.dataset.referenceParticles)}));
@@ -196,7 +196,7 @@ const server = http.createServer((req, res) => {
     await page.screenshot({ path: "artifacts/cora-android-tablet.png" });
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
-    console.log("PASS: login; reference-derived animated 3D particle portrait; pointer interaction; settings drawer/menu; emotion state reaction.");
+    console.log("PASS: login; full-framed 3D particle face; 14 refinement passes; pointer interaction; emotion reaction; face-only viewport layout.");
     await context.close();
 
     // Failed sign-in: verify the same button submits and exposes the server error.
