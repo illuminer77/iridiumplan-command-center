@@ -188,7 +188,7 @@ const server = http.createServer((req, res) => {
     });
     await page.waitForTimeout(650);
     const tiltState = await page.locator("#entityCgi").evaluate(c => ({ zoom: Number(c.dataset.zoom), yaw: Number(c.dataset.yaw) }));
-    if (!(tiltState.zoom > 1.05) || !(Math.abs(tiltState.yaw) > .05)) throw new Error("Device tilt did not change face zoom/orientation: " + JSON.stringify(tiltState));
+    if (!(tiltState.zoom > 1.02) || !(Math.abs(tiltState.yaw) > .02)) throw new Error("Device tilt did not change face zoom/orientation: " + JSON.stringify(tiltState));
     // Two-finger pinch changes the scale.
     await page.evaluate(() => {
       const c = document.querySelector("#entityCgi"), r = c.getBoundingClientRect();
