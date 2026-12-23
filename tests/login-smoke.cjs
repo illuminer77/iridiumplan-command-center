@@ -203,6 +203,20 @@ const server = http.createServer((req, res) => {
       const c = document.querySelector("#entityCgi");
       for (const id of [11,12]) c.dispatchEvent(new PointerEvent("pointerup", { pointerId: id, bubbles: true }));
     });
+    // Match the user's 800px-wide Android tablet viewport and verify the face keeps rendering.
+    await page.setViewportSize({ width: 800, height: 1333 });
+    await page.waitForTimeout(500);
+    const tabletState = await page.locator("#entityCgi").evaluate(c => ({
+      renderer:c.dataset.renderer, ready:c.dataset.ready,
+      width:c.width,height:c.height,frames:Number(c.dataset.renderedFrames),
+      particles:Number(c.dataset.referenceParticles),glError:Number(c.dataset.glError)
+    }));
+    if (tabletState.ready !== "1" || tabletState.width < 250 || tabletState.height < 400 ||
+        tabletState.frames < 2 || tabletState.particles < 1200 || tabletState.glError !== 0 ||
+        tabletState.renderer !== "webgl-particles") {
+      throw new Error("Android tablet viewport face rendering failed: " + JSON.stringify(tabletState));
+    }
+    await page.screenshot({ path: "artifacts/cora-android-tablet.png" });
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
     if (errors.length) throw new Error("Browser JS errors: " + errors.join(" | "));
     console.log("PASS: login; 40 Cora face design iterations; reference-derived 3D particle portrait; settings drawer/menu; emotion state reaction.");
