@@ -109,7 +109,7 @@ function initEntityVisual(){
   const talking=state==="speaking",openTarget=talking?.012+voice*.24+(voice>.04?Math.abs(Math.sin(now*.013))*.018:0):state==="listening"?.006:0;
   mouthOpen=mix(mouthOpen,openTarget,.30);const smileTarget=emotion==="joy"?.13:emotion==="empathy"?.055:emotion==="sad"?-.08:0;smile=mix(smile,smileTarget,.06);
   const cx=w*.5,cy=h*.46,scale=Math.min(w/1.82,h/2.16)*1.02*zoom;
-  canvas.dataset.eyeScreenY=(cy-.13*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.355*scale).toFixed(2);
+  canvas.dataset.eyeScreenY=(cy-.13*scale).toFixed(2);canvas.dataset.mouthScreenY=(cy+.355*scale).toFixed(2);canvas.dataset.mouthOpen=mouthOpen.toFixed(3);
   canvas.dataset.faceAnatomy="reference-depth-webgl";canvas.dataset.emotion=emotion;canvas.dataset.yaw=yaw.toFixed(3);canvas.dataset.zoom=zoom.toFixed(3);
   gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   gl.uniform2f(locations.uResolution,w,h);gl.uniform1f(locations.uScale,scale);gl.uniform1f(locations.uDpr,dpr);
