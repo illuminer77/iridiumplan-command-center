@@ -971,9 +971,9 @@ function stopTinyAva(){
 }
 
 let tinyAvaWarmupStarted=false;
-function prewarmTinyAva(){
+async function prewarmTinyAva(){
  if(tinyAvaWarmupStarted)return;tinyAvaWarmupStarted=true;
- try{if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+ try{if(navigator.storage?.persist)await navigator.storage.persist()}catch(e){}
  tinyAvaLoad();
 }
 function tinyAvaLoad(){
@@ -1088,8 +1088,8 @@ async function start(force=false){
   if(!session){$("auth").classList.remove("hidden");$("app").classList.add("hidden");return}
   $("auth").classList.add("hidden");$("app").classList.remove("hidden");
   $("emailview").textContent=session.user?.email||"";
+  setTimeout(()=>prewarmTinyAva(),350);
   await load();
-  setTimeout(()=>prewarmTinyAva(),1100);
  })();
  startInProgress=run;
  try{return await run}finally{if(startInProgress===run)startInProgress=null}
