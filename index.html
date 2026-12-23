@@ -383,7 +383,92 @@ body[data-page="overview"] .entity-world *::after{
 body[data-page="overview"] .entity-cgi{
  transform:none!important;filter:none!important;backface-visibility:visible!important;contain:layout paint!important;
 }
-</style><style id="iridium-observer-face">.entity-portrait{overflow:visible!important;isolation:isolate}.entity-cgi{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:4!important;pointer-events:auto!important;touch-action:pan-y!important;cursor:crosshair}.entity-halo,.entity-scan{pointer-events:none!important}.entity-core{perspective:900px}.entity-identity{position:relative;z-index:7}.entity-core:has(.entity-cgi){--face-active:1}</style></head><body>
+</style><style id="iridium-observer-face">.entity-portrait{overflow:visible!important;isolation:isolate}.entity-cgi{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:4!important;pointer-events:auto!important;touch-action:pan-y!important;cursor:crosshair}.entity-halo,.entity-scan{pointer-events:none!important}.entity-core{perspective:900px}.entity-identity{position:relative;z-index:7}.entity-core:has(.entity-cgi){--face-active:1}</style>
+<style id="iridium-entity-rebuild">
+/* Full-screen entity experience: remove the conventional website shell. */
+html,body{width:100%;height:100%;min-height:100%;margin:0;overflow:hidden;background:#03050c!important}
+body{background:radial-gradient(ellipse at 50% 46%,#101b31 0%,#070b17 43%,#02040a 78%)!important}
+#app.shell{display:block!important;width:100vw;height:100dvh;min-height:100dvh;overflow:hidden;background:transparent}
+#app .side,#app .top{display:none!important}
+#app .main{width:100%;height:100dvh;min-height:0;padding:0!important;overflow:hidden}
+#app .content{width:100%;height:100dvh;max-width:none;margin:0;padding:0!important;overflow:hidden}
+body[data-page="overview"] .entity-world{position:relative;width:100vw;height:100dvh;min-height:0;max-width:none;margin:0;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 44%,#15223b88 0%,transparent 48%)}
+body[data-page="overview"] .entity-world:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 48%,#162b4c22,transparent 58%);z-index:-1}
+body[data-page="overview"] .entity-head{position:absolute;top:0;left:0;right:0;height:68px;padding:0 clamp(18px,4vw,54px);z-index:20;pointer-events:none}
+body[data-page="overview"] .entity-brand{font-size:12px;letter-spacing:.34em;color:#dce9ff}
+body[data-page="overview"] .entity-brand span{color:#7fe4ff}
+body[data-page="overview"] .entity-online{font-size:8px;letter-spacing:.2em;color:#8296b4}
+body[data-page="overview"] .entity-stage{position:absolute;inset:0;height:100%;min-height:0;display:grid;place-items:center}
+body[data-page="overview"] .entity-ring{width:min(82vmin,900px);top:47%;opacity:.48;border-color:#76b9ff19;box-shadow:0 0 90px #3e8bff0b,inset 0 0 80px #8c9fff08}
+body[data-page="overview"] .entity-ring.r2{width:min(96vmin,1080px);opacity:.28}
+body[data-page="overview"] .entity-core{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(60vw,660px);height:min(78vh,760px);min-width:0;min-height:0;margin:0;filter:drop-shadow(0 25px 80px #000b);z-index:4}
+body[data-page="overview"] .entity-portrait{width:100%;height:100%;background:transparent!important;overflow:visible!important}
+body[data-page="overview"] .entity-cgi{inset:-4% -4%!important;width:108%!important;height:108%!important;filter:drop-shadow(0 0 28px #72caff55)!important;touch-action:none!important;cursor:grab}
+body[data-page="overview"] .entity-cgi:active{cursor:grabbing}
+body[data-page="overview"] .entity-halo,body[data-page="overview"] .entity-scan,body[data-page="overview"] .entity-portrait:before{display:none!important}
+body[data-page="overview"] .entity-aura{inset:-8% -18%;background:radial-gradient(ellipse,#4c9aff28 0%,#6b63d012 38%,transparent 70%);filter:blur(34px)}
+body[data-page="overview"] .entity-presence{top:2%;font-size:8px;letter-spacing:.28em;color:#a6badb}
+body[data-page="overview"] .entity-identity{bottom:-2%;color:#e4edff}
+body[data-page="overview"] .entity-copy{top:auto;right:clamp(18px,5vw,76px);bottom:clamp(155px,22vh,230px);width:min(260px,28vw);text-align:right}
+body[data-page="overview"] .entity-copy h2{font-size:clamp(22px,2.4vw,34px);font-weight:400;line-height:1.35;color:#e8f1ff}
+body[data-page="overview"] .entity-copy p{font-size:11px;color:#91a5c4}
+body[data-page="overview"] .entity-copy .entity-status{border-color:#9bbce522;color:#8da7c9}
+body[data-page="overview"] .entity-facts{top:30%;left:clamp(18px,5vw,76px);width:170px}
+body[data-page="overview"] .entity-fact{margin-bottom:26px}
+body[data-page="overview"] .entity-fact strong{font-size:22px;color:#e7f2ff}
+body[data-page="overview"] .entity-fact small{font-size:7px;letter-spacing:.16em}
+body[data-page="overview"] .entity-lower{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);width:min(660px,66vw);max-width:none;display:block;margin:0;z-index:10}
+body[data-page="overview"] .entity-lower .entity-data{display:none!important}
+body[data-page="overview"] .entity-chat{height:auto;max-height:90px;min-height:0;overflow:auto;border:0;background:linear-gradient(180deg,transparent,#050a16aa);text-align:center;padding:8px 18px;font-size:12px;color:#dbe9ff}
+body[data-page="overview"] .entity-chat .msg{font-size:12px;text-align:center}
+body[data-page="overview"] .entity-composer{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(680px,calc(100vw - 32px));max-width:680px;margin:0;background:#0a1220c9;border:1px solid #8ebce733;box-shadow:0 12px 70px #0009,0 0 35px #60b8ff0b;backdrop-filter:blur(24px)}
+body[data-page="overview"] .entity-composer textarea{font-size:13px;min-height:38px}
+body[data-page="overview"] .entity-composer .voice-btn{background:#101d31;border-color:#84bfff2b;color:#b9d8ff}
+body[data-page="overview"] .entity-composer .voice-btn.active{background:#1b3654;color:#e5f5ff;box-shadow:0 0 18px #56bfff22}
+body[data-page="overview"] .entity-composer #send{background:linear-gradient(135deg,#d9f4ff,#70baff);color:#071321}
+body[data-page="overview"] .entity-extra{display:none!important}
+body[data-page="overview"] .entity-world *,body[data-page="overview"] .entity-world *:before,body[data-page="overview"] .entity-world *:after{animation-play-state:running!important}
+body[data-page="overview"] .entity-world{animation:none!important}
+#auth{width:100vw;height:100dvh;min-height:100dvh;background:radial-gradient(ellipse at 50% 40%,#13223b,#03050c 68%)}
+#auth .authbox{width:min(410px,calc(100vw - 36px));padding:34px;background:#080e1bdc;border:1px solid #7bbdff2d;border-radius:20px;box-shadow:0 25px 100px #000b,0 0 60px #367fff12;backdrop-filter:blur(24px)}
+#auth .authbox h1{font-size:23px;font-weight:500;color:#e9f4ff}
+#auth .authbox p{font-size:12px;color:#93a9c7}
+#auth .field input{background:#050a14;border:1px solid #6c9bc52e;border-radius:10px}
+#auth .btn.primary{background:linear-gradient(110deg,#3b86bd,#5667d5);border-radius:10px}
+@media(max-width:800px){
+ body[data-page="overview"] .entity-core{width:min(96vw,580px);height:min(68vh,620px);top:43%}
+ body[data-page="overview"] .entity-copy{right:18px;bottom:auto;top:76px;width:135px}
+ body[data-page="overview"] .entity-copy h2{font-size:18px;margin:5px 0}
+ body[data-page="overview"] .entity-copy p{display:none}
+ body[data-page="overview"] .entity-copy .entity-status{display:none}
+ body[data-page="overview"] .entity-facts{left:15px;top:auto;bottom:145px;width:105px}
+ body[data-page="overview"] .entity-fact{gap:5px;margin-bottom:12px}
+ body[data-page="overview"] .entity-fact strong{font-size:15px}
+ body[data-page="overview"] .entity-fact small{font-size:6px}
+ body[data-page="overview"] .entity-ring{width:92vw;top:44%}
+ body[data-page="overview"] .entity-ring.r2{width:110vw}
+ body[data-page="overview"] .entity-lower{bottom:94px;width:calc(100vw - 30px)}
+ body[data-page="overview"] .entity-chat{max-height:64px;font-size:11px}
+ body[data-page="overview"] .entity-composer{bottom:14px;width:calc(100vw - 24px);gap:5px;padding:6px 8px}
+ body[data-page="overview"] .entity-composer .voice-btn{width:34px;height:34px;flex-basis:34px}
+ body[data-page="overview"] .entity-composer #send{width:38px;height:38px}
+ body[data-page="overview"] .entity-head{height:54px}
+}
+@media(max-width:420px){
+ body[data-page="overview"] .entity-core{width:100vw;height:62vh;top:42%}
+ body[data-page="overview"] .entity-copy{top:63px}
+ body[data-page="overview"] .entity-facts{bottom:140px}
+ body[data-page="overview"] .entity-presence{top:1%;font-size:7px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ body[data-page="overview"] .entity-core{width:min(54vw,540px);height:92vh;top:45%}
+ body[data-page="overview"] .entity-copy{right:24px;bottom:80px;top:auto}
+ body[data-page="overview"] .entity-facts{left:24px;top:25%;bottom:auto}
+ body[data-page="overview"] .entity-lower{bottom:74px;width:42vw;left:50%}
+ body[data-page="overview"] .entity-composer{bottom:10px;width:50vw}
+}
+</style>
+</head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button type="submit" class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
 <button class="active" data-page="overview"><span class="ico">◫</span><span class="txt">داشبورد اصلی</span></button>
@@ -561,8 +646,8 @@ function bindCoraStudio(){
 function initEntityVisual(){
  const canvas=document.getElementById("entityCgi");if(!canvas||canvas.dataset.ready==="1")return;
  const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!ctx)return;canvas.dataset.ready="1";
- const host=canvas.parentElement||canvas,compact=matchMedia("(max-width:900px)").matches,head=[],features=[],nodes=[],links=[];
- let w=1,h=1,dpr=1,raf=0,observer,last=0,yaw=0,tyaw=0,pitch=0,tpitch=0,rotation=0,pulse=0,blink=0,lastBlink=0,gaze={x:0,y:0,inside:false},mouth={open:0,smile:0};
+ const host=canvas.parentElement||canvas,compact=matchMedia("(max-width:900px)").matches,head=[],features=[],nodes=[],links=[],pointers=new Map();
+ let w=1,h=1,dpr=1,raf=0,observer,last=0,yaw=0,tyaw=0,pitch=0,tpitch=0,rotation=0,pulse=0,blink=0,lastBlink=0,gaze={x:0,y:0,inside:false},mouth={open:0,smile:0},deviceZoom=1,targetZoom=1;
  const palettes={neutral:{a:[194,224,255],b:[91,150,255]},joy:{a:[255,221,174],b:[105,225,255]},sad:{a:[137,171,255],b:[113,121,236]},empathy:{a:[210,190,255],b:[119,198,255]},anger:{a:[255,137,153],b:[255,181,119]},surprise:{a:[230,207,255],b:[113,225,255]},focus:{a:[139,238,229],b:[108,158,255]}};let pal={a:[194,224,255],b:[91,150,255]};
  const rand=(()=>{let q=732119;return()=>{q=(q*1664525+1013904223)>>>0;return q/4294967296}})(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,gauss=(x,y,cx,cy,sx,sy)=>Math.exp(-1.7*(((x-cx)/sx)**2+((y-cy)/sy)**2));
  const widthAt=y=>.57+.20*Math.sqrt(Math.max(0,1-Math.pow((y+.20)/1.02,2)))-.09*Math.max(0,y+.05);
@@ -577,13 +662,16 @@ function initEntityVisual(){
  for(let i=0;i<nodes.length;i++){const near=[];for(let j=i+1;j<nodes.length;j++){const p=nodes[i],q=nodes[j],dx=p.x-q.x,dy=p.y-q.y,dz=p.z-q.z,d=dx*dx+dy*dy+dz*dz;if(d<.028)near.push({j,d})}near.sort((a,b)=>a.d-b.d);for(const q of near.slice(0,2))if(rand()<.82)links.push([i,q.j])}
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(compact?1.35:1.65,devicePixelRatio||1);const pw=Math.round(w*dpr),ph=Math.round(h*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}}
  const project=(p,cx,cy,scale)=>{const a=yaw+rotation,x=p.x*Math.cos(a)-p.z*Math.sin(a),z=p.x*Math.sin(a)+p.z*Math.cos(a),pers=2.8/(2.8+z*.18);return{x:cx+x*scale*pers,y:cy-(p.y+pitch)*scale*pers,z,size:p.r*pers}},dot=(x,y,r,alpha,color)=>{ctx.fillStyle="rgba("+color[0]+","+color[1]+","+color[2]+","+alpha+")";ctx.beginPath();ctx.arc(x,y,Math.max(.35,r),0,Math.PI*2);ctx.fill()};
- function pointerMove(e){const r=canvas.getBoundingClientRect();gaze.x=(e.clientX-r.left)/r.width*2-1;gaze.y=(e.clientY-r.top)/r.height*2-1;gaze.inside=true;tyaw=clamp(gaze.x*.13,-.13,.13);tpitch=clamp(gaze.y*.08,-.08,.08)}
- function pointerLeave(){gaze.inside=false;tyaw=tpitch=0}
- function pointerDown(e){pointerMove(e);pulse=1;canvas.dataset.touchX=gaze.x;canvas.dataset.touchY=gaze.y;setCharacterState("listening","لمس تو را حس کردم");setTimeout(()=>{if(document.body.dataset.characterState==="listening")setCharacterState("ready")},650)}
- canvas.addEventListener("pointermove",pointerMove,{passive:true});canvas.addEventListener("pointerleave",pointerLeave,{passive:true});canvas.addEventListener("pointerdown",pointerDown,{passive:true});
+ function pointerMove(e){const r=canvas.getBoundingClientRect();gaze.x=(e.clientX-r.left)/r.width*2-1;gaze.y=(e.clientY-r.top)/r.height*2-1;gaze.inside=true;tyaw=clamp(gaze.x*.48,-.48,.48);tpitch=clamp(gaze.y*.24,-.24,.24);if(pointers.size>1){const pts=[...pointers.values()];targetZoom=clamp(1+Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)/Math.max(1,Math.min(w,h))*.85,.82,1.48)}}
+ function pointerLeave(e){if(e&&pointers.has(e.pointerId))return;gaze.inside=false;tyaw=tpitch=0;targetZoom=1}
+ function pointerDown(e){pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pointerMove(e);pulse=1;canvas.dataset.touchX=gaze.x;canvas.dataset.touchY=gaze.y;setCharacterState("listening","لمس تو را حس کردم");setTimeout(()=>{if(document.body.dataset.characterState==="listening")setCharacterState("ready")},650)}
+ function pointerUp(e){pointers.delete(e.pointerId);if(pointers.size<2)targetZoom=1;if(!pointers.size)pointerLeave()}
+ canvas.addEventListener("pointerdown",pointerDown,{passive:true});canvas.addEventListener("pointermove",e=>{if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pointerMove(e)},{passive:true});canvas.addEventListener("pointerup",pointerUp,{passive:true});canvas.addEventListener("pointercancel",pointerUp,{passive:true});canvas.addEventListener("pointerleave",pointerLeave,{passive:true});
+ let orientationBeta=0,orientationGamma=0;function onDeviceOrientation(e){if(typeof e.beta!=="number"||typeof e.gamma!=="number")return;orientationBeta=e.beta;orientationGamma=e.gamma;const landscape=Math.abs(innerWidth)>Math.abs(innerHeight);tyaw=clamp((orientationGamma/90)*.55,-.55,.55);tpitch=clamp(((orientationBeta-(landscape?0:45))/90)*.28,-.25,.25);targetZoom=clamp(1+Math.sin(orientationBeta*Math.PI/180)*.10,.88,1.12)}
+ window.addEventListener("deviceorientation",onDeviceOrientation,{passive:true});
  function draw(now){if(!canvas.isConnected){cancelAnimationFrame(raf);observer?.disconnect();return}raf=requestAnimationFrame(draw);if(document.hidden||now-last<16)return;last=now;resize();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const cx=w*.5,scale=Math.min(w*.62,h*.48),cy=h*.43,state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening",target=palettes[emotion]||palettes.neutral;
-  pal.a=pal.a.map((v,i)=>mix(v,target.a[i],.09));pal.b=pal.b.map((v,i)=>mix(v,target.b[i],.09));yaw+=(tyaw-yaw)*(gaze.inside?.12:.05);pitch+=(tpitch-pitch)*.08;rotation+=.00010;pulse*=.91;
+  const cx=w*.5,baseScale=Math.min(w*.62,h*.48),scale=baseScale*deviceZoom,cy=h*.43,state=document.body.dataset.characterState||"ready",emotion=document.body.dataset.characterEmotion||"neutral",speaking=state==="speaking",listening=state==="listening",target=palettes[emotion]||palettes.neutral;
+  deviceZoom=mix(deviceZoom,targetZoom,.075);pal.a=pal.a.map((v,i)=>mix(v,target.a[i],.09));pal.b=pal.b.map((v,i)=>mix(v,target.b[i],.09));yaw+=(tyaw-yaw)*(gaze.inside?.12:.055);pitch+=(tpitch-pitch)*.09;rotation+=.00022;pulse*=.91;
   if(now-lastBlink>4100+Math.sin(now*.0007)*500){blink=1;lastBlink=now}blink=Math.max(0,blink-.14);const smile=emotion==="joy"?.18:emotion==="sad"?-.16:emotion==="empathy"?.07:0;mouth.smile=mix(mouth.smile,smile,.09);
   let audio=clamp(Number(window.__iridiumVoiceLevel)||0,0,1);if(window.__iridiumVoiceAnalyser&&window.__iridiumVoiceBuffer){const an=window.__iridiumVoiceAnalyser,d=window.__iridiumVoiceBuffer;an.getByteTimeDomainData(d);let sum=0;for(let i=0;i<d.length;i++){const v=(d[i]-128)/128;sum+=v*v}audio=clamp(Math.sqrt(sum/d.length)*4.2,0,1);window.__iridiumVoiceLevel=audio}mouth.open=mix(mouth.open,speaking?.018+audio*.15+(audio>.04?Math.sin(now*.022)*.012:0):listening?.015:0,.38);
   const aura=ctx.createRadialGradient(cx,cy,scale*.06,cx,cy,scale*1.06);aura.addColorStop(0,"rgba("+pal.a.join(",")+",.09)");aura.addColorStop(.55,"rgba("+pal.b.join(",")+",.04)");aura.addColorStop(1,"rgba(4,7,20,0)");ctx.fillStyle=aura;ctx.fillRect(0,0,w,h);
