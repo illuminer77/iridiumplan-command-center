@@ -119,7 +119,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const projectId = typeof body.project_id === "string" ? body.project_id.trim() : "";
-    const [historyResult, memoryResult, agentMemoryResult, projectMemoryResult, providerResult] = await Promise.all([
+    const [historyResult, memoryResult, privateAgentMemoryResult, sharedAgentMemoryResult, projectMemoryResult, providerResult] = await Promise.all([
       supabase.from("agent_messages")
         .select("actor_type,content")
         .eq("conversation_id", conversationId)
@@ -132,8 +132,13 @@ Deno.serve(async (req: Request) => {
         .limit(18),
       secretClient
         ? secretClient.from("iridium_agent_memory").select("title,content,category,visibility")
-            .eq("owner_id", authData.user.id).eq("agent_code", agentCode)
+            .eq("owner_id", authData.user.id).eq("agent_code", agentCode).eq("visibility", "private")
             .order("updated_at", { ascending: false }).limit(12)
+        : Promise.resolve({ data: [], error: null }),
+      secretClient
+        ? secretClient.from("iridium_agent_memory").select("title,content,category,visibility")
+            .eq("owner_id", authData.user.id).eq("visibility", "shared")
+            .order("updated_at", { ascending: false }).limit(18)
         : Promise.resolve({ data: [], error: null }),
       secretClient && projectId
         ? secretClient.from("iridium_project_memory").select("title,content,category,verified")
@@ -147,12 +152,14 @@ Deno.serve(async (req: Request) => {
     ]);
     const { data: history, error: historyError } = historyResult;
     const { data: memory, error: memoryError } = memoryResult;
-    const { data: agentMemory, error: agentMemoryError } = agentMemoryResult;
+    const { data: privateAgentMemory, error: privateAgentMemoryError } = privateAgentMemoryResult;
+    const { data: sharedAgentMemory, error: sharedAgentMemoryError } = sharedAgentMemoryResult;
+    const agentMemory = [...(privateAgentMemory ?? []), ...(sharedAgentMemory ?? [])];
     const { data: projectMemory, error: projectMemoryError } = projectMemoryResult;
     const { data: providers, error: providerError } = providerResult;
     if (historyError) return reply({ error: "Could not load shared conversation history" }, 500);
     if (memoryError) return reply({ error: "Could not load approved shared memory" }, 500);
-    if (agentMemoryError) return reply({ error: "Could not load the active agent memory" }, 500);
+    if (privateAgentMemoryError || sharedAgentMemoryError) return reply({ error: "Could not load the active agent memory" }, 500);
     if (projectMemoryError) return reply({ error: "Could not load project memory" }, 500);
     if (providerError) return reply({ error: "Could not load provider routing configuration" }, 500);
 
