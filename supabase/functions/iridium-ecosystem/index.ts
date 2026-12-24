@@ -76,7 +76,15 @@ Deno.serve(async (req: Request) => {
         agent_memory: agentMemory.data ?? [], account: acct,
         transactions: transactions.data ?? [], audit: auditEvents.data ?? [],
         providers: (providers.data ?? []).map((p: any) => ({
-          ...p, config: { ...p.config, api_key: undefined, secret: undefined },
+          provider_code: p.provider_code, display_name: p.display_name, base_url: p.base_url,
+          priority: p.priority, is_enabled: p.is_enabled, status: p.status,
+          config: {
+            default_model: p.config?.default_model ?? null,
+            api_format: p.config?.api_format ?? null,
+            endpoint_path: p.config?.endpoint_path ?? null,
+            http_method: p.config?.http_method ?? null,
+            response_type: p.config?.response_type ?? null,
+          },
         })),
       });
     }
