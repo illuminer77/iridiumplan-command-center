@@ -4,7 +4,17 @@ on:
     branches: [main]
     paths:
       - "index.html"
-      - "tests/login-smoke.cjs"
+      - "iridium-ecosystem.js"
+      - "supabase/**"
+      - "tests/**"
+      - "cora-face.js"
+      - ".github/workflows/login-smoke.yml"
+  pull_request:
+    paths:
+      - "index.html"
+      - "iridium-ecosystem.js"
+      - "supabase/**"
+      - "tests/**"
       - "cora-face.js"
       - ".github/workflows/login-smoke.yml"
   workflow_dispatch:
@@ -24,6 +34,8 @@ jobs:
           key: playwright-${{ runner.os }}-chromium-v1
       - run: npm install --no-save playwright
       - run: npx playwright install chromium
+      - run: node --check iridium-ecosystem.js
+      - run: node tests/ecosystem-static.cjs
       - run: node tests/login-smoke.cjs
       - uses: actions/upload-artifact@v4
         if: always()
