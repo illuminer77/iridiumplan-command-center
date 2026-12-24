@@ -105,7 +105,7 @@ create or replace function public.iridium_ird77_apply_transaction(
   p_metadata jsonb default '{}'::jsonb
 ) returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
@@ -115,6 +115,7 @@ declare
   v_tx public.ird77_transactions%rowtype;
 begin
   if p_owner_id is null or p_created_by is null then raise exception 'OWNER_REQUIRED'; end if;
+  if p_created_by <> p_owner_id then raise exception 'CREATOR_MUST_MATCH_OWNER'; end if;
   if p_amount is null or p_amount <= 0 then raise exception 'AMOUNT_MUST_BE_POSITIVE'; end if;
   if p_direction not in ('credit','debit') then raise exception 'INVALID_DIRECTION'; end if;
   if coalesce(length(trim(p_reason)),0) = 0 or coalesce(length(trim(p_idempotency_key)),0) = 0 then raise exception 'REASON_AND_IDEMPOTENCY_REQUIRED'; end if;
