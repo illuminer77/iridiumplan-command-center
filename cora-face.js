@@ -19,7 +19,7 @@
   let runtimePromise = null, renderer = null, scene = null, camera = null, root = null;
   let faceMeshes = [], morphMaps = [], sourceMeshes = [], particleGroups = [], particleMaterial = null, particleCount = 0, aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
-  let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null;
+  let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null, mouthSeal = null, mouthLine = null;
   let initialized = false, modelReady = false, destroyed = false, visible = true;
   let lastFrame = 0, startTime = 0, blinkAt = 0, blinkStart = -1, blink = 0;
   let voice = 0, voiceSmooth = 0, mouth = 0, mouthSmooth = 0;
@@ -132,6 +132,7 @@
       const eyeMesh = root.getObjectByName(side === "Left" ? "mesh_0" : "mesh_1");
       const eyeGroup = root.getObjectByName(side === "Left" ? "grp_eyeLeft" : "grp_eyeRight");
       if (!eyeMesh || !eyeGroup) continue;
+      eyeGroup.scale.multiplyScalar(0.72);
       eyeMesh.updateWorldMatrix(true, false);
       eyeGroup.updateWorldMatrix(true, false);
       const bounds = new THREE.Box3().setFromObject(eyeMesh);
@@ -169,6 +170,45 @@
     rightEyeGroup = root.getObjectByName("grp_eyeRight");
     if (leftEyeGroup) leftEyeBase = leftEyeGroup.rotation.clone();
     if (rightEyeGroup) rightEyeBase = rightEyeGroup.rotation.clone();
+  }
+
+  function buildMouth() {
+    const head = root.getObjectByName("mesh_2");
+    if (!head) return;
+    head.geometry.computeBoundingBox();
+    const bounds = head.geometry.boundingBox;
+    const size = bounds.getSize(new THREE.Vector3());
+    const mouthY = bounds.min.y + size.y * 0.27;
+    const position = head.geometry.attributes.position;
+    let mouthZ = -Infinity;
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+      if (Math.abs(x) < size.x * 0.10 && Math.abs(y - mouthY) < size.y * 0.055) mouthZ = Math.max(mouthZ, z);
+    }
+    if (!Number.isFinite(mouthZ)) mouthZ = bounds.max.z * 0.72;
+    const width = size.y * 0.078;
+    mouthSeal = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 32, 20),
+      new THREE.MeshStandardMaterial({ color: 0xe8c0b0, roughness: 0.72, transparent: true, opacity: 0.96, depthWrite: false })
+    );
+    mouthSeal.name = "cora-mouth-seal";
+    mouthSeal.scale.set(width, size.y * 0.027, size.y * 0.009);
+    mouthSeal.position.set(0, mouthY, mouthZ + size.y * 0.008);
+    head.add(mouthSeal);
+
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-width * 0.82, mouthY, mouthZ + size.y * 0.022),
+      new THREE.Vector3(-width * 0.42, mouthY - size.y * 0.004, mouthZ + size.y * 0.023),
+      new THREE.Vector3(0, mouthY, mouthZ + size.y * 0.024),
+      new THREE.Vector3(width * 0.42, mouthY - size.y * 0.004, mouthZ + size.y * 0.023),
+      new THREE.Vector3(width * 0.82, mouthY, mouthZ + size.y * 0.022)
+    ]);
+    mouthLine = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 24, size.y * 0.0035, 6, false),
+      new THREE.MeshBasicMaterial({ color: 0x8e5158, transparent: true, opacity: 0.92, depthWrite: false })
+    );
+    mouthLine.name = "cora-mouth-line";
+    head.add(mouthLine);
   }
 
   function makeParticleMaterial() {
@@ -254,6 +294,7 @@
     const irisColor = new THREE.Color(0x604332);
     const pupilColor = new THREE.Color(0x100c0b);
     const highlightColor = new THREE.Color(0xfff7e8);
+    const lipColor = new THREE.Color(0x8e5158);
 
     for (let i = 0; i < count; i++) {
       const pick = random() * totalArea;
@@ -279,6 +320,7 @@
       else if (mode === "iris") color = irisColor.clone();
       else if (mode === "pupil") color = pupilColor.clone();
       else if (mode === "highlight") color = highlightColor.clone();
+      else if (mode === "lip") color = lipColor.clone();
       else {
         color = skin.clone();
         const x = Math.abs(p.x), y = p.y, z = p.z;
@@ -324,6 +366,8 @@
       else if (mesh.name.indexOf("cora-iris-") === 0) { mode = "iris"; count = 520; }
       else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 240; }
       else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 80; }
+      else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 420; }
+      else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 280; }
       else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = mesh.name === "cora-hair-cap" ? 2500 : 500; }
       else if (mesh.name === "mesh_2") { mode = "skin"; count = 30000; }
       createSurfaceParticles(mesh, count, mode);
@@ -458,7 +502,7 @@
               else if (node.name === "mesh_3") tuned.color.multiply(new THREE.Color(0xffe9ce));
             }
             tuned.transparent = true;
-            tuned.opacity = node.name === "mesh_2" ? 0.34 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.82 : node.name === "mesh_3" ? 0.62 : node.name.indexOf("cora-iris-") === 0 || node.name.indexOf("cora-pupil-") === 0 || node.name.indexOf("cora-eye-highlight-") === 0 ? 0.9 : 0.08;
+            tuned.opacity = node.name === "mesh_2" ? 0.34 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.82 : node.name === "mesh_3" ? 0.62 : node.name.indexOf("cora-iris-") === 0 || node.name.indexOf("cora-pupil-") === 0 || node.name.indexOf("cora-eye-highlight-") === 0 ? 0.9 : node.name === "cora-mouth-seal" || node.name === "cora-mouth-line" ? 0.96 : 0.08;
             tuned.depthWrite = false;
             tuned.depthTest = false;
             tuned.needsUpdate = true;
@@ -472,6 +516,7 @@
         }
         scene.add(root);
         buildEyes();
+        buildMouth();
         buildParticleRig();
         const distance = Math.max(size.y * 1.82, size.z * 1.70, 3.9);
         camera.position.set(0, size.y * 0.015, distance);
@@ -555,6 +600,8 @@
     setMorph("mouthPress_L", open < 0.12 ? 0.62 : 0);
     setMorph("mouthPress_R", open < 0.12 ? 0.62 : 0);
     setMorph("mouthRollLower", open < 0.12 ? 0.18 : 0);
+    if (mouthSeal) mouthSeal.visible = open < 0.16;
+    if (mouthLine) mouthLine.visible = open < 0.16;
     setMorph("eyeBlink_L", blink);
     setMorph("eyeBlink_R", blink);
     setMorph("eyeLookOut_L", Math.max(0, gazeX) * 0.32);
