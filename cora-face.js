@@ -140,7 +140,10 @@
       const wave = Math.sin(time * 0.00075 + p.phase) * 0.34 * motion;
       let localX = p.x + wave + pointerX * (p.eyeZone ? 2.4 : 0.55) * p.depth;
       let localY = p.y + Math.cos(time * 0.00062 + p.phase) * 0.28 * motion + pointerY * (p.eyeZone ? 1.8 : 0.45);
-      if (p.eyeZone) localY += blink * scale * 2.1;
+      if (p.eyeZone) {
+        const eyeCenter = CROP.height * 0.435 - CROP.height / 2;
+        localY = eyeCenter + (localY - eyeCenter) * (1 - blink * 0.78);
+      }
       if (p.mouthZone) localY += mouth * scale * 4.4;
       const perspective = 1 + (localX / CROP.width) * pointerX * 0.018;
       const x = originX + (localX + CROP.width / 2) * scale * perspective;
@@ -153,7 +156,6 @@
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
-    ctx.restore?.();
     frameCount++;
     canvas.dataset.ready = "1";
     canvas.dataset.renderer = "source-sampled-2d-particles";
@@ -213,7 +215,14 @@
   }
 
   function mount(targetHost) {
-    if (destroyed) return false;
+    if (!destroyed && host && canvas && image) return true;
+    if (destroyed) {
+      destroyed = false;
+      ready = false;
+      points = [];
+      frameCount = 0;
+      lastFrame = 0;
+    }
     host = targetHost || document.querySelector(".portrait-stage");
     if (!host) return false;
     canvas = document.getElementById("entityCgi");
@@ -233,7 +242,9 @@
     }
     image = new Image();
     image.decoding = "async";
+    nextBlink = performance.now() + 1200;
     image.onload = function () {
+      if (destroyed) return;
       try {
         buildPointCloud();
         ready = true;
@@ -246,6 +257,7 @@
       }
     };
     image.onerror = function () {
+      if (destroyed) return;
       setFallback(true);
       if (fallback) fallback.alt = "تصویر جایگزین Cora در دسترس نیست";
     };
@@ -305,6 +317,10 @@
     ready = false;
     if (canvas) canvas.dataset.ready = "0";
     setFallback(true);
+    image = null;
+    ctx = null;
+    host = null;
+    mediaQuery = null;
   }
 
   window.CoraFace = { mount, setEmotion, setState, setVoiceLevel, destroy };
