@@ -23,3 +23,10 @@ node tests/smoke.cjs
 ```
 
 The smoke test is static and does not replace a real browser/device test or a live authenticated Supabase end-to-end test. Supabase Edge Function sources for Core and the model router are included under `supabase/functions/`.
+
+
+## Ecosystem layer
+
+The additive ecosystem migration and owner-only `iridium-ecosystem` Edge Function provide project registry, project and agent memory, owner audit history, and the IRD77/77COIN ledger. The ecosystem UI is loaded as a separate lightweight module. The migration must be reviewed and applied to Supabase before these features are available in the live backend. It is not applied automatically by GitHub Pages deployment.
+
+Run `node --check iridium-ecosystem.js`, `node tests/ecosystem-static.cjs`, and `deno check --no-lock supabase/functions/iridium-core/index.ts supabase/functions/iridium-model-router/index.ts supabase/functions/iridium-ecosystem/index.ts`.
