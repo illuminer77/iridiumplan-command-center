@@ -937,6 +937,7 @@ function initEntityVisual(){
   if(inside(x,y)&&light>.025){const base={x,y,z:(depth(x,y)||0)+(light-.45)*.10,r:.58+light*.82,phase:rand()*6.28,seed:light,intensity:light};head.push(base);for(let copy=0;copy<3;copy++)head.push({...base,x:x+(rand()-.5)*(.006+copy*.003),y:y+(rand()-.5)*(.006+copy*.003),z:base.z+(rand()-.5)*(.018+copy*.008),r:base.r*(.68+rand()*.22),phase:rand()*6.28,seed:light*(.88+rand()*.24)});}
  }
  canvas.dataset.referenceParticles=String(head.length);
+ canvas.dataset.anatomyLayer="particle-landmarks-v3";
  const faceBounds=(()=>{
   let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
   for(const p of head){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y)}
@@ -973,6 +974,31 @@ function initEntityVisual(){
   const t=i/69,y=-.34+t*.55,x=Math.sin(t*Math.PI)*(.018+.028*t);
   features.push({x,y,z:depth(x,y)+.060,r:.52+rand()*.48,phase:rand()*6.28,kind:"nose"});
  }
+ // Anatomical completion layer — same 3D particle field and projection, no raster/mesh replacement.
+ // Soft facial landmarks: eyelid folds, cheekbone transitions, nose wings, philtrum and jaw.
+ const addCurve=(kind,fn,count,zOffset=.055,radius=.72)=>{
+  for(let i=0;i<count;i++){const t=i/(count-1),p=fn(t);if(!inside(p.x,p.y))continue;
+   features.push({x:p.x,y:p.y,z:depth(p.x,p.y)+zOffset,r:radius+rand()*.48,phase:rand()*6.28,kind,t});
+  }
+ };
+ for(const side of [-1,1]){
+  // Upper eyelid crease and lower orbital rim: soft, anatomically separated curves.
+  addCurve("lidCrease",t=>({x:side*(.265+(t-.5)*.205),y:-.455-.030*Math.sin(t*Math.PI)}),38,.032,.48);
+  addCurve("orbitalRim",t=>({x:side*(.265+(t-.5)*.235),y:-.315+.046*Math.sin(t*Math.PI)}),34,.018,.42);
+  // Cheekbone and nasolabial transitions are subtle particle contours, not drawn lines.
+  addCurve("cheek",t=>({x:side*(.16+t*.285),y:-.015+.22*t+.035*Math.sin(t*Math.PI)}),44,.018,.48);
+  addCurve("nasolabial",t=>({x:side*(.105+.105*t),y:.16+.30*t}),30,.012,.34);
+  // Nose wing and nostril rims.
+  addCurve("noseWing",t=>({x:side*(.055+.105*Math.sin(t*Math.PI/2)),y:.155+.075*t}),26,.065,.55);
+  addCurve("jaw",t=>({x:side*(.49-.20*t),y:.27+.49*t}),46,.012,.38);
+ }
+ // Nose bridge highlights follow the bridge's raised depth; tip and columella remain particle-built.
+ addCurve("noseBridge",t=>({x:0,y:-.31+.54*t}),62,.105,.56);
+ addCurve("noseTip",t=>({x:.105*Math.cos(Math.PI*2*t),y:.165+.035*Math.sin(Math.PI*2*t)}),48,.085,.56);
+ // Philtrum and cupid's bow give the upper lip a readable human shape.
+ for(const side of [-1,1])addCurve("philtrum",t=>({x:side*(.018+.028*t),y:.235+.145*t}),24,.050,.42);
+ addCurve("cupidBow",t=>({x:-.195+.39*t,y:.405-.018*Math.exp(-Math.pow((Math.abs(-1+2*t)-.22)/.15,2))}),64,.082,.58);
+ addCurve("lowerLipContour",t=>({x:-.18+.36*t,y:.432+.020*Math.sin(Math.PI*t)}),58,.078,.58);
  // Fourteen refinement passes: anatomical depth, facial symmetry, feature separation,
  // particle density, silhouette continuity, and temporal stability.
  for(let pass=0;pass<14;pass++){
@@ -1085,6 +1111,12 @@ function initEntityVisual(){
   ctx.globalCompositeOperation="lighter";
   for(const p of features){
    const q=project(p,cx,cy,scale);let x=q.x,y=q.y,alpha=.72,r=q.size,color=palette.c;
+   if(p.kind==="lidCrease"||p.kind==="orbitalRim"){alpha=.54;color=palette.b;r*=.82}
+   if(p.kind==="cheek"){alpha=.34;color=palette.a;r*=.72}
+   if(p.kind==="nasolabial"||p.kind==="jaw"){alpha=.27;color=palette.b;r*=.68}
+   if(p.kind==="noseWing"||p.kind==="noseTip"||p.kind==="noseBridge"){alpha=p.kind==="noseBridge"?.68:.78;color=p.kind==="noseBridge"?palette.a:palette.c}
+   if(p.kind==="philtrum"){alpha=.48;color=palette.b;r*=.75}
+   if(p.kind==="cupidBow"||p.kind==="lowerLipContour"){alpha=.90;color=p.kind==="cupidBow"?palette.c:palette.a;r*=1.08}
    if(p.kind==="eyeUpper"||p.kind==="eyeLower"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=(p.kind==="eyeUpper"?.98:.78)*eyeScale;color=palette.c}
    if(p.kind==="iris"){const eyeScale=1-blink*.96;y=cy+(p.y+pitch)*scale*eyeScale;alpha=1*eyeScale;color=palette.c}
    if(p.kind==="pupil"){const eyeScale=1-blink*.96;x+=clamp(gaze.x,-1,1)*scale*.018;y=cy+(p.y+pitch)*scale*eyeScale+clamp(gaze.y,-1,1)*scale*.010;alpha=1*eyeScale;color=palette.a}
