@@ -754,6 +754,8 @@
       jawOpen: Math.max(mouthSmooth, voiceSmooth * 0.88),
       jawOpenInfluence: morphMaps[0] ? morphMaps[0].mesh.morphTargetInfluences[morphMaps[0].mesh.morphTargetDictionary[Object.keys(morphMaps[0].mesh.morphTargetDictionary).find(k => normalizedMorph(k) === "jawopen")]] : null,
       mouthCloseInfluence: morphMaps[0] ? morphMaps[0].mesh.morphTargetInfluences[morphMaps[0].mesh.morphTargetDictionary[Object.keys(morphMaps[0].mesh.morphTargetDictionary).find(k => normalizedMorph(k) === "mouthclose")]] : null,
+      mouthSealVisible: !!(mouthSeal && mouthSeal.visible),
+      mouthLineVisible: !!(mouthLine && mouthLine.visible),
       error: errorText
     };
   }
