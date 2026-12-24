@@ -35,6 +35,7 @@ const { chromium } = require("playwright");
       const info = window.CoraFace && window.CoraFace.getDebugInfo();
       return info && (info.ready || info.error);
     }, null, { timeout: 45000 });
+    await page.waitForFunction(() => window.CoraFace.getDebugInfo().frames > 2, null, { timeout: 10000 });
     const initial = await page.evaluate(() => window.CoraFace.getDebugInfo());
     assert.equal(initial.ready, true, "The real 3D FaceCap model must load.");
     assert.equal(initial.renderer, "threejs-facecap-particles");

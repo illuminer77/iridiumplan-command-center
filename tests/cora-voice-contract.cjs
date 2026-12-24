@@ -5,7 +5,7 @@ const app = fs.readFileSync("app.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 
 assert.ok(!face.includes("getImageData") && !face.includes("drawImage("), "Cora must not use a bitmap or Canvas2D portrait.");
-for (const part of ["GLTFLoader", "KTX2Loader", "MeshoptDecoder", "createSurfaceParticles", "updateParticleRig", "THREE.Points", "jawOpen", "eyeBlink_L", "eyeBlink_R", "setSpeechProgress", "setVoiceLevel", "getDebugInfo"]) {
+for (const part of ["GLTFLoader", "KTX2Loader", "MeshoptDecoder", "buildEyes", "createSurfaceParticles", "updateParticleRig", "THREE.Points", "mouthPress_L", "jawOpen", "eyeBlink_L", "eyeBlink_R", "setSpeechProgress", "setVoiceLevel", "getDebugInfo"]) {
   assert.ok(face.includes(part), "Missing real 3D facial rig component/control: " + part);
 }
 assert.ok(face.includes('new URL("./assets/facecap.glb"'), "Cora must load the local FaceCap 3D model.");
