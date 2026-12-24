@@ -90,6 +90,38 @@
     scene.add(aura);
   }
 
+  function buildHair() {
+    if (!root) return;
+    const hairMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0x261d1b,
+      roughness: 0.78,
+      metalness: 0,
+      sheen: 0.24,
+      sheenColor: new THREE.Color(0x785343),
+      side: THREE.DoubleSide
+    });
+    const capGeometry = new THREE.SphereGeometry(1, 64, 40, 0, Math.PI * 2, 0, 1.36);
+    capGeometry.scale(0.98, 0.92, 0.86);
+    const cap = new THREE.Mesh(capGeometry, hairMaterial);
+    cap.name = "cora-hair-cap";
+    cap.position.set(0, 0.35, -0.10);
+    cap.renderOrder = 1;
+    root.add(cap);
+
+    for (const side of [-1, 1]) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.72, 0.52, 0.08),
+        new THREE.Vector3(side * 0.89, 0.20, 0.04),
+        new THREE.Vector3(side * 0.91, -0.18, -0.02),
+        new THREE.Vector3(side * 0.78, -0.58, -0.08)
+      ]);
+      const lock = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.055, 10, false), hairMaterial);
+      lock.name = side < 0 ? "cora-hair-lock-left" : "cora-hair-lock-right";
+      lock.renderOrder = 1;
+      root.add(lock);
+    }
+  }
+
   function applyEmotion() {
     const color = EMOTIONS[emotion] || EMOTIONS.neutral;
     if (auraMaterial) auraMaterial.color.setHex(color);
@@ -189,6 +221,7 @@
           return;
         }
         scene.add(root);
+        buildHair();
         const distance = Math.max(size.y * 1.68, size.z * 1.62, 3.55);
         camera.position.set(0, size.y * 0.015, distance);
         camera.lookAt(0, 0, 0);
