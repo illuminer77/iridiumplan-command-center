@@ -26,6 +26,6 @@ assert.match(sql, /INSUFFICIENT_IRD77_BALANCE/);
 assert.match(router, /iridium_agent_memory/);
 assert.match(router, /iridium_project_memory/);
 assert.match(router, /owner_id", authData.user.id/);
-assert.match(core, /agent_id: body.agent_id/);
-assert.match(core, /project_id: body.project_id/);
+assert.match(api, /agent_id: agentId/);
+assert.match(router, /\.eq\("owner_id", authData\.user\.id\).*\.eq\("project_id", projectId\)/s);
 console.log("IRIDIUMPLAN ecosystem static checks passed.");
