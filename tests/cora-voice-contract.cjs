@@ -11,7 +11,7 @@ for (const part of ["drawEye", "drawNose", "drawMouth", "drawHair", "setSpeechPr
 assert.match(face, /canvas\.dataset\.renderer\s*=\s*"procedural-face-rig"/, "Renderer must identify itself as procedural.");
 assert.match(face, /function setSpeechProgress[\s\S]*?viseme=/, "Speech progress must drive mouth visemes.");
 assert.match(app, /functions\/v1\/iridium-voice/, "Cora must call the deployed Soniox voice function.");
-assert.match(app, /Authorization:\s*"Bearer "\s*\+\s*session\.access_token/, "Voice request must use the active owner session.");
+assert.match(app, /"Authorization":\s*"Bearer "\s*\+\s*session\.access_token/, "Voice request must use the active owner session.");
 assert.match(app, /createMediaElementSource\(voiceAudio\)/, "Mouth animation must be driven from the actual audio stream.");
 assert.match(app, /getByteTimeDomainData/, "Voice animation must use actual audio amplitude.");
 assert.match(app, /voiceAudio\.play\(\)/, "Cora audio must be explicitly played.");
