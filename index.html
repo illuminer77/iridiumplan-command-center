@@ -1408,7 +1408,7 @@ function bindVoiceControls(){
 }
 async function streamChat(prompt,conversationId,box,pending){
  const session=(await sb.auth.getSession()).data.session;if(!session)throw Error("Session expired. Sign in again.");
- const response=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"chat",prompt,...(conversationId?{conversation_id:conversationId}:{}),stream:true})});
+ const response=await fetch(CORE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"chat",prompt,...(conversationId?{conversation_id:conversationId}:{}),...(localStorage.getItem("iridium_active_project")?{project_id:localStorage.getItem("iridium_active_project")}:{}),stream:true})});
  const contentType=response.headers.get("content-type")||"";
  if(!contentType.includes("text/event-stream")){const payload=await response.json().catch(()=>({error:"Invalid model response"}));if(!response.ok)throw Error(payload.message||payload.error||"Request failed ("+response.status+")");return payload}
  if(!response.ok)throw Error("Streaming request failed ("+response.status+")");if(!response.body)throw Error("Streaming response body is unavailable.");
@@ -1466,4 +1466,5 @@ async function start(force=false){
 $("logout").addEventListener("click",async()=>{await sb.auth.signOut();data=null;conversation=null;start()});document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));sb.auth.onAuthStateChange((_e)=>{if(!_e||_e==="SIGNED_OUT")start()});start();
 })();
 </script>
+<script src="./iridium-ecosystem.js" defer></script>
 </body></html>
