@@ -50,6 +50,13 @@ const server = http.createServer((req, res) => {
           })
         });
       }
+      if (url.pathname === "/functions/v1/cora-face-reference") {
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="426" viewBox="0 0 320 426"><defs><radialGradient id="skin"><stop offset="0" stop-color="#f0e7dc"/><stop offset=".72" stop-color="#9da9ba"/><stop offset="1" stop-color="#202a3b"/></radialGradient></defs><rect width="320" height="426" fill="#030611"/><path d="M160 18 C83 18 52 85 54 185 C56 300 105 399 160 408 C215 399 264 300 266 185 C268 85 237 18 160 18Z" fill="url(#skin)"/><path d="M85 170 Q120 142 147 170 M173 170 Q200 142 235 170" fill="none" stroke="#111827" stroke-width="10" stroke-linecap="round"/><ellipse cx="116" cy="194" rx="25" ry="10" fill="#0a1020"/><ellipse cx="204" cy="194" rx="25" ry="10" fill="#0a1020"/><ellipse cx="116" cy="194" rx="7" ry="7" fill="#dce9f7"/><ellipse cx="204" cy="194" rx="7" ry="7" fill="#dce9f7"/><path d="M160 195 Q145 250 155 267 Q160 276 176 267" fill="none" stroke="#39465a" stroke-width="10" stroke-linecap="round"/><path d="M125 315 Q160 292 195 315 Q160 350 125 315Z" fill="#172033"/><path d="M128 314 Q160 301 192 314" fill="none" stroke="#f0d5d1" stroke-width="5" stroke-linecap="round"/><path d="M125 95 Q160 70 195 95" fill="none" stroke="#d7e0ee" stroke-width="5" opacity=".6"/></svg>';
+        return route.fulfill({
+          status: 200, headers: { ...cors, "content-type": "application/json" },
+          body: JSON.stringify({ ok: true, model: "gemini-3.1-flash-image-test", mime_type: "image/svg+xml", image_data: Buffer.from(svg).toString("base64") })
+        });
+      }
       if (url.pathname === "/functions/v1/iridium-voice") {
         return route.fulfill({
           status: 200, headers: { ...cors, "content-type": "application/json" },
@@ -106,6 +113,9 @@ const server = http.createServer((req, res) => {
       })));
       throw e;
     }
+    await page.waitForFunction(() => document.querySelector("#entityCgi")?.dataset.geminiFace === "applied", null, { timeout: 10000 });
+    const geminiState = await page.locator("#entityCgi").evaluate(c => ({face:c.dataset.geminiFace,layer:c.dataset.anatomyLayer,particles:Number(c.dataset.referenceParticles)}));
+    if (geminiState.face !== "applied" || !geminiState.layer.includes("gemini-image-sampled") || geminiState.particles < 1800) throw new Error("Gemini image was not converted into the live particle face: " + JSON.stringify(geminiState));
     const faceFrame = await page.locator("#entityCgi").evaluate(c => ({
       top:Number(c.dataset.faceTop),bottom:Number(c.dataset.faceBottom),centerX:Number(c.dataset.faceCenterX),
       width:innerWidth,height:innerHeight
