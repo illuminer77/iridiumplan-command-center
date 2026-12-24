@@ -25,6 +25,7 @@ const server = http.createServer((req, res) => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const errors = [];
   const trace = [];
+  const ecosystemProjects = [];
   try {
     // Successful sign-in: the test intercepts Supabase and Core, so no real account is used.
     const context = await browser.newContext();
@@ -73,6 +74,20 @@ const server = http.createServer((req, res) => {
           status: 200, headers: { ...cors, "content-type": "application/json" },
           body: JSON.stringify({ counts: {}, agents: [], departments: [], model_providers: [], tasks: [], pending_approvals: [], conversations: [] })
         });
+      }
+      if (url.pathname === "/functions/v1/iridium-ecosystem") {
+        const payload = JSON.parse(req.postData() || "{}");
+        if (payload.action === "dashboard") return route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ ok:true, projects:ecosystemProjects, agents:[], agent_memory:[], account:{balance:0,lifetime_earned:0,lifetime_spent:0}, transactions:[], audit:[], providers:[] }) });
+        if (payload.action === "project_create") {
+          const project = { id:"project-smoke-1", name:payload.name, description:payload.description||"", status:"active", objectives:payload.objectives||[], created_at:new Date().toISOString(), updated_at:new Date().toISOString() };
+          ecosystemProjects.push(project);
+          return route.fulfill({ status:200, headers:{...cors,"content-type":"application/json"}, body:JSON.stringify({ok:true,project}) });
+        }
+        if (payload.action === "project_update") {
+          const project=ecosystemProjects.find(x=>x.id===payload.id);if(project)project.status=payload.status;
+          return route.fulfill({ status:200, headers:{...cors,"content-type":"application/json"}, body:JSON.stringify({ok:true,project}) });
+        }
+        return route.fulfill({ status:200, headers:{...cors,"content-type":"application/json"}, body:JSON.stringify({ok:true,memory:[]}) });
       }
       if (url.hostname === "127.0.0.1") return route.continue();
       return route.abort();
@@ -190,6 +205,16 @@ const server = http.createServer((req, res) => {
     if (!faceOnly.canvasVisible || !faceOnly.hidden || faceOnly.coreWidth < faceOnly.viewportWidth*.95 || faceOnly.composer.display === "none" || faceOnly.composer.width < 280 || faceOnly.composer.bottom > faceOnly.viewportHeight || !faceOnly.chatVisible) {
       throw new Error("Cora face-only immersive layout regression: " + JSON.stringify(faceOnly));
     }
+    await page.locator("#ecoLaunch").click();
+    await page.waitForFunction(() => document.querySelector("#iridiumEcosystem")?.classList.contains("open"));
+    await page.locator("#iridiumEcosystem [data-form=\"project\"] input[name=\"name\"]").fill("IRIDIUMPLAN smoke project");
+    await page.locator("#iridiumEcosystem [data-form=\"project\"] button").click();
+    await page.getByText("IRIDIUMPLAN smoke project", { exact: true }).waitFor({ timeout: 5000 });
+    await page.locator("#iridiumEcosystem [data-set-active-project=\"project-smoke-1\"]").click();
+    const activeProject = await page.evaluate(() => localStorage.getItem("iridium_active_project"));
+    if (activeProject !== "project-smoke-1") throw new Error("CORA project context was not persisted");
+    await page.locator("#ecoClose").click();
+
     await page.evaluate(() => setCharacterEmotion("خوشحال و عالی"));
     if (await page.locator("body").getAttribute("data-character-emotion") !== "joy") throw new Error("Emotion reaction did not update");
     // Pointer tracking must respond without requiring WebGL or device sensors.
