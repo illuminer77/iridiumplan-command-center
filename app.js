@@ -11,7 +11,7 @@
   const auth = $("auth"), app = $("app"), login = $("login");
   const messages = $("messages"), prompt = $("prompt");
   let activeSession = null, conversationId = null, voiceEnabled = localStorage.getItem("cora.voice") !== "false";
-  let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voiceAudio = null, voiceObjectUrl = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0;
+  let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voiceAudio = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0;
   let controlData = null, activeControlTab = "overview", controlNotice = "", controlError = "";
 
   const escapeText = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -163,18 +163,14 @@
   function cleanupVoiceAudio() {
     if (voiceRaf) cancelAnimationFrame(voiceRaf);
     voiceRaf = 0;
-    if (voiceSource) { try { voiceSource.disconnect(); } catch (_) {} }
-    if (voiceAnalyser) { try { voiceAnalyser.disconnect(); } catch (_) {} }
-    voiceSource = null; voiceAnalyser = null;
     if (voiceAudio) {
-      voiceAudio.onended = voiceAudio.onerror = voiceAudio.onpause = null;
-      try { voiceAudio.pause(); } catch (_) {}
-      voiceAudio.removeAttribute("src");
-      voiceAudio.load();
+      voiceAudio.onended = null;
+      try { voiceAudio.stop(0); } catch (_) {}
+      try { voiceAudio.disconnect(); } catch (_) {}
     }
-    voiceAudio = null;
-    if (voiceObjectUrl) URL.revokeObjectURL(voiceObjectUrl);
-    voiceObjectUrl = null;
+    if (voiceSource && voiceSource !== voiceAudio) { try { voiceSource.disconnect(); } catch (_) {} }
+    if (voiceAnalyser) { try { voiceAnalyser.disconnect(); } catch (_) {} }
+    voiceAudio = null; voiceSource = null; voiceAnalyser = null;
     if (window.CoraFace) {
       window.CoraFace.setVoiceLevel(0);
       window.CoraFace.setSpeechText("");
@@ -280,38 +276,32 @@
       if (!type.includes("audio")) throw new Error("پاسخ سرویس صدا فایل صوتی نبود.");
       const blob = await response.blob();
       if (!blob.size) throw new Error("فایل صوتی خالی دریافت شد.");
-      voiceObjectUrl = URL.createObjectURL(blob);
-      voiceAudio = new Audio();
-      voiceAudio.preload = "auto";
-      voiceAudio.src = voiceObjectUrl;
-      await unlockVoice();
-      if (voiceContext) {
-        try {
-          voiceAnalyser = voiceContext.createAnalyser();
-          voiceAnalyser.fftSize = 256;
-          voiceSource = voiceContext.createMediaElementSource(voiceAudio);
-          voiceSource.connect(voiceAnalyser);
-          voiceAnalyser.connect(voiceContext.destination);
-        } catch (_) { voiceAnalyser = null; }
-      }
+      const unlocked = await unlockVoice();
+      if (!unlocked || !voiceContext) throw new Error("صدای مرورگر فعال نشد؛ دوباره روی ارسال پیام بزن.");
+      const audioBuffer = await voiceContext.decodeAudioData(await blob.arrayBuffer());
+      if (generation !== voiceGeneration) return;
+      voiceAudio = voiceContext.createBufferSource();
+      voiceAudio.buffer = audioBuffer;
+      voiceAnalyser = voiceContext.createAnalyser();
+      voiceAnalyser.fftSize = 256;
+      voiceAudio.connect(voiceAnalyser);
+      voiceAnalyser.connect(voiceContext.destination);
+      voiceSource = voiceAudio;
       if (window.CoraFace) {
         window.CoraFace.setSpeechText(text);
         window.CoraFace.setSpeechProgress(0);
         window.CoraFace.setState("speaking");
       }
       setCoraState("در حال صحبت", "speaking");
+      const startedAt = voiceContext.currentTime;
       const animate = () => {
         if (!voiceAudio || !voiceBusy) return;
-        const duration = voiceAudio.duration;
-        const progress = Number.isFinite(duration) && duration > 0 ? voiceAudio.currentTime / duration : 0;
-        let level = 0;
-        if (voiceAnalyser) {
-          const samples = new Uint8Array(voiceAnalyser.frequencyBinCount);
-          voiceAnalyser.getByteTimeDomainData(samples);
-          let sum = 0;
-          for (let i = 0; i < samples.length; i++) { const n = (samples[i] - 128) / 128; sum += n * n; }
-          level = Math.min(1, Math.sqrt(sum / samples.length) * 4.5);
-        }
+        const progress = audioBuffer.duration > 0 ? (voiceContext.currentTime - startedAt) / audioBuffer.duration : 0;
+        const samples = new Uint8Array(voiceAnalyser.frequencyBinCount);
+        voiceAnalyser.getByteTimeDomainData(samples);
+        let sum = 0;
+        for (let i = 0; i < samples.length; i++) { const n = (samples[i] - 128) / 128; sum += n * n; }
+        const level = Math.min(1, Math.sqrt(sum / samples.length) * 4.5);
         if (window.CoraFace) {
           window.CoraFace.setVoiceLevel(level);
           window.CoraFace.setSpeechProgress(progress);
@@ -325,15 +315,7 @@
         if (voiceEnabled && voiceQueue.length) playNextSpeech();
         else setCoraState("آماده‌ام", "ready");
       };
-      voiceAudio.onerror = () => {
-        if (generation !== voiceGeneration) return;
-        cleanupVoiceAudio();
-        voiceBusy = false; voiceAbort = null;
-        $("chatStatus").textContent = "خطای پخش صدای Cora؛ مرورگر نتوانست فایل صوتی را پخش کند.";
-        setCoraState("خطای پخش صدا", "ready");
-        if (voiceEnabled && voiceQueue.length) playNextSpeech();
-      };
-      await voiceAudio.play();
+      voiceAudio.start(0);
       voiceRaf = requestAnimationFrame(animate);
     } catch (error) {
       if (generation !== voiceGeneration) return;

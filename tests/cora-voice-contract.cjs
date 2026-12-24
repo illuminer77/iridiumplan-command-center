@@ -15,9 +15,9 @@ assert.ok(face.includes('canvas.dataset.renderer="webgl2-volumetric-face"'), "Re
 assert.ok(face.includes("mouth=viseme*0.52"), "Speech phonemes must drive mouth articulation.");
 assert.ok(app.includes("/functions/v1/iridium-voice"), "Cora must call the deployed Soniox voice function.");
 assert.ok(app.includes('"Authorization": "Bearer " + session.access_token'), "Voice request must use the active owner session.");
-assert.ok(app.includes("createMediaElementSource(voiceAudio)"), "Mouth animation must be driven from actual audio.");
+assert.ok(app.includes("createBufferSource()") && app.includes("decodeAudioData"), "Voice must play through an unlocked Web Audio buffer source.");
 assert.ok(app.includes("getByteTimeDomainData"), "Voice animation must use actual audio amplitude.");
-assert.ok(app.includes("await voiceAudio.play()"), "Cora audio must be explicitly played.");
+assert.ok(app.includes("voiceAudio.start(0)"), "Cora audio buffer must be explicitly started.");
 assert.ok(app.includes("if (voiceEnabled) unlockVoice();"), "Audio context must be unlocked in the send gesture.");
 assert.ok(!app.includes("SpeechSynthesisUtterance"), "Do not use browser TTS fallback.");
 assert.ok(!html.includes("iridium-avatar.jpg") && !html.includes("coraFallback"), "Static face image must be removed from the active interface.");
