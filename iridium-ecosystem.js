@@ -63,8 +63,8 @@ async function submit(e){const form=e.target.closest("form[data-form]");if(!form
   if(kind==="project")await api("project_create",{name:v.name,description:v.description||"",objectives:(v.objectives||"").split("\n").map(x=>x.trim()).filter(Boolean)});
   else if(kind==="agent-memory")await api("agent_memory_create",v);
   else if(kind==="project-memory")await api("project_memory_create",{...v,verified:fd.has("verified")});
-  else if(kind==="points")await api("ird77_adjust",{...v,amount:Number(v.amount),idempotency_key:"ui-"+crypto.randomUUID()});
-  form.reset();await refresh();toast("ثبت شد.");
+  else if(kind==="points"){form.dataset.idempotencyKey=form.dataset.idempotencyKey||("ui-"+crypto.randomUUID());await api("ird77_adjust",{...v,amount:Number(v.amount),idempotency_key:form.dataset.idempotencyKey});}
+  form.reset();delete form.dataset.idempotencyKey;await refresh();toast("ثبت شد.");
  }catch(err){toast(err.message,true)}finally{state.busy=false}
 }
 async function click(e){const activeBtn=e.target.closest("[data-set-active-project]");if(activeBtn){const id=activeBtn.dataset.setActiveProject;if(localStorage.getItem("iridium_active_project")===id)localStorage.removeItem("iridium_active_project");else localStorage.setItem("iridium_active_project",id);await refresh();toast(localStorage.getItem("iridium_active_project")?"پروژه به گفت‌وگوی CORA متصل شد.":"اتصال پروژه به گفت‌وگو برداشته شد.");return}const openBtn=e.target.closest("[data-open-project]");if(openBtn){const id=openBtn.dataset.openProject;try{const r=await api("project_memory_list",{project_id:id});const project=(state.data.projects||[]).find(p=>p.id===id);state.tab="memory";render();const content=$("#ecoContent");content.insertAdjacentHTML("afterbegin",`<section class="ecoCard" style="margin-bottom:14px"><h3>حافظه پروژه: ${esc(project?.name||"")}</h3><div class="ecoList">${(r.memory||[]).map(m=>item(m.title,m.content,`<span>${esc(m.category)}</span><span>${m.verified?"تأییدشده":"تأییدنشده"}</span>`)).join("")||empty("حافظه‌ای برای این پروژه ثبت نشده است.")}</div></section>`)}catch(err){toast(err.message,true)}return}
