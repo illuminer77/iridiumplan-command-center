@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080912}#stage{width:620px;height:620px;position:relative}canvas{display:block;width:100%;height:100%}</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="stage"><canvas id="face"></canvas></div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+
+const canvas=document.getElementById("face");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:"low-power"});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.1));
+renderer.setSize(620,620,false);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.0;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x080912);
+scene.add(new THREE.HemisphereLight(0xffe5d5,0x14192a,1.8));
+const key=new THREE.DirectionalLight(0xffe1c7,3.1);key.position.set(-2.5,3.2,4.5);scene.add(key);
+const fill=new THREE.DirectionalLight(0x8297d8,1.15);fill.position.set(3,0.7,2);scene.add(fill);
+const rim=new THREE.DirectionalLight(0x9472ff,1.4);rim.position.set(0.5,2,-3);scene.add(rim);
+const camera=new THREE.PerspectiveCamera(37,1,0.1,50);
+camera.position.set(0,0.12,3.7);camera.lookAt(0,0.12,0);
+const ktx2=new KTX2Loader().setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/basis/").detectSupport(renderer);
+const loader=new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
+let root=null,faceMesh=null;
+loader.load("/assets/facecap.glb",gltf=>{
+  root=gltf.scene;
+  const box=new THREE.Box3().setFromObject(root);
+  const center=box.getCenter(new THREE.Vector3());
+  const size=box.getSize(new THREE.Vector3());
+  root.position.sub(center);
+  scene.add(root);
+  faceMesh=root.getObjectByName("mesh_2");
+  window.__modelLoaded=true;
+  window.__modelInfo={
+    size:size.toArray(),
+    nodes:[],
+    morphNames:faceMesh?Object.keys(faceMesh.morphTargetDictionary||{}):[],
+    animationCount:gltf.animations.length
+  };
+  root.traverse(o=>{if(o.name)window.__modelInfo.nodes.push(o.name);});
+  camera.position.set(0,0.05,Math.max(size.z*1.72,3.4));
+  camera.lookAt(0,0.05,0);
+  render();
+},undefined,error=>{window.__modelError=String(error);console.error(error);});
+function render(){renderer.render(scene,camera);requestAnimationFrame(render);}
+window.__applyMorph=(needle,value)=>{
+  if(!faceMesh)return false;
+  const key=Object.keys(faceMesh.morphTargetDictionary||{}).find(k=>k.toLowerCase().includes(needle.toLowerCase()));
+  if(!key)return false;
+  faceMesh.morphTargetInfluences[faceMesh.morphTargetDictionary[key]]=value;
+  return true;
+};
+</script>
+</body>
+</html>
