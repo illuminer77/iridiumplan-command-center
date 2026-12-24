@@ -358,7 +358,7 @@ Deno.serve(async (req: Request) => {
       if(savedRun.error||savedTask.error)return json({error:"TASK_RESULT_SAVE_FAILED",detail:savedRun.error?.message||savedTask.error?.message,run_id:runId},500);
       return json({ok:true,task_id:task.id,run_id:runId,status:"completed",output});
     }catch(error){
-      const message=String(error?.message||"Task execution failed").slice(0,2000);
+      const message=String(error instanceof Error ? error.message : error || "Task execution failed").slice(0,2000);
       const finishedAt=new Date().toISOString();
       await supabase.from("agent_runs").update({status:"failed",error_message:message,finished_at:finishedAt}).eq("id",runId);
       await supabase.from("agent_tasks").update({status:"failed",error_message:message,completed_at:finishedAt,updated_at:finishedAt}).eq("id",task.id);
