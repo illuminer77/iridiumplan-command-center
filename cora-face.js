@@ -9,7 +9,7 @@
   let host,canvas,ctx,observer,raf=0,width=1,height=1,dpr=1,scale=1,ox=0,oy=0;
   let visible=true,reduced=false,destroyed=false,emotion="neutral",state="ready";
   let pointerX=0,pointerY=0,blink=0,blinkFrom=-1,nextBlink=0,last=0;
-  let voice=0,speechProgress=0,speechText="",talking=false,frame=0;
+  let voice=0,speechProgress=0,speechText="",talking=false,viseme=0,frame=0;
   const W=420,H=560,CX=210;
   const particles=Array.from({length:96},(_,i)=>({a:i/96*Math.PI*2,r:1.0+(i%7)*.035,s:1+(i%3)*.55,p:i*2.399}));
 
@@ -162,7 +162,7 @@
   function drawMouth(t){
     const amp=clamp(voice,0,1);
     const talkingOpen=talking ? (.045+.20*amp+.035*Math.abs(Math.sin(t*.018))) : 0;
-    const open=clamp(talkingOpen,0,.31);
+    const open=clamp(talkingOpen + viseme*.09,0,.34);
     const smile=emotion==="joy"?.20:emotion==="empathy"?.025:0;
     const angry=emotion==="anger"?-.08:0;
     const cx=210,cy=382,half=43;
@@ -242,9 +242,9 @@
         if(e>=170){blinkFrom=-1;nextBlink=t+2600+Math.random()*2600;}
       }
     }else blink=0;
-    draw(t);raf=window.requestAnimationFrame(tick);
+    draw(t);if(!reduced||talking)raf=window.requestAnimationFrame(tick);
   }
-  function start(){if(!raf&&!destroyed&&visible&&ready)raf=window.requestAnimationFrame(tick);}
+  function start(){if(!raf&&!destroyed&&visible&&ready&&(!reduced||talking))raf=window.requestAnimationFrame(tick);}
   function resize(){
     if(!canvas||!host||destroyed)return;
     const r=host.getBoundingClientRect();width=Math.max(1,r.width);height=Math.max(1,r.height);
@@ -277,11 +277,11 @@
     document.addEventListener("visibilitychange",visibility);
     resize();start();return true;
   }
-  function setEmotion(v){emotion=COLORS[v]?v:"neutral";}
-  function setState(v){state=String(v||"ready");talking=state==="speaking";}
-  function setVoiceLevel(v){voice=clamp(Number(v)||0,0,1);if(voice>.025)talking=true;}
-  function setSpeechText(v){speechText=String(v||"");}
-  function setSpeechProgress(v){speechProgress=clamp(Number(v)||0,0,1);}
+  function setEmotion(v){emotion=COLORS[v]?v:"neutral";if(ready&&reduced)draw(performance.now());}
+  function setState(v){state=String(v||"ready");talking=state==="speaking";if(talking)start();else if(reduced&&ready)draw(performance.now());}
+  function setVoiceLevel(v){voice=clamp(Number(v)||0,0,1);if(voice>.025){talking=true;start();}}
+  function setSpeechText(v){speechText=String(v||"");speechProgress=0;viseme=0;}
+  function setSpeechProgress(v){speechProgress=clamp(Number(v)||0,0,1);const ch=speechText[Math.min(speechText.length-1,Math.floor(speechProgress*Math.max(1,speechText.length)))]||"";viseme=/[اآأإعحخ]/.test(ch)?0.9:/[وؤ]/.test(ch)?0.58:/[یيئ]/.test(ch)?0.25:/[بم]/.test(ch)?0.05:0.35;if(ready&&reduced)draw(performance.now());}
   function destroy(){
     destroyed=true;if(raf)cancelAnimationFrame(raf);raf=0;
     if(observer)observer.disconnect();observer=null;
