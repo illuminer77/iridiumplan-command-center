@@ -149,10 +149,17 @@ Deno.serve(async (req: Request) => {
     if (action === "agent_memory_create") {
       const title = clean(body.title, 200), content = clean(body.content, 20000);
       const agentCode = clean(body.agent_code, 80) || "cora";
+      const agentId = clean(body.agent_id, 80) || null;
       if (!title || !content) return json({ error: "MEMORY_TITLE_AND_CONTENT_REQUIRED" }, 400);
+      if (agentId) {
+        const agent = await service.from("ai_agents").select("id,agent_code").eq("id", agentId).maybeSingle();
+        if (agent.error || !agent.data || agent.data.agent_code !== agentCode) {
+          return json({ error: "AGENT_NOT_FOUND", message: "The selected agent does not match this memory owner." }, 404);
+        }
+      }
       const result = await service.from("iridium_agent_memory").insert({
         owner_id: ownerId, agent_code: agentCode,
-        agent_id: clean(body.agent_id, 80) || null,
+        agent_id: agentId,
         title, content, category: clean(body.category, 80) || "general",
         visibility: body.visibility === "shared" ? "shared" : "private", source: "owner",
       }).select("id,agent_code,title,category,visibility,created_at").single();
