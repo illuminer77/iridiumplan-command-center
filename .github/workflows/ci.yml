@@ -22,3 +22,12 @@ jobs:
           node --check cora-face.js
       - name: Run static smoke test
         run: node tests/smoke.cjs
+      - name: Check ecosystem module
+        run: node --check iridium-ecosystem.js
+      - name: Run ecosystem static tests
+        run: node tests/ecosystem-static.cjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase functions
+        run: deno check --no-lock supabase/functions/iridium-core/index.ts supabase/functions/iridium-model-router/index.ts supabase/functions/iridium-ecosystem/index.ts
