@@ -57,6 +57,8 @@ const { chromium } = require("playwright");
     assert.deepEqual(errors, [], "The model and Three.js runtime must load without browser errors.");
     console.log("PASS: Real FaceCap 3D head loaded; " + initial.morphNames.length + " morph targets; jaw/blink rig and live speech controls verified.");
     console.log("MORPHS: " + initial.morphNames.join(", "));
+    console.log("NODES: " + JSON.stringify(initial.nodes));
+    console.log("MESHES: " + JSON.stringify(initial.meshes));
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));

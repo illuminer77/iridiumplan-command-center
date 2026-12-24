@@ -24,7 +24,7 @@
   let voice = 0, voiceSmooth = 0, mouth = 0, mouthSmooth = 0;
   let emotion = "neutral", state = "ready", speechText = "", speechProgress = 0;
   let viseme = "neutral", gazeX = 0, gazeY = 0, targetX = 0, targetY = 0;
-  let frames = 0, errorText = "";
+  let frames = 0, errorText = "", sceneNodes = [], meshInfo = [];
 
   function loadRuntime() {
     if (runtimePromise) return runtimePromise;
@@ -152,7 +152,9 @@
         const size = bounds.getSize(new THREE.Vector3());
         root.position.sub(center);
         root.traverse(node => {
+          if (node.name) sceneNodes.push(node.name);
           if (!node.isMesh) return;
+          meshInfo.push({ name: node.name, material: (Array.isArray(node.material) ? node.material : [node.material]).map(m => m && m.name).filter(Boolean) });
           if (node.morphTargetDictionary && node.morphTargetInfluences) {
             faceMeshes.push(node);
             morphMaps.push({ mesh: node, keys: Object.keys(node.morphTargetDictionary) });
@@ -387,6 +389,8 @@
       frames,
       state,
       morphNames: morphMaps.flatMap(map => map.keys),
+      nodes: sceneNodes.slice(),
+      meshes: meshInfo.slice(),
       jawOpen: Math.max(mouthSmooth, voiceSmooth * 0.88),
       error: errorText
     };
