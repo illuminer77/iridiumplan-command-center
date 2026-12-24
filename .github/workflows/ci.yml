@@ -28,16 +28,7 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
-      - name: Compile and render Cora WebGL2 face
-        run: node tests/cora-webgl-smoke.cjs
-      - name: Save Cora WebGL render for visual inspection
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cora-webgl-preview
-          path: cora-webgl-preview.png
-          if-no-files-found: ignore
-      - name: Load FaceCap 3D head and verify morph targets
+      - name: Load real FaceCap 3D head and test live morph rig
         run: node tests/cora-facecap-smoke.cjs
       - name: Save FaceCap head preview
         if: always()

@@ -11,17 +11,15 @@ const { chromium } = require("playwright");
     if (pathname === "/tests/cora-facecap-harness.html") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(fs.readFileSync(path.join(root, "tests/cora-facecap-harness.html")));
-      return;
-    }
-    if (pathname === "/assets/facecap.glb") {
+    } else if (pathname === "/cora-face.js") {
+      res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      res.end(fs.readFileSync(path.join(root, "cora-face.js")));
+    } else if (pathname === "/assets/facecap.glb") {
       res.writeHead(200, { "content-type": "model/gltf-binary", "cache-control": "no-store" });
       fs.createReadStream(path.join(root, "assets/facecap.glb")).pipe(res);
-      return;
-    }
-    res.writeHead(404); res.end("not found");
+    } else { res.writeHead(404); res.end("not found"); }
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const port = server.address().port;
   const browser = await chromium.launch({
     headless: true,
     args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]
@@ -29,22 +27,36 @@ const { chromium } = require("playwright");
   try {
     const page = await browser.newPage({ viewport: { width: 620, height: 620 }, deviceScaleFactor: 1 });
     const errors = [];
-    page.on("pageerror", e => errors.push(e.message));
-    page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
-    await page.goto("http://127.0.0.1:" + port + "/tests/cora-facecap-harness.html");
-    await page.waitForFunction(() => window.__modelLoaded || window.__modelError, null, { timeout: 45000 });
-    const info = await page.evaluate(() => window.__modelInfo || { error: window.__modelError });
-    assert.ok(info.morphNames && info.morphNames.length >= 20, "FaceCap model must expose facial morph targets.");
-    assert.ok(info.morphNames.some(n => n.toLowerCase().includes("jawopen")), "Model must include jawOpen for lip sync.");
-    assert.ok(info.morphNames.some(n => n.toLowerCase().includes("eyeblinkleft")), "Model must include eye blink morph targets.");
-    assert.ok(info.morphNames.some(n => n.toLowerCase().includes("eyeblinkright")), "Model must include both eye blink morph targets.");
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+    await page.goto("http://127.0.0.1:" + server.address().port + "/tests/cora-facecap-harness.html");
+    await page.evaluate(() => window.CoraFace.mount(document.querySelector(".portrait-stage")));
+    await page.waitForFunction(() => {
+      const info = window.CoraFace && window.CoraFace.getDebugInfo();
+      return info && (info.ready || info.error);
+    }, null, { timeout: 45000 });
+    const initial = await page.evaluate(() => window.CoraFace.getDebugInfo());
+    assert.equal(initial.ready, true, "The real 3D FaceCap model must load.");
+    assert.equal(initial.renderer, "threejs-facecap-morph");
+    assert.ok(initial.morphNames.length >= 20, "The head must expose a full facial morph rig.");
+    assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("jawopen")), "Jaw morph target is required.");
+    assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("eyeblinkleft")), "Left blink morph target is required.");
+    assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("eyeblinkright")), "Right blink morph target is required.");
     await page.screenshot({ path: "cora-facecap-preview.png" });
-    const moved = await page.evaluate(() => window.__applyMorph("jawOpen", 0.72));
-    assert.equal(moved, true, "Jaw morph target must be controllable.");
-    await page.waitForTimeout(120);
-    assert.deepEqual(errors, [], "FaceCap model must load without browser runtime errors.");
-    console.log("PASS: FaceCap GLB loaded with " + info.morphNames.length + " facial morphs; jaw and blink targets are available.");
-    console.log("MORPHS: " + info.morphNames.join(", "));
+    await page.evaluate(() => {
+      window.CoraFace.setSpeechText("سلام، من کورا هستم");
+      window.CoraFace.setSpeechProgress(0.4);
+      window.CoraFace.setVoiceLevel(0.8);
+      window.CoraFace.setState("speaking");
+    });
+    await page.waitForTimeout(320);
+    const speaking = await page.evaluate(() => window.CoraFace.getDebugInfo());
+    assert.equal(speaking.state, "speaking");
+    assert.ok(speaking.frames > initial.frames, "The 3D head must keep rendering while speaking.");
+    assert.ok(speaking.jawOpen > 0.02, "Audio and viseme controls must open the actual jaw morph.");
+    assert.deepEqual(errors, [], "The model and Three.js runtime must load without browser errors.");
+    console.log("PASS: Real FaceCap 3D head loaded; " + initial.morphNames.length + " morph targets; jaw/blink rig and live speech controls verified.");
+    console.log("MORPHS: " + initial.morphNames.join(", "));
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
