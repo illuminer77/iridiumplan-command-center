@@ -19,6 +19,8 @@ assert.match(api, /auth\.getUser\(token\)/);
 assert.match(api, /account_role !== "owner"/);
 assert.match(api, /serviceKey/);
 assert.doesNotMatch(ui, /SUPABASE_SERVICE_ROLE_KEY|service_role/i);
+assert.match(ui, /data-set-active-project/);
+assert.doesNotMatch(api, /custom_headers:/);
 assert.match(sql, /unique\(owner_id, idempotency_key\)/);
 assert.match(sql, /INSUFFICIENT_IRD77_BALANCE/);
 assert.match(router, /iridium_agent_memory/);
