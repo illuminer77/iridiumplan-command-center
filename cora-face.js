@@ -17,7 +17,7 @@
 
   let THREE = null, GLTFLoader = null, KTX2Loader = null, MeshoptDecoder = null, RoomEnvironment = null;
   let runtimePromise = null, renderer = null, scene = null, camera = null, root = null;
-  let faceMeshes = [], morphMaps = [], aura = null, auraMaterial = null, rimLight = null;
+  let faceMeshes = [], morphMaps = [], sourceMeshes = [], particleGroups = [], particleMaterial = null, particleCount = 0, aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
   let initialized = false, modelReady = false, destroyed = false, visible = true;
   let lastFrame = 0, startTime = 0, blinkAt = 0, blinkStart = -1, blink = 0;
@@ -122,6 +122,193 @@
     }
   }
 
+  function makeParticleMaterial() {
+    particleMaterial = new THREE.ShaderMaterial({
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      vertexColors: true,
+      uniforms: {
+        uTime: { value: 0 },
+        uVoice: { value: 0 },
+        uEmotion: { value: new THREE.Color(EMOTIONS.neutral) }
+      },
+      vertexShader: `
+        attribute float aSize;
+        attribute float aPhase;
+        varying vec3 vColor;
+        varying float vPhase;
+        uniform float uTime;
+        uniform float uVoice;
+        void main() {
+          vColor = color;
+          vPhase = aPhase;
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          float pulse = 1.0 + 0.08 * sin(uTime * 1.25 + aPhase) + uVoice * 0.06;
+          gl_PointSize = clamp(aSize * (300.0 / max(1.0, -mvPosition.z)) * pulse, 1.0, 4.2);
+          gl_Position = projectionMatrix * mvPosition;
+        }`,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vPhase;
+        uniform float uTime;
+        uniform float uVoice;
+        uniform vec3 uEmotion;
+        void main() {
+          vec2 p = gl_PointCoord - vec2(0.5);
+          float d = length(p);
+          float edge = 1.0 - smoothstep(0.18, 0.5, d);
+          float shimmer = 0.94 + 0.06 * sin(uTime * 1.1 + vPhase);
+          vec3 color = mix(vColor, uEmotion, 0.035 + uVoice * 0.055);
+          gl_FragColor = vec4(color * shimmer, edge * 0.94);
+        }`
+    });
+  }
+
+  function createSurfaceParticles(mesh, count, mode) {
+    const geometry = mesh.geometry;
+    const position = geometry.attributes.position;
+    const normal = geometry.attributes.normal;
+    const index = geometry.index;
+    const triangleCount = index ? Math.floor(index.count / 3) : Math.floor(position.count / 3);
+    const cumulative = new Float32Array(triangleCount);
+    const triangleIndices = new Uint32Array(triangleCount * 3);
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    let totalArea = 0;
+    for (let t = 0; t < triangleCount; t++) {
+      const a = index ? index.getX(t * 3) : t * 3;
+      const b = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+      const c = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+      triangleIndices[t * 3] = a; triangleIndices[t * 3 + 1] = b; triangleIndices[t * 3 + 2] = c;
+      va.fromBufferAttribute(position, a); vb.fromBufferAttribute(position, b); vc.fromBufferAttribute(position, c);
+      totalArea += vb.clone().sub(va).cross(vc.clone().sub(va)).length() * 0.5;
+      cumulative[t] = totalArea;
+    }
+    if (!triangleCount || totalArea <= 0) return null;
+
+    let seed = 0x51f15e + particleCount * 97 + count;
+    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const triangles = new Uint32Array(count * 3);
+    const bary = new Float32Array(count * 3);
+    const phases = new Float32Array(count);
+    const sizes = new Float32Array(count);
+    const colors = new Float32Array(count * 3);
+    const points = new Float32Array(count * 3);
+    const p = new THREE.Vector3();
+    const skin = new THREE.Color(0xe9c2b0);
+    const cheek = new THREE.Color(0xd89489);
+    const lip = new THREE.Color(0x9d5961);
+    const brow = new THREE.Color(0x4a3634);
+    const eye = new THREE.Color(0xe9e1d9);
+    const teeth = new THREE.Color(0xf4e8d5);
+    const hair = new THREE.Color(0x33221e);
+
+    for (let i = 0; i < count; i++) {
+      const pick = random() * totalArea;
+      let lo = 0, hi = triangleCount - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (pick <= cumulative[mid]) hi = mid; else lo = mid + 1;
+      }
+      const tri = lo;
+      const a = triangleIndices[tri * 3], b = triangleIndices[tri * 3 + 1], c = triangleIndices[tri * 3 + 2];
+      const root = Math.sqrt(random()), r = random();
+      const wa = 1 - root, wb = root * (1 - r), wc = root * r;
+      triangles[i * 3] = a; triangles[i * 3 + 1] = b; triangles[i * 3 + 2] = c;
+      bary[i * 3] = wa; bary[i * 3 + 1] = wb; bary[i * 3 + 2] = wc;
+      phases[i] = random() * Math.PI * 2;
+      sizes[i] = (mode === "skin" ? 0.014 : 0.013) + random() * (mode === "skin" ? 0.008 : 0.006);
+      va.fromBufferAttribute(position, a); vb.fromBufferAttribute(position, b); vc.fromBufferAttribute(position, c);
+      p.copy(va).multiplyScalar(wa).addScaledVector(vb, wb).addScaledVector(vc, wc);
+      let color;
+      if (mode === "eye") color = eye.clone();
+      else if (mode === "teeth") color = teeth.clone();
+      else if (mode === "hair") color = hair.clone();
+      else {
+        color = skin.clone();
+        const x = Math.abs(p.x), y = p.y, z = p.z;
+        const cheekAmount = Math.exp(-Math.pow((x - 0.48) / 0.18, 2)) * Math.exp(-Math.pow((y + 0.18) / 0.25, 2));
+        color.lerp(cheek, cheekAmount * 0.20);
+        if (y < -0.40 && y > -0.65 && x < 0.34 && z > 0.40) color.lerp(lip, 0.52);
+        if (y > 0.30 && y < 0.54 && x > 0.18 && x < 0.62 && z > 0.40) color.lerp(brow, 0.28);
+      }
+      color.multiplyScalar(0.93 + random() * 0.13);
+      colors[i * 3] = color.r; colors[i * 3 + 1] = color.g; colors[i * 3 + 2] = color.b;
+      points[i * 3] = p.x; points[i * 3 + 1] = p.y; points[i * 3 + 2] = p.z;
+    }
+
+    const pointGeometry = new THREE.BufferGeometry();
+    pointGeometry.setAttribute("position", new THREE.BufferAttribute(points, 3).setUsage(THREE.DynamicDrawUsage));
+    pointGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    pointGeometry.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
+    pointGeometry.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
+    const pointCloud = new THREE.Points(pointGeometry, particleMaterial);
+    pointCloud.name = "cora-surface-particles-" + mesh.name;
+    pointCloud.renderOrder = 2;
+    mesh.add(pointCloud);
+
+    const deformedVertices = new Float32Array(position.count * 3);
+    const normals = normal ? normal.array : null;
+    particleGroups.push({
+      mesh, count, triangles, bary, phases, pointGeometry,
+      positionAttribute: pointGeometry.attributes.position,
+      deformedVertices, normals, mode
+    });
+    particleCount += count;
+    return pointCloud;
+  }
+
+  function buildParticleRig() {
+    makeParticleMaterial();
+    const allMeshes = [];
+    root.traverse(node => { if (node.isMesh) allMeshes.push(node); });
+    for (const mesh of allMeshes) {
+      let mode = "skin", count = 15000;
+      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = 1250; }
+      else if (mesh.name === "mesh_3") { mode = "teeth"; count = 650; }
+      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = mesh.name === "cora-hair-cap" ? 2500 : 500; }
+      else if (mesh.name === "mesh_2") { mode = "skin"; count = 17000; }
+      createSurfaceParticles(mesh, count, mode);
+    }
+  }
+
+  function updateParticleRig(now) {
+    if (!particleMaterial || !particleGroups.length) return;
+    const elapsed = (now - startTime) * 0.001;
+    particleMaterial.uniforms.uTime.value = elapsed;
+    particleMaterial.uniforms.uVoice.value = voiceSmooth;
+    particleMaterial.uniforms.uEmotion.value.setHex(EMOTIONS[emotion] || EMOTIONS.neutral);
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    for (const group of particleGroups) {
+      const mesh = group.mesh, geo = mesh.geometry, count = geo.attributes.position.count;
+      for (let v = 0; v < count; v++) {
+        mesh.getVertexPosition(v, va);
+        const offset = v * 3;
+        group.deformedVertices[offset] = va.x;
+        group.deformedVertices[offset + 1] = va.y;
+        group.deformedVertices[offset + 2] = va.z;
+      }
+      const out = group.positionAttribute.array;
+      for (let i = 0; i < group.count; i++) {
+        const a = group.triangles[i * 3], b = group.triangles[i * 3 + 1], c = group.triangles[i * 3 + 2];
+        const wa = group.bary[i * 3], wb = group.bary[i * 3 + 1], wc = group.bary[i * 3 + 2];
+        const ia = a * 3, ib = b * 3, ic = c * 3, oi = i * 3;
+        const ax = group.deformedVertices[ia], ay = group.deformedVertices[ia + 1], az = group.deformedVertices[ia + 2];
+        const bx = group.deformedVertices[ib], by = group.deformedVertices[ib + 1], bz = group.deformedVertices[ib + 2];
+        const cx = group.deformedVertices[ic], cy = group.deformedVertices[ic + 1], cz = group.deformedVertices[ic + 2];
+        let nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+        let ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+        let nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        const nl = Math.max(0.0001, Math.hypot(nx, ny, nz)); nx /= nl; ny /= nl; nz /= nl;
+        const drift = Math.sin(elapsed * 0.8 + group.phases[i]) * 0.0016 + voiceSmooth * 0.0018;
+        out[oi] = ax * wa + bx * wb + cx * wc + nx * drift;
+        out[oi + 1] = ay * wa + by * wb + cy * wc + ny * drift;
+        out[oi + 2] = az * wa + bz * wb + cz * wc + nz * drift;
+      }
+      group.positionAttribute.needsUpdate = true;
+    }
+  }
+
   function applyEmotion() {
     const color = EMOTIONS[emotion] || EMOTIONS.neutral;
     if (auraMaterial) auraMaterial.color.setHex(color);
@@ -199,6 +386,7 @@
             morphMaps.push({ mesh: node, keys: Object.keys(node.morphTargetDictionary) });
             node.morphTargetInfluences.fill(0);
           }
+          sourceMeshes.push(node);
           const materials = Array.isArray(node.material) ? node.material : [node.material];
           const tunedMaterials = materials.map(material => {
             if (!material) return material;
@@ -211,6 +399,10 @@
               else if (node.name === "mesh_2") tuned.color.multiply(new THREE.Color(0xffe0cf));
               else if (node.name === "mesh_3") tuned.color.multiply(new THREE.Color(0xffe9ce));
             }
+            tuned.transparent = true;
+            tuned.opacity = node.name === "mesh_2" ? 0.10 : 0.14;
+            tuned.depthWrite = false;
+            tuned.depthTest = false;
             tuned.needsUpdate = true;
             return tuned;
           });
@@ -222,14 +414,15 @@
         }
         scene.add(root);
         buildHair();
-        const distance = Math.max(size.y * 1.68, size.z * 1.62, 3.55);
+        buildParticleRig();
+        const distance = Math.max(size.y * 1.82, size.z * 1.70, 3.9);
         camera.position.set(0, size.y * 0.015, distance);
         camera.lookAt(0, 0, 0);
         camera.near = 0.05;
         camera.far = 30;
         camera.updateProjectionMatrix();
         modelReady = true;
-        canvas.dataset.renderer = "threejs-facecap-morph";
+        canvas.dataset.renderer = "threejs-facecap-particles";
         canvas.dataset.ready = "1";
         canvas.setAttribute("aria-label", "چهره سه‌بعدی زنده Cora");
         applyEmotion();
@@ -329,6 +522,7 @@
     if (modelReady) {
       updateBlink(now);
       updateMorphs();
+      updateParticleRig(now);
       root.rotation.y += (targetX * 0.13 - root.rotation.y) * 0.035;
       root.rotation.x += (-targetY * 0.055 - root.rotation.x) * 0.035;
     }
@@ -435,6 +629,7 @@
     return {
       ready: modelReady,
       renderer: canvas ? canvas.dataset.renderer : "unmounted",
+      particleCount,
       frames,
       state,
       morphNames: morphMaps.flatMap(map => map.keys),
