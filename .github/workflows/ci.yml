@@ -26,6 +26,8 @@ jobs:
         run: node --check iridium-ecosystem.js
       - name: Run ecosystem static tests
         run: node tests/ecosystem-static.cjs
+      - name: Run ecosystem security contract tests
+        run: node tests/ecosystem-contract.cjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
