@@ -474,10 +474,11 @@
     return "<label class='" + cls + "'><span>" + escapeText(label) + "</span><textarea name='" + escapeText(name) + "' placeholder='" + escapeText(placeholder || "") + "'>" + escapeText(value || "") + "</textarea></label>";
   }
 
-  function controlSelect(label, name, options, wide) {
+  function controlSelect(label, name, options, wide, selectedValue) {
     const cls = wide ? "field wide" : "field";
     const items = options.map(function (item) {
-      return "<option value='" + escapeText(item.value) + "'>" + escapeText(item.label) + "</option>";
+      const selected = selectedValue !== undefined && String(selectedValue) === String(item.value) ? " selected" : "";
+      return "<option value='" + escapeText(item.value) + "'" + selected + ">" + escapeText(item.label) + "</option>";
     }).join("");
     return "<label class='" + cls + "'><span>" + escapeText(label) + "</span><select name='" + escapeText(name) + "'>" + items + "</select></label>";
   }
