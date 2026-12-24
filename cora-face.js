@@ -304,6 +304,7 @@
     raf = 0;
     if (observer) observer.disconnect();
     observer = null;
+    window.removeEventListener("resize", resize);
     if (host) {
       host.removeEventListener("pointermove", onPointerMove);
       host.removeEventListener("pointerleave", onPointerLeave);
