@@ -18,4 +18,7 @@ assert.match(app, /voiceAudio\.play\(\)/, "Cora audio must be explicitly played.
 assert.match(app, /if \(voiceEnabled\) unlockVoice\(\)/, "Audio context must be unlocked in the user send gesture.");
 assert.doesNotMatch(app, /Math\.random\(\)\s*\*\s*0\.48|SpeechSynthesisUtterance/, "Do not use random fake mouth motion or silent browser TTS fallback.");
 assert.doesNotMatch(html, /iridium-avatar\.jpg|coraFallback/, "Static face image must be removed from the active interface.");
+assert.match(face, /voiceSmooth \+= \(voice-voiceSmooth\)/, "Mouth movement must smooth actual audio amplitude.");
+assert.match(app, /voiceGeneration\+\+/, "Stopping audio must invalidate stale in-flight requests.");
+assert.match(app, /lastIndexOf\(" ", end\)/, "TTS chunks must preserve Persian word boundaries.");
 console.log("PASS: Cora procedural face, real Soniox audio wiring and mouth-sync contracts.");
