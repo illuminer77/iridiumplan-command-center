@@ -19,7 +19,7 @@
   let runtimePromise = null, renderer = null, scene = null, camera = null, root = null;
   let faceMeshes = [], morphMaps = [], sourceMeshes = [], particleGroups = [], particleMaterial = null, particleCount = 0, aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
-  let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null, mouthSeal = null, mouthLine = null;
+  let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null, mouthSeal = null, mouthLine = null, teethMesh = null;
   let initialized = false, modelReady = false, destroyed = false, visible = true;
   let lastFrame = 0, startTime = 0, blinkAt = 0, blinkStart = -1, blink = 0;
   let voice = 0, voiceSmooth = 0, mouth = 0, mouthSmooth = 0;
@@ -175,6 +175,7 @@
   function buildMouth() {
     const head = root.getObjectByName("mesh_2");
     const teeth = root.getObjectByName("mesh_3");
+    teethMesh = teeth;
     if (!head || !teeth) return;
     head.updateWorldMatrix(true, false);
     teeth.updateWorldMatrix(true, false);
@@ -184,8 +185,9 @@
     const localCenter = head.worldToLocal(centerWorld.clone());
     const frontWorld = new THREE.Vector3(centerWorld.x, centerWorld.y, teethBounds.max.z + 0.018);
     const localFront = head.worldToLocal(frontWorld);
-    const width = Math.max(0.12, teethSize.x * 0.64);
-    const height = Math.max(0.035, teethSize.y * 0.72);
+    localFront.z += 0.16;
+    const width = Math.max(0.14, teethSize.x * 0.82);
+    const height = Math.max(0.055, teethSize.y * 1.12);
 
     mouthSeal = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 20),
@@ -600,15 +602,16 @@
   function updateMorphs() {
     if (!modelReady) return;
     const open = Math.max(mouthSmooth, voiceSmooth * 0.88);
-    setMorph("jawOpen", open < 0.12 ? -0.65 : open);
+    setMorph("jawOpen", open < 0.12 ? -1.0 : open);
     setMorph("mouthFunnel", viseme === "round" ? Math.max(0.35, open * 0.55) : 0);
     setMorph("mouthPucker", viseme === "pucker" ? Math.max(0.32, open * 0.5) : 0);
     setMorph("mouthClose", open < 0.12 ? 1.0 : 0);
-    setMorph("mouthPress_L", open < 0.12 ? 0.62 : 0);
-    setMorph("mouthPress_R", open < 0.12 ? 0.62 : 0);
+    setMorph("mouthPress_L", open < 0.12 ? 1.0 : 0);
+    setMorph("mouthPress_R", open < 0.12 ? 1.0 : 0);
     setMorph("mouthRollLower", open < 0.12 ? 0.18 : 0);
     if (mouthSeal) mouthSeal.visible = open < 0.16;
     if (mouthLine) mouthLine.visible = open < 0.16;
+    if (teethMesh) teethMesh.visible = open >= 0.16;
     setMorph("eyeBlink_L", blink);
     setMorph("eyeBlink_R", blink);
     setMorph("eyeLookOut_L", Math.max(0, gazeX) * 0.32);
