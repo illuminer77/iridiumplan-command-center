@@ -120,16 +120,19 @@ window.supabase={
   </main>
 
   <aside id="settingsDrawer" class="settings-drawer" hidden>
-    <button class="drawer-backdrop" data-close-settings aria-label="بستن تنظیمات"></button>
-    <section class="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-      <header><div><span class="eyebrow">IRIDIUMPLAN</span><h2 id="settingsTitle">تنظیمات Cora</h2></div><button id="closeSettings" class="icon-button" type="button" aria-label="بستن">×</button></header>
-      <label class="settings-toggle"><span>پاسخ صوتی</span><input id="voiceEnabled" type="checkbox" checked></label>
-      <label class="field"><span>نشانی API دلخواه</span><input id="providerUrl" type="url" placeholder="https://api.example.com/v1"></label>
-      <label class="field"><span>نام مدل</span><input id="providerModel" type="text" placeholder="model-name"></label>
-      <label class="field"><span>کلید API (فقط در حافظه موقت)</span><input id="providerKey" type="password" autocomplete="off" placeholder="کلید را وارد کن"></label>
-      <p class="settings-note">نشانی و نام مدل در همین مرورگر ذخیره می‌شوند؛ کلید API ذخیره نمی‌شود. در این نسخه، مسیریابی گفتگو همچنان از طریق Supabase Core انجام می‌شود و اتصال مستقیم این پروفایل هنوز فعال نیست.</p>
-      <button id="saveProvider" class="primary-button" type="button">ذخیره پروفایل محلی</button>
-      <p id="settingsStatus" class="chat-status" role="status"></p>
+    <button class="drawer-backdrop" data-close-settings aria-label="بستن کنترل"></button>
+    <section class="settings-sheet control-sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <header><div><span class="eyebrow">IRIDIUMPLAN · OWNER CONTROL</span><h2 id="settingsTitle">هسته کنترل Cora</h2></div><button id="closeSettings" class="icon-button" type="button" aria-label="بستن">×</button></header>
+      <nav id="controlTabs" class="control-tabs" aria-label="بخش‌های کنترل">
+        <button type="button" class="control-tab active" data-tab="overview">نمای کلی</button>
+        <button type="button" class="control-tab" data-tab="providers">مدل‌ها</button>
+        <button type="button" class="control-tab" data-tab="agents">عامل‌ها</button>
+        <button type="button" class="control-tab" data-tab="approvals">تأییدها</button>
+        <button type="button" class="control-tab" data-tab="memory">حافظه</button>
+        <button type="button" class="control-tab" data-tab="tasks">وظایف</button>
+        <button type="button" class="control-tab" data-tab="connectors">APIها</button>
+      </nav>
+      <div id="controlContent" class="control-content" aria-live="polite"><p class="chat-status">در حال دریافت وضعیت هسته…</p></div>
     </section>
   </aside>
 </body>
