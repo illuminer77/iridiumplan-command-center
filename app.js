@@ -11,7 +11,7 @@
   const auth = $("auth"), app = $("app"), login = $("login");
   const messages = $("messages"), prompt = $("prompt");
   let activeSession = null, conversationId = null, voiceEnabled = localStorage.getItem("cora.voice") !== "false";
-  let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voiceAudio = null, voiceObjectUrl = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0;
+  let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voiceAudio = null, voiceObjectUrl = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0;
   let controlData = null, activeControlTab = "overview", controlNotice = "", controlError = "";
 
   const escapeText = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -160,7 +160,8 @@
     if (voiceRaf) cancelAnimationFrame(voiceRaf);
     voiceRaf = 0;
     if (voiceSource) { try { voiceSource.disconnect(); } catch (_) {} }
-    voiceSource = null;
+    if (voiceAnalyser) { try { voiceAnalyser.disconnect(); } catch (_) {} }
+    voiceSource = null; voiceAnalyser = null;
     if (voiceAudio) {
       voiceAudio.onended = voiceAudio.onerror = voiceAudio.onpause = null;
       try { voiceAudio.pause(); } catch (_) {}
@@ -174,6 +175,7 @@
   }
 
   function stopSpeech() {
+    voiceGeneration++;
     voiceQueue.length = 0;
     if (voiceAbort) voiceAbort.abort();
     voiceAbort = null;
@@ -195,9 +197,21 @@
     const value = String(text || "").trim();
     if (!voiceEnabled || !value) return false;
     // The Edge Function accepts at most 700 characters per request.
-    for (let i = 0; i < value.length; i += 620) {
-      const part = value.slice(i, i + 620).trim();
+    let offset = 0;
+    while (offset < value.length) {
+      let end = Math.min(offset + 620, value.length);
+      if (end < value.length) {
+        const space = value.lastIndexOf(" ", end);
+        if (space > offset + 260) end = space;
+        else {
+          const nextSpace = value.indexOf(" ", end);
+          if (nextSpace > 0 && nextSpace - offset <= 700) end = nextSpace;
+        }
+      }
+      const part = value.slice(offset, end).trim();
       if (part) voiceQueue.push(part);
+      offset = end;
+      while (value[offset] === " ") offset++;
     }
     if (!voiceBusy) playNextSpeech();
     return true;
@@ -233,6 +247,7 @@
   async function playNextSpeech() {
     if (voiceBusy || !voiceEnabled || !voiceQueue.length) return;
     voiceBusy = true;
+    const generation = voiceGeneration;
     const text = voiceQueue.shift();
     const aborter = new AbortController();
     voiceAbort = aborter;
@@ -247,6 +262,7 @@
         cache: "no-store",
         signal: aborter.signal
       });
+      if (generation !== voiceGeneration) return;
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
         throw new Error(payload.message || payload.error || "سرویس صدای Cora پاسخ نداد (" + response.status + ").");
@@ -294,12 +310,14 @@
         voiceRaf = requestAnimationFrame(animate);
       };
       voiceAudio.onended = () => {
+        if (generation !== voiceGeneration) return;
         cleanupVoiceAudio();
         voiceBusy = false; voiceAbort = null;
         if (voiceEnabled && voiceQueue.length) playNextSpeech();
         else setCoraState("آماده‌ام", "ready");
       };
       voiceAudio.onerror = () => {
+        if (generation !== voiceGeneration) return;
         cleanupVoiceAudio();
         voiceBusy = false; voiceAbort = null;
         $("chatStatus").textContent = "خطای پخش صدای Cora؛ مرورگر نتوانست فایل صوتی را پخش کند.";
@@ -309,6 +327,7 @@
       await voiceAudio.play();
       voiceRaf = requestAnimationFrame(animate);
     } catch (error) {
+      if (generation !== voiceGeneration) return;
       cleanupVoiceAudio();
       voiceBusy = false; voiceAbort = null;
       if (error.name !== "AbortError") {
