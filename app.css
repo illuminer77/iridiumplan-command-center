@@ -70,3 +70,47 @@ button{cursor:pointer}
 @media(max-width:1050px){.workspace{grid-template-columns:1fr;grid-template-rows:minmax(500px,1fr) minmax(320px,40vh)}.portrait-stage{min-height:0}.conversation-panel{min-height:320px}}
 @media(max-width:620px){.topbar{height:58px;flex-basis:58px;padding:0 10px}.brand-sub{display:none}.connection-status{font-size:9px}.workspace{padding:8px;gap:8px;grid-template-rows:minmax(340px,54dvh) minmax(300px,1fr)}.portrait-stage{border-radius:18px}.conversation-panel{padding:12px;border-radius:18px}.conversation-heading h2{font-size:15px}.messages{min-height:170px}.composer{gap:6px}.composer-actions{gap:4px}.icon-button{width:34px;height:38px}.send-button{width:38px;height:38px}.portrait-caption{bottom:12px;left:14px}.portrait-caption strong{font-size:20px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.control-sheet{width:min(680px,96vw);padding:22px}
+.control-tabs{display:flex;gap:6px;overflow-x:auto;padding:0 0 14px;margin-bottom:14px;border-bottom:1px solid var(--line);scrollbar-width:thin}
+.control-tab{flex:0 0 auto;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);padding:9px 12px;font-size:11px}
+.control-tab.active{color:#fff;border-color:rgba(168,139,255,.42);background:rgba(115,90,175,.22)}
+.control-content{max-height:calc(100dvh - 160px);overflow:auto;padding:2px 2px 28px;scrollbar-width:thin}
+.control-card{border:1px solid var(--line);border-radius:15px;background:rgba(255,255,255,.025);padding:14px;margin:0 0 12px}
+.control-card h3{font-size:13px;margin:0 0 12px;color:#eee7ff}
+.control-card p{font-size:11px;line-height:1.8;color:var(--muted)}
+.control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.control-stat{padding:12px;border-radius:12px;background:rgba(137,109,198,.1);border:1px solid rgba(168,139,255,.15)}
+.control-stat strong{display:block;font-size:23px;color:#f4e9ff}
+.control-stat span{font-size:10px;color:var(--muted)}
+.control-list{display:grid;gap:8px}
+.control-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:11px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(174,151,255,.11)}
+.control-row-main{min-width:0;display:grid;gap:4px}
+.control-row-main strong{font-size:12px;overflow-wrap:anywhere}
+.control-row-main small{font-size:10px;line-height:1.7;color:var(--muted);overflow-wrap:anywhere}
+.control-actions{display:flex;flex-wrap:wrap;gap:6px;flex:0 0 auto}
+.mini-button{border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:rgba(111,84,169,.16);color:#e9e1fb;font-size:10px}
+.mini-button:hover{border-color:var(--violet)}
+.mini-button.danger{color:#ffb6c0;border-color:rgba(255,138,156,.25);background:rgba(140,43,67,.12)}
+.mini-button:disabled{opacity:.4;cursor:not-allowed}
+.status-pill{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:3px 8px;font-size:9px;color:#c7bedb;white-space:nowrap}
+.status-pill.ready,.status-pill.active,.status-pill.approved,.status-pill.completed{color:#8ce6bb;border-color:rgba(140,230,187,.25)}
+.status-pill.pending,.status-pill.waiting_approval,.status-pill.queued{color:#e5c98d;border-color:rgba(229,201,141,.25)}
+.status-pill.error,.status-pill.disabled,.status-pill.rejected,.status-pill.failed{color:#ff9caa;border-color:rgba(255,156,170,.25)}
+.control-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.control-form .field{margin:0;min-width:0}
+.control-form .field.wide{grid-column:1/-1}
+.control-form input,.control-form select,.control-form textarea{width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#090c18;color:var(--text);padding:9px;outline:none;font-size:11px;direction:auto}
+.control-form textarea{min-height:70px;resize:vertical;line-height:1.6}
+.control-form .primary-button{grid-column:1/-1;margin-top:4px}
+.control-form details{grid-column:1/-1;border:1px solid rgba(174,151,255,.12);border-radius:10px;padding:10px}
+.control-form summary{font-size:11px;color:#d4c8ee;cursor:pointer}
+.control-form details .control-form{margin-top:12px}
+.control-note{font-size:10px;color:var(--muted);line-height:1.8;margin:10px 0}
+.control-notice{padding:10px 12px;border:1px solid rgba(140,230,187,.25);border-radius:10px;color:#a7ebc9;background:rgba(31,104,76,.1);font-size:10px;margin:0 0 12px}
+.control-error{padding:10px 12px;border:1px solid rgba(255,138,156,.25);border-radius:10px;color:#ffb6c0;background:rgba(140,43,67,.1);font-size:10px;margin:0 0 12px}
+.control-toggle{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#d7d0e8;padding:8px 0}
+.control-toggle input{accent-color:var(--violet)}
+.control-empty{padding:22px;text-align:center;color:var(--muted);font-size:11px;border:1px dashed var(--line);border-radius:12px}
+.control-code{font-family:ui-monospace,monospace;direction:ltr;text-align:left;font-size:10px;color:#b8add1;overflow-wrap:anywhere}
+@media(max-width:620px){.control-sheet{width:100vw;padding:16px}.control-content{max-height:calc(100dvh - 150px)}.control-form{grid-template-columns:1fr}.control-form .field.wide{grid-column:auto}.control-form .primary-button{grid-column:auto}.control-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.control-row{flex-direction:column}.control-actions{width:100%}}
