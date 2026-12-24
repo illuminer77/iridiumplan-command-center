@@ -235,10 +235,10 @@ Deno.serve(async (req: Request) => {
         else endpoint.searchParams.set(key, JSON.stringify(value));
       }
       attempted.push(code);
-      void supabase.from("model_route_events").insert({
+      await supabase.from("model_route_events").insert({
         provider_code: code, model_code: model, event_type: "attempt",
         details: { conversation_id: conversationId },
-      }).then(() => {}).catch(() => {});
+      });
 
       try {
         const anthropic = apiFormat === "anthropic";
