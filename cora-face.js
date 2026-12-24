@@ -138,7 +138,6 @@
         uEmotion: { value: new THREE.Color(EMOTIONS.neutral) }
       },
       vertexShader: `
-        attribute vec3 color;
         attribute float aSize;
         attribute float aPhase;
         varying vec3 vColor;
