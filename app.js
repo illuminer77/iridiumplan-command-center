@@ -126,6 +126,10 @@
         state.answer = payload.answer || payload.reply || payload.response || payload.content || payload.message || "";
         state.conversationId = payload.conversation_id || state.conversationId;
         pending.textContent = state.answer || "پاسخ دریافت شد.";
+        if (state.answer) {
+          enqueueSpeech(state.answer);
+          state.speechQueued = true;
+        }
         return state;
       }
       if (!response.body) throw new Error("جریان پاسخ در دسترس نیست.");
@@ -171,7 +175,12 @@
     voiceAudio = null;
     if (voiceObjectUrl) URL.revokeObjectURL(voiceObjectUrl);
     voiceObjectUrl = null;
-    if (window.CoraFace) { window.CoraFace.setVoiceLevel(0); window.CoraFace.setSpeechProgress(0); window.CoraFace.setState("ready"); }
+    if (window.CoraFace) {
+      window.CoraFace.setVoiceLevel(0);
+      window.CoraFace.setSpeechText("");
+      window.CoraFace.setSpeechProgress(0);
+      window.CoraFace.setState("ready");
+    }
   }
 
   function stopSpeech() {

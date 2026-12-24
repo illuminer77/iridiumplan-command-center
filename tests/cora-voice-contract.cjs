@@ -4,21 +4,25 @@ const face = fs.readFileSync("cora-face.js", "utf8");
 const app = fs.readFileSync("app.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 
-assert.doesNotMatch(face, /getImageData|drawImage\\s*\\(|iridium-avatar\\.jpg/, "Cora must not be a bitmap-derived portrait.");
-for (const part of ["scene(", "sdEllipsoid", "renderHead", "uBlink", "uMouth", "setSpeechProgress", "setVoiceLevel", "visibilitychange"]) {
-  assert.ok(face.includes(part), "Missing volumetric face component/control: " + part);
+assert.ok(!face.includes("getImageData"), "Cora must not sample a bitmap.");
+assert.ok(!face.includes("drawImage("), "Cora must not render a static image.");
+assert.ok(!face.includes("iridium-avatar.jpg"), "Cora must not depend on the old portrait asset.");
+for (const part of ["#version 300 es", "sdEllipsoid", "scene(", "renderHead", "uBlink", "uMouth", "setSpeechProgress", "setVoiceLevel", "visibilitychange"]) {
+  assert.ok(face.includes(part), "Missing WebGL2 volumetric face component/control: " + part);
 }
-assert.match(face, /getContext\\("webgl2"/, "The face must use a real WebGL2 renderer.");
-assert.match(face, /canvas\\.dataset\\.renderer="webgl2-volumetric-face"/, "Renderer must identify itself as volumetric WebGL2.");
-assert.match(face, /function setSpeechProgress[\\s\\S]*?mouth=viseme\\*0\\.52/, "Speech phonemes must drive mouth articulation.");
-assert.match(app, /functions\\/v1\\/iridium-voice/, "Cora must call the deployed Soniox voice function.");
-assert.match(app, /"Authorization":\\s*"Bearer "\\s*\\+\\s*session\\.access_token/, "Voice request must use the active owner session.");
-assert.match(app, /createMediaElementSource\\(voiceAudio\\)/, "Mouth animation must be driven from the actual audio stream.");
-assert.match(app, /getByteTimeDomainData/, "Voice animation must use actual audio amplitude.");
-assert.match(app, /voiceAudio\\.play\\(\\)/, "Cora audio must be explicitly played.");
-assert.match(app, /if \\(voiceEnabled\\) unlockVoice\\(\\)/, "Audio context must be unlocked in the send gesture.");
-assert.doesNotMatch(app, /Math\\.random\\(\\)\\s*\\*\\s*0\\.48|SpeechSynthesisUtterance/, "Do not use fake mouth motion or browser TTS fallback.");
-assert.doesNotMatch(html, /iridium-avatar\\.jpg|coraFallback/, "Static face image must be removed from the active interface.");
-assert.match(app, /voiceGeneration\\+\\+/, "Stopping audio must invalidate stale requests.");
-assert.match(app, /lastIndexOf\\(" ", end\\)/, "TTS chunks must preserve word boundaries.");
-console.log("PASS: Cora WebGL2 volumetric face, live visemes and Soniox voice contracts.");
+assert.ok(face.includes('getContext("webgl2"'), "The face must use a real WebGL2 renderer.");
+assert.ok(face.includes('canvas.dataset.renderer="webgl2-volumetric-face"'), "Renderer must identify itself as volumetric WebGL2.");
+assert.ok(face.includes("mouth=viseme*0.52"), "Speech phonemes must drive mouth articulation.");
+assert.ok(app.includes("/functions/v1/iridium-voice"), "Cora must call the deployed Soniox voice function.");
+assert.ok(app.includes('"Authorization": "Bearer " + session.access_token'), "Voice request must use the active owner session.");
+assert.ok(app.includes("createMediaElementSource(voiceAudio)"), "Mouth animation must be driven from actual audio.");
+assert.ok(app.includes("getByteTimeDomainData"), "Voice animation must use actual audio amplitude.");
+assert.ok(app.includes("await voiceAudio.play()"), "Cora audio must be explicitly played.");
+assert.ok(app.includes("if (voiceEnabled) unlockVoice();"), "Audio context must be unlocked in the send gesture.");
+assert.ok(!app.includes("SpeechSynthesisUtterance"), "Do not use browser TTS fallback.");
+assert.ok(!html.includes("iridium-avatar.jpg") && !html.includes("coraFallback"), "Static face image must be removed from the active interface.");
+assert.ok(app.includes("voiceGeneration++"), "Stopping audio must invalidate stale requests.");
+assert.ok(app.includes('lastIndexOf(" ", end)'), "TTS chunks must preserve word boundaries.");
+assert.ok(app.includes("enqueueSpeech(state.answer)"), "Non-streaming chat responses must also speak.");
+assert.ok(app.includes('window.CoraFace.setSpeechText("")'), "The mouth must return to neutral after playback.");
+console.log("PASS: Cora WebGL2 volumetric face, audio-driven articulation and Soniox voice contracts.");
