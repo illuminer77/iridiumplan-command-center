@@ -12,6 +12,9 @@ const server = http.createServer((req, res) => {
   } else if (pathname === "/cora-face.js") {
     res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" });
     res.end(fs.readFileSync(path.join(__dirname, "..", "cora-face.js"), "utf8"));
+  } else if (pathname === "/iridium-ecosystem.js") {
+    res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" });
+    res.end(fs.readFileSync(path.join(__dirname, "..", "iridium-ecosystem.js"), "utf8"));
   } else {
     res.writeHead(404); res.end("not found");
   }
