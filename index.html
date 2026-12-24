@@ -687,6 +687,21 @@ body[data-page="overview"] .entity-cgi,body[data-page="cora"] .entity-cgi{positi
  .entity-composer .voice-btn,.entity-composer #send{flex-basis:34px!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important}
 }
 </style>
+
+<style id="cora-final-face-stage">
+/* One stable viewport for the original animated particle renderer. */
+html,body,#app,#view{width:100%!important;height:100%!important;min-height:100%!important;margin:0!important;overflow:hidden!important;background:#030611!important}
+#app>.side,#app>.top,#app>.content>.welcome,#app>.content>.nav,#view>.entity-world>.entity-head,
+.entity-copy,.entity-facts,.entity-lower,.entity-extra,.entity-presence,.entity-identity{display:none!important}
+#app>.content,#view{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;padding:0!important;margin:0!important;max-width:none!important;overflow:hidden!important}
+.entity-world{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;display:block!important;overflow:hidden!important;background:radial-gradient(ellipse at 50% 46%,#17243b 0%,#080d19 48%,#02040a 100%)!important}
+.entity-stage{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;display:block!important;overflow:hidden!important;background:transparent!important}
+.entity-core{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;display:block!important;transform:none!important;overflow:hidden!important;background:transparent!important;filter:none!important}
+.entity-portrait{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;display:block!important;overflow:hidden!important;background:transparent!important;transform:none!important;filter:none!important}
+.entity-cgi{position:fixed!important;inset:0!important;left:0!important;top:0!important;width:100vw!important;height:100dvh!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;display:block!important;opacity:1!important;visibility:visible!important;z-index:5!important;transform:none!important;filter:none!important;mix-blend-mode:screen!important;pointer-events:auto!important;touch-action:pan-y!important}
+.entity-halo,.entity-scan,.entity-portrait:before,.entity-portrait:after,.entity-aura{display:none!important}
+@media(max-width:900px){.entity-world,.entity-stage,.entity-core,.entity-portrait,.entity-cgi{width:100vw!important;height:100dvh!important;min-height:0!important;inset:0!important}}
+</style>
 </head><body>
 <div id="auth" class="auth"><div class="authbox"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><h1>Welcome back</h1><p>Sign in to access your private command center.</p><form id="login"><div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="you@company.com"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="••••••••"></div><div id="loginerr" class="error"></div><button type="submit" class="btn primary" style="width:100%;padding:12px" id="loginbtn">Sign in</button></form></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><div class="logo">I</div><div class="brandtext"><b>IRIDIUMPLAN</b><small>COLLECTIVE INTELLIGENCE</small></div></div><div class="navlabel">مرکز عملیات</div><nav class="nav">
@@ -699,7 +714,7 @@ body[data-page="overview"] .entity-cgi,body[data-page="cora"] .entity-cgi{positi
 </nav><div class="sidefoot">IRIDIUM CORE · PRIVATE INSTANCE<br><span id="build">Connecting…</span></div></aside>
 <main class="main"><header class="top"><div><h1 id="pagetitle">داشبورد اصلی</h1><p>Central intelligence · Control plane</p></div><div class="user"><span id="emailview"></span><span class="avatar">A</span><button class="btn" id="logout">Sign out</button></div></header><div class="content" id="view"><div class="empty">Loading command center…</div></div></main></div>
 <script>
-(()=>{const SUPABASE_URL="https://qvxlodifxnxzapyzmijh.supabase.co";const KEY="sb_publishable_iJBuaGXE6YZNdEX8zkqVgQ_v0uCqN7_";const CORE=SUPABASE_URL+"/functions/v1/iridium-core";const VOICE=SUPABASE_URL+"/functions/v1/iridium-voice";if(!window.supabase?.createClient){const box=document.getElementById("loginerr");if(box)box.textContent="راه‌انداز داخلی ورود بارگذاری نشد؛ صفحه را تازه‌سازی کن.";return;}const sb=window.supabase.createClient(SUPABASE_URL,KEY);let data=null,page="overview",conversation=null,newConversationId=null,voiceEnabled=true,recognition=null,voiceAudio=null,voiceConfigured=false;
+(()=>{const SUPABASE_URL="https://qvxlodifxnxzapyzmijh.supabase.co";const KEY="sb_publishable_iJBuaGXE6YZNdEX8zkqVgQ_v0uCqN7_";const CORE=SUPABASE_URL+"/functions/v1/iridium-core";const VOICE=SUPABASE_URL+"/functions/v1/iridium-voice";const FACE=SUPABASE_URL+"/functions/v1/cora-face-reference";if(!window.supabase?.createClient){const box=document.getElementById("loginerr");if(box)box.textContent="راه‌انداز داخلی ورود بارگذاری نشد؛ صفحه را تازه‌سازی کن.";return;}const sb=window.supabase.createClient(SUPABASE_URL,KEY);let data=null,page="overview",conversation=null,newConversationId=null,voiceEnabled=true,recognition=null,voiceAudio=null,voiceConfigured=false;
 const $=id=>document.getElementById(id);
 /* Bind sign-in before the rest of the app initializes. */
 $("login").addEventListener("submit",async e=>{
@@ -1130,6 +1145,71 @@ function initEntityVisual(){
   ctx.globalCompositeOperation="source-over";
   canvas.dataset.renderer="depth-projected-3d-particles";canvas.dataset.renderedFrames=String((Number(canvas.dataset.renderedFrames)||0)+1);canvas.dataset.motionTime=String(now);canvas.dataset.particleMotion="orbital-depth-flow";
  }
+
+ // Gemini reference is converted back into the same live 3D particle renderer.
+ // The generated image is never displayed as a flat replacement.
+ const geminiFaceCacheKey="iridium_cora_gemini_face_v1";
+ function applyGeminiFaceData(dataUrl){
+  return new Promise((resolve,reject)=>{
+   const image=new Image();
+   image.onload=()=>{
+    try{
+     const sw=320,sh=426,off=document.createElement("canvas");off.width=sw;off.height=sh;
+     const ox=off.getContext("2d",{willReadFrequently:true});ox.fillStyle="#030611";ox.fillRect(0,0,sw,sh);
+     const ratio=Math.max(sw/image.width,sh/image.height),dw=image.width*ratio,dh=image.height*ratio;
+     ox.drawImage(image,(sw-dw)/2,(sh-dh)/2,dw,dh);
+     const pixels=ox.getImageData(0,0,sw,sh).data,newHead=[];let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+     for(let py=2;py<sh-2;py+=3)for(let px=2;px<sw-2;px+=3){
+      const i=(py*sw+px)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2],lum=.2126*r+.7152*g+.0722*b;
+      const hi=Math.max(r,g,b),lo=Math.min(r,g,b),sat=hi?((hi-lo)/hi):0;
+      if(lum<27||sat>.92)continue;
+      const x=(px-sw/2)/(sh*.5)*.96,y=(py-sh/2)/(sh*.5)*1.04;
+      const probability=clamp(.24+(lum/255)*.62,.24,.86);
+      if(rand()>probability)continue;
+      const light=clamp(lum/255,.08,1),z=depth(x,y)+light*.055;
+      const p={x,y,z,r:.52+light*.88,phase:rand()*6.28,seed:light,intensity:light};
+      newHead.push(p);minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+     }
+     if(newHead.length<1800)throw new Error("Gemini reference did not contain enough facial detail");
+     head.splice(0,head.length,...newHead);
+     faceBounds.halfW=Math.max(.1,(maxX-minX)/2);faceBounds.halfH=Math.max(.1,(maxY-minY)/2);
+     canvas.dataset.referenceParticles=String(head.length);
+     canvas.dataset.anatomyLayer="gemini-image-sampled-live-particles";
+     canvas.dataset.geminiFace="applied";
+     resolve(head.length);
+    }catch(error){reject(error)}
+   };
+   image.onerror=()=>reject(new Error("Generated face image could not be decoded"));
+   image.src=dataUrl;
+  });
+ }
+ async function enhanceFaceWithGemini(){
+  if(canvas.dataset.geminiFace==="applied"||canvas.dataset.geminiRequest==="running")return;
+  canvas.dataset.geminiRequest="running";
+  try{
+   const cached=localStorage.getItem(geminiFaceCacheKey);
+   if(cached){await applyGeminiFaceData(cached);return}
+   const started=performance.now();
+   while(Number(canvas.dataset.renderedFrames)<18&&performance.now()-started<5000)await new Promise(r=>setTimeout(r,120));
+   const session=(await sb.auth.getSession()).data.session;
+   if(!session)throw new Error("Authenticated session required");
+   const sourceImage=canvas.toDataURL("image/jpeg",.84);
+   const response=await fetch(FACE,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({source_image:sourceImage}),signal:AbortSignal.timeout(125000)});
+   const result=await response.json().catch(()=>({error:"Invalid Gemini response"}));
+   if(!response.ok||!result.ok||!result.image_data)throw new Error(result.error||("Gemini image request failed ("+response.status+")"));
+   const dataUrl="data:"+(result.mime_type||"image/png")+";base64,"+result.image_data;
+   try{localStorage.setItem(geminiFaceCacheKey,dataUrl)}catch(_){}
+   await applyGeminiFaceData(dataUrl);
+   canvas.dataset.geminiModel=result.model||"gemini-3.1-flash-image";
+  }catch(error){
+   canvas.dataset.geminiFace="unavailable";
+   canvas.dataset.geminiError=String(error?.message||error).slice(0,220);
+  }finally{
+   if(canvas.dataset.geminiFace!=="applied")canvas.dataset.geminiRequest="failed";
+  }
+ }
+ setTimeout(enhanceFaceWithGemini,1600);
+
  observer=new ResizeObserver(resize);observer.observe(host);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!raf)raf=requestAnimationFrame(draw)});
  resize();raf=requestAnimationFrame(draw);
@@ -1140,7 +1220,7 @@ function ensureEntityFace(){
  const started=performance.now();let active=false;
  const check=()=>{
   if(!canvas.isConnected||active)return;
-  if(Number(canvas.dataset.renderedFrames)>2)return;
+  if(canvas.dataset.ready==="1"||Number(canvas.dataset.renderedFrames)>2)return;
   if(performance.now()-started<1200){requestAnimationFrame(check);return}
   active=true;const ctx=canvas.getContext("2d",{alpha:true});if(!ctx)return;
   canvas.dataset.renderer="cora-3d-rescue";canvas.dataset.fallback="true";
