@@ -250,23 +250,23 @@
     setMorph("mouthFunnel", viseme === "round" ? Math.max(0.35, open * 0.55) : 0);
     setMorph("mouthPucker", viseme === "pucker" ? Math.max(0.32, open * 0.5) : 0);
     setMorph("mouthClose", open < 0.08 ? 0.12 : 0);
-    setMorph("eyeBlinkLeft", blink);
-    setMorph("eyeBlinkRight", blink);
-    setMorph("eyeLookOutLeft", Math.max(0, gazeX) * 0.32);
-    setMorph("eyeLookInLeft", Math.max(0, -gazeX) * 0.32);
-    setMorph("eyeLookInRight", Math.max(0, gazeX) * 0.32);
-    setMorph("eyeLookOutRight", Math.max(0, -gazeX) * 0.32);
-    setMorph("eyeLookUpLeft", Math.max(0, -gazeY) * 0.25);
-    setMorph("eyeLookUpRight", Math.max(0, -gazeY) * 0.25);
-    setMorph("eyeLookDownLeft", Math.max(0, gazeY) * 0.25);
-    setMorph("eyeLookDownRight", Math.max(0, gazeY) * 0.25);
-    setMorph("mouthSmileLeft", emotion === "joy" ? 0.32 : 0);
-    setMorph("mouthSmileRight", emotion === "joy" ? 0.32 : 0);
-    setMorph("mouthFrownLeft", emotion === "sad" || emotion === "empathy" ? 0.18 : 0);
-    setMorph("mouthFrownRight", emotion === "sad" || emotion === "empathy" ? 0.18 : 0);
+    setMorph("eyeBlink_L", blink);
+    setMorph("eyeBlink_R", blink);
+    setMorph("eyeLookOut_L", Math.max(0, gazeX) * 0.32);
+    setMorph("eyeLookIn_L", Math.max(0, -gazeX) * 0.32);
+    setMorph("eyeLookIn_R", Math.max(0, gazeX) * 0.32);
+    setMorph("eyeLookOut_R", Math.max(0, -gazeX) * 0.32);
+    setMorph("eyeLookUp_L", Math.max(0, -gazeY) * 0.25);
+    setMorph("eyeLookUp_R", Math.max(0, -gazeY) * 0.25);
+    setMorph("eyeLookDown_L", Math.max(0, gazeY) * 0.25);
+    setMorph("eyeLookDown_R", Math.max(0, gazeY) * 0.25);
+    setMorph("mouthSmile_L", emotion === "joy" ? 0.32 : 0);
+    setMorph("mouthSmile_R", emotion === "joy" ? 0.32 : 0);
+    setMorph("mouthFrown_L", emotion === "sad" || emotion === "empathy" ? 0.18 : 0);
+    setMorph("mouthFrown_R", emotion === "sad" || emotion === "empathy" ? 0.18 : 0);
     setMorph("browInnerUp", emotion === "surprise" || emotion === "empathy" ? 0.24 : 0);
-    setMorph("browDownLeft", emotion === "anger" ? 0.2 : 0);
-    setMorph("browDownRight", emotion === "anger" ? 0.2 : 0);
+    setMorph("browDown_L", emotion === "anger" ? 0.2 : 0);
+    setMorph("browDown_R", emotion === "anger" ? 0.2 : 0);
   }
 
   function draw(now) {

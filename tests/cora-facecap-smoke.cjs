@@ -40,8 +40,8 @@ const { chromium } = require("playwright");
     assert.equal(initial.renderer, "threejs-facecap-morph");
     assert.ok(initial.morphNames.length >= 20, "The head must expose a full facial morph rig.");
     assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("jawopen")), "Jaw morph target is required.");
-    assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("eyeblinkleft")), "Left blink morph target is required.");
-    assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("eyeblinkright")), "Right blink morph target is required.");
+    assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("eyeblink_l")), "Left blink morph target is required.");
+    assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("eyeblink_r")), "Right blink morph target is required.");
     await page.screenshot({ path: "cora-facecap-preview.png" });
     await page.evaluate(() => {
       window.CoraFace.setSpeechText("سلام، من کورا هستم");
