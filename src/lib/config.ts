@@ -1,0 +1,1 @@
+const env=(k:string)=>((import.meta as ImportMeta&{env?:Record<string,string>}).env?.[k]||"").trim(); export const config={url:env("VITE_SUPABASE_URL"),key:env("VITE_SUPABASE_ANON_KEY"),core:env("VITE_CORE_FUNCTION")||"iridium-v2-core"}; export const configured=()=>Boolean(config.url&&config.key);
