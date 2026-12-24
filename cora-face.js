@@ -98,6 +98,10 @@
       metalness: 0,
       sheen: 0.24,
       sheenColor: new THREE.Color(0x785343),
+      transparent: true,
+      opacity: 0.06,
+      depthWrite: false,
+      depthTest: false,
       side: THREE.DoubleSide
     });
     const capGeometry = new THREE.SphereGeometry(1, 64, 40, 0, Math.PI * 2, 0, 1.36);
@@ -134,6 +138,7 @@
         uEmotion: { value: new THREE.Color(EMOTIONS.neutral) }
       },
       vertexShader: `
+        attribute vec3 color;
         attribute float aSize;
         attribute float aPhase;
         varying vec3 vColor;

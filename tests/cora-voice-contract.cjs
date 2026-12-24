@@ -5,11 +5,11 @@ const app = fs.readFileSync("app.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 
 assert.ok(!face.includes("getImageData") && !face.includes("drawImage("), "Cora must not use a bitmap or Canvas2D portrait.");
-for (const part of ["GLTFLoader", "KTX2Loader", "MeshoptDecoder", "jawOpen", "eyeBlink_L", "eyeBlink_R", "setSpeechProgress", "setVoiceLevel", "getDebugInfo"]) {
+for (const part of ["GLTFLoader", "KTX2Loader", "MeshoptDecoder", "createSurfaceParticles", "updateParticleRig", "THREE.Points", "jawOpen", "eyeBlink_L", "eyeBlink_R", "setSpeechProgress", "setVoiceLevel", "getDebugInfo"]) {
   assert.ok(face.includes(part), "Missing real 3D facial rig component/control: " + part);
 }
 assert.ok(face.includes('new URL("./assets/facecap.glb"'), "Cora must load the local FaceCap 3D model.");
-assert.ok(face.includes('canvas.dataset.renderer = "threejs-facecap-morph"'), "Cora must identify the real Three.js morph-target renderer.");
+assert.ok(face.includes('canvas.dataset.renderer = "threejs-facecap-particles"'), "Cora must identify the real Three.js morph-target renderer.");
 assert.ok(html.includes('"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"'), "Three.js must be pinned in the import map.");
 assert.ok(fs.existsSync("assets/facecap.glb"), "The morph-target model must be bundled with the app.");
 assert.ok(app.includes("/functions/v1/iridium-voice"), "Cora must call the deployed Soniox voice function.");
