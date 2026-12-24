@@ -40,6 +40,8 @@ const { chromium } = require("playwright");
     assert.equal(initial.ready, true, "The real 3D FaceCap model must load.");
     assert.equal(initial.renderer, "threejs-facecap-particles");
     assert.ok(initial.particleCount >= 15000, "The visible face must be built from a dense 3D surface particle cloud.");
+    assert.ok(initial.jawOpenInfluence < -0.5, "The neutral jaw must be held closed.");
+    assert.ok(initial.mouthCloseInfluence > 0.9, "The neutral lips must use the mouth-close morph.");
     assert.ok(initial.morphNames.length >= 20, "The head must expose a full facial morph rig.");
     assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("jawopen")), "Jaw morph target is required.");
     assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("eyeblink_l")), "Left blink morph target is required.");
