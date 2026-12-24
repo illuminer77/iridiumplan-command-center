@@ -361,7 +361,7 @@ Deno.serve(async (req: Request) => {
       if(savedRun.error||savedTask.error)return json({error:"TASK_RESULT_SAVE_FAILED",detail:savedRun.error?.message||savedTask.error?.message,run_id:runId},500);
       return json({ok:true,task_id:task.id,run_id:runId,status:"completed",output});
     }catch(error){
-      const message=String(error?.message||"Task execution failed").slice(0,2000);
+      const message=String(error instanceof Error ? error.message : error || "Task execution failed").slice(0,2000);
       const finishedAt=new Date().toISOString();
       await supabase.from("agent_runs").update({status:"failed",error_message:message,finished_at:finishedAt}).eq("id",runId);
       await supabase.from("agent_tasks").update({status:"failed",error_message:message,completed_at:finishedAt,updated_at:finishedAt}).eq("id",task.id);
@@ -506,8 +506,8 @@ Deno.serve(async (req: Request) => {
     if(body.body_overrides!==undefined){if(!body.body_overrides||typeof body.body_overrides!=="object"||Array.isArray(body.body_overrides))return json({error:"INVALID_BODY_OVERRIDES"},400);bodyOverrides=body.body_overrides as Record<string,unknown>;}
     if(body.request_template!==undefined){if(!body.request_template||typeof body.request_template!=="object"||Array.isArray(body.request_template))return json({error:"INVALID_REQUEST_TEMPLATE"},400);requestTemplate=body.request_template as Record<string,unknown>;}
     const responsePath=str(body.response_path,500);
-    if(api_format==="custom-json"&&(!Object.keys(requestTemplate).length||(response_type!=="text"&&!responsePath)))return json({error:"CUSTOM_JSON_TEMPLATE_REQUIRED",message:"Custom JSON APIs require a request template and either a response path or plain-text response mode."},400);
     const response_type=str(body.response_type,12)==="text"?"text":"json";
+    if(api_format==="custom-json"&&(!Object.keys(requestTemplate).length||(response_type!=="text"&&!responsePath)))return json({error:"CUSTOM_JSON_TEMPLATE_REQUIRED",message:"Custom JSON APIs require a request template and either a response path or plain-text response mode."},400);
     const config={default_model,api_format,http_method,query_params,response_type,content_type:str(body.content_type,160)||"application/json",endpoint_path:str(body.endpoint_path,500),auth_header:str(body.auth_header,120)||"Authorization",auth_prefix:body.auth_prefix===undefined?"Bearer ":str(body.auth_prefix,120),custom_headers:customHeaders,body_overrides:bodyOverrides,request_template:requestTemplate,response_path:responsePath};
     const created=await supabase.from("model_providers").insert({provider_code,display_name,base_url:base_url.replace(/\/+$/,""),api_key_secret_name:"pending:"+provider_code,priority,is_enabled:true,status:"pending_credentials",capabilities:["chat_completions"],config}).select("provider_code").single();
     if(created.error||!created.data)return json({error:"PROVIDER_CREATE_FAILED",detail:created.error?.message},400);
