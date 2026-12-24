@@ -1,0 +1,817 @@
+/* IRIDIUMPLAN Cora application controller. */
+(function () {
+  "use strict";
+
+  const SUPABASE_URL = "https://qvxlodifxnxzapyzmijh.supabase.co";
+  const KEY = "sb_publishable_iJBuaGXE6YZNdEX8zkqVgQ_v0uCqN7_";
+  const CORE = SUPABASE_URL + "/functions/v1/iridium-core";
+  const sb = window.supabase.createClient(SUPABASE_URL, KEY);
+  const $ = (id) => document.getElementById(id);
+  const auth = $("auth"), app = $("app"), login = $("login");
+  const messages = $("messages"), prompt = $("prompt");
+  let activeSession = null, conversationId = null, voiceEnabled = localStorage.getItem("cora.voice") !== "false";
+  let recognition = null, speakingTimer = 0, activeUtterance = null;
+  let controlData = null, activeControlTab = "overview", controlNotice = "", controlError = "";
+
+  const escapeText = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[ch]));
+
+  function setStatus(text, kind) {
+    $("connectionStatus").textContent = text;
+    $("connectionStatus").className = "connection-status " + (kind || "");
+  }
+
+  function setCoraState(text, state) {
+    $("coraState").textContent = text;
+    if (window.CoraFace) window.CoraFace.setState(state || "ready");
+  }
+
+  function addMessage(text, role, extraClass) {
+    const node = document.createElement("div");
+    node.className = "message " + role + (extraClass ? " " + extraClass : "");
+    node.textContent = text;
+    messages.appendChild(node);
+    messages.scrollTop = messages.scrollHeight;
+    return node;
+  }
+
+  function clearWelcome() {
+    const welcome = messages.querySelector(".welcome-message");
+    if (welcome) welcome.remove();
+  }
+
+  async function coreCall(action, extra) {
+    const result = await sb.auth.getSession();
+    const session = result && result.data && result.data.session;
+    if (!session || !session.access_token) throw new Error("نشست ورود منقضی شده است؛ دوباره وارد شو.");
+    const response = await fetch(CORE, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": KEY,
+        "Authorization": "Bearer " + session.access_token
+      },
+      body: JSON.stringify(Object.assign({ action: action }, extra || {})),
+      cache: "no-store",
+      signal: AbortSignal.timeout(25000)
+    });
+    const raw = await response.text();
+    let payload = {};
+    try { payload = raw ? JSON.parse(raw) : {}; }
+    catch (_) { throw new Error("پاسخ هسته مرکزی قابل‌خواندن نیست (HTTP " + response.status + ")."); }
+    if (!response.ok) throw new Error(payload.message || payload.detail || payload.error || "خطای هسته مرکزی (" + response.status + ").");
+    return payload;
+  }
+
+  function parseSseBlock(block, state) {
+    let eventName = "message", dataText = "";
+    const lines = block.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].indexOf("event:") === 0) eventName = lines[i].slice(6).trim();
+      else if (lines[i].indexOf("data:") === 0) dataText += lines[i].slice(5).trim();
+    }
+    if (!dataText) return;
+    let payload;
+    try { payload = JSON.parse(dataText); } catch (_) { return; }
+    if (eventName === "meta" || eventName === "done") {
+      state.conversationId = payload.conversation_id || state.conversationId;
+      return;
+    }
+    if (eventName === "error") throw new Error(payload.message || "پاسخ زنده قطع شد.");
+    if (typeof payload.token === "string") {
+      state.answer += payload.token;
+      state.pending.textContent = state.answer;
+      collectSpeechFromStream(state, payload.token);
+      messages.scrollTop = messages.scrollHeight;
+      if (window.CoraFace && state.answer.length < 180) {
+        const t = state.answer;
+        window.CoraFace.setEmotion(/عالی|خوشحال|ممنون|دوست|خوب/.test(t) ? "joy" : /متأسف|غم|سخت|درد/.test(t) ? "empathy" : "neutral");
+      }
+    }
+  }
+
+  async function streamChat(text, pending) {
+    const result = await sb.auth.getSession();
+    const session = result && result.data && result.data.session;
+    if (!session) throw new Error("نشست ورود پیدا نشد.");
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 90000);
+    const state = { answer: "", conversationId: conversationId, pending: pending, speechRemainder: "", speechQueued: false };
+    try {
+      const response = await fetch(CORE, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": KEY,
+          "Authorization": "Bearer " + session.access_token
+        },
+        body: JSON.stringify({
+          action: "chat",
+          prompt: text,
+          ...(conversationId ? { conversation_id: conversationId } : {}),
+          stream: true
+        }),
+        signal: controller.signal,
+        cache: "no-store"
+      });
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({}));
+        throw new Error(errorBody.message || errorBody.error || "خطای ارسال پیام (" + response.status + ").");
+      }
+      if (!contentType.includes("text/event-stream")) {
+        const payload = await response.json().catch(() => ({}));
+        state.answer = payload.answer || payload.reply || payload.response || payload.content || payload.message || "";
+        state.conversationId = payload.conversation_id || state.conversationId;
+        pending.textContent = state.answer || "پاسخ دریافت شد.";
+        return state;
+      }
+      if (!response.body) throw new Error("جریان پاسخ در دسترس نیست.");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true }).replace(/\r\n/g, "\n");
+        let boundary;
+        while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+          const block = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          parseSseBlock(block, state);
+        }
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) parseSseBlock(buffer, state);
+      flushStreamSpeech(state);
+      if (!state.answer.trim()) throw new Error("هسته مرکزی پاسخ متنی برنگرداند.");
+      return state;
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error("پاسخ هسته مرکزی بیش از ۹۰ ثانیه طول کشید.");
+      throw error;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  function stopSpeech() {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (speakingTimer) window.clearInterval(speakingTimer);
+    speakingTimer = 0;
+    activeUtterance = null;
+    if (window.CoraFace) window.CoraFace.setVoiceLevel(0);
+  }
+
+  function queueSpeechUnit(text) {
+    if (!voiceEnabled || !text || !("speechSynthesis" in window) || !window.SpeechSynthesisUtterance) return false;
+    const utterance = new SpeechSynthesisUtterance(text.slice(0, 1200));
+    utterance.lang = "fa-IR";
+    utterance.rate = 0.96;
+    utterance.pitch = 1.0;
+    activeUtterance = utterance;
+    utterance.onstart = function () {
+      setCoraState("در حال صحبت", "speaking");
+      if (!speakingTimer) {
+        speakingTimer = window.setInterval(function () {
+          if (window.CoraFace) window.CoraFace.setVoiceLevel(0.12 + Math.random() * 0.48);
+        }, 90);
+      }
+    };
+    utterance.onend = utterance.onerror = function () {
+      if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+        if (speakingTimer) window.clearInterval(speakingTimer);
+        speakingTimer = 0;
+        if (window.CoraFace) window.CoraFace.setVoiceLevel(0);
+        setCoraState("آماده‌ام", "ready");
+        activeUtterance = null;
+      }
+    };
+    window.speechSynthesis.speak(utterance);
+    return true;
+  }
+
+  function collectSpeechFromStream(state, token) {
+    if (!voiceEnabled || !("speechSynthesis" in window)) return;
+    state.speechRemainder += token;
+    let match;
+    const sentence = /^([\\s\\S]*?[.!?؟؛…]+(?:\\s+|$))/;
+    while ((match = state.speechRemainder.match(sentence))) {
+      const unit = match[1].trim();
+      state.speechRemainder = state.speechRemainder.slice(match[1].length);
+      if (unit && queueSpeechUnit(unit)) state.speechQueued = true;
+    }
+    if (state.speechRemainder.length > 130) {
+      let cut = state.speechRemainder.lastIndexOf(" ", 130);
+      if (cut < 60) cut = 130;
+      const unit = state.speechRemainder.slice(0, cut).trim();
+      state.speechRemainder = state.speechRemainder.slice(cut).trimStart();
+      if (unit && queueSpeechUnit(unit)) state.speechQueued = true;
+    }
+  }
+
+  function flushStreamSpeech(state) {
+    const unit = state.speechRemainder.trim();
+    state.speechRemainder = "";
+    if (unit && queueSpeechUnit(unit)) state.speechQueued = true;
+  }
+
+  function speak(text) {
+    stopSpeech();
+    if (!voiceEnabled || !("speechSynthesis" in window) || !text) {
+      setCoraState("آماده‌ام", "ready");
+      return;
+    }
+    queueSpeechUnit(text);
+  }
+
+  async function sendMessage(event) {
+    if (event) event.preventDefault();
+    const text = prompt.value.trim();
+    if (!text || $("sendButton").disabled) return;
+    clearWelcome();
+    addMessage(text, "user");
+    prompt.value = "";
+    const pending = addMessage("در حال فکر کردن…", "assistant", "pending");
+    $("sendButton").disabled = true;
+    setCoraState("در حال فکر کردن", "thinking");
+    stopSpeech();
+    if (window.CoraFace) window.CoraFace.setVoiceLevel(0);
+    try {
+      const response = await streamChat(text, pending);
+      conversationId = response.conversationId || conversationId;
+      pending.classList.remove("pending");
+      pending.textContent = response.answer || pending.textContent;
+      if (window.CoraFace) window.CoraFace.setEmotion(/عالی|خوشحال|ممنون|خوب/.test(response.answer) ? "joy" : /غم|متأسف|درد|سخت/.test(response.answer) ? "empathy" : "neutral");
+      if (!response.speechQueued) speak(response.answer);
+      $("chatStatus").textContent = "پاسخ دریافت شد.";
+    } catch (error) {
+      pending.classList.remove("pending");
+      pending.textContent = "خطا: " + error.message;
+      setCoraState("اتصال را بررسی کن", "ready");
+      $("chatStatus").textContent = error.message;
+    } finally {
+      $("sendButton").disabled = false;
+      messages.scrollTop = messages.scrollHeight;
+      prompt.focus();
+    }
+  }
+
+  async function refreshConversationList(preferred) {
+    const select = $("conversationSelect");
+    try {
+      const result = await coreCall("conversation_list");
+      const items = Array.isArray(result.conversations) ? result.conversations : [];
+      select.replaceChildren(new Option("گفتگوی جدید", ""));
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        select.add(new Option(item.title || "گفتگوی بدون عنوان", item.id));
+      }
+      if (preferred) select.value = preferred;
+      else if (conversationId) select.value = conversationId;
+    } catch (_) {
+      select.replaceChildren(new Option("گفتگوی جدید", ""));
+    }
+  }
+
+  async function openConversation(id) {
+    if (!id) {
+      conversationId = null;
+      messages.replaceChildren();
+      const welcome = document.createElement("div");
+      welcome.className = "welcome-message";
+      welcome.innerHTML = '<span class="welcome-orbit">✧</span><p>من Cora هستم. آماده‌ام.</p><small>پیامت را بنویس یا با میکروفون صحبت کن.</small>';
+      messages.appendChild(welcome);
+      return;
+    }
+    const result = await coreCall("conversation_history", { conversation_id: id });
+    conversationId = id;
+    messages.replaceChildren();
+    const items = Array.isArray(result.messages) ? result.messages : [];
+    for (let i = 0; i < items.length; i++) {
+      addMessage(items[i].content || "", items[i].actor_type === "user" ? "user" : "assistant");
+    }
+  }
+
+  async function createConversation() {
+    try {
+      const result = await coreCall("conversation_create", { title: "گفتگوی جدید" });
+      conversationId = result.conversation && result.conversation.id ? result.conversation.id : null;
+      await refreshConversationList(conversationId);
+      await openConversation(conversationId);
+    } catch (error) {
+      $("chatStatus").textContent = error.message;
+      conversationId = null;
+      await openConversation(null);
+    }
+  }
+
+  function setVoiceEnabled(value) {
+    voiceEnabled = !!value;
+    localStorage.setItem("cora.voice", String(voiceEnabled));
+    $("voiceButton").classList.toggle("active", voiceEnabled);
+    if (!voiceEnabled) stopSpeech();
+  }
+
+  function startRecognition() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      $("chatStatus").textContent = "ورودی صوتی در این مرورگر پشتیبانی نمی‌شود.";
+      return;
+    }
+    if (recognition) {
+      recognition.stop();
+      recognition = null;
+      $("micButton").classList.remove("active");
+      return;
+    }
+    recognition = new SpeechRecognition();
+    recognition.lang = "fa-IR";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.onresult = function (event) {
+      let transcript = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+      prompt.value = transcript;
+    };
+    recognition.onerror = function (event) {
+      $("chatStatus").textContent = "خطای میکروفون: " + event.error;
+    };
+    recognition.onend = function () {
+      recognition = null;
+      $("micButton").classList.remove("active");
+      prompt.focus();
+    };
+    try {
+      recognition.start();
+      $("micButton").classList.add("active");
+      $("chatStatus").textContent = "در حال شنیدن…";
+    } catch (error) {
+      recognition = null;
+      $("chatStatus").textContent = error.message;
+    }
+  }
+
+  function openSettings() {
+    $("settingsDrawer").hidden = false;
+    activeControlTab = "overview";
+    loadControlDashboard();
+  }
+
+  function closeSettings() {
+    $("settingsDrawer").hidden = true;
+  }
+
+
+  async function enterApp(session) {
+    if (!session || !session.access_token) return;
+    if (activeSession && activeSession.access_token === session.access_token && !app.hidden) return;
+    activeSession = session;
+    auth.hidden = true;
+    app.hidden = false;
+    $("email").value = session.user && session.user.email ? session.user.email : "";
+    $("connectionStatus").textContent = "در حال اتصال به Core";
+    $("connectionStatus").className = "connection-status";
+    requestAnimationFrame(function () {
+      if (window.CoraFace) window.CoraFace.mount(document.querySelector(".portrait-stage"));
+    });
+    try {
+      controlData = await coreCall("dashboard");
+      setStatus("CORE ONLINE", "online");
+      $("chatStatus").textContent = "اتصال به هسته مرکزی برقرار است.";
+      await refreshConversationList();
+    } catch (error) {
+      setStatus("CORE OFFLINE", "offline");
+      $("chatStatus").textContent = "ورود موفق بود؛ اتصال Core برقرار نشد: " + error.message;
+    }
+  }
+
+  function leaveApp() {
+    stopSpeech();
+    if (recognition) {
+      try { recognition.stop(); } catch (_) {}
+      recognition = null;
+    }
+    activeSession = null;
+    app.hidden = true;
+    auth.hidden = false;
+    if (window.CoraFace) window.CoraFace.destroy();
+  }
+
+  login.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (!login.reportValidity()) return;
+    const button = $("loginbtn");
+    button.disabled = true;
+    button.textContent = "در حال ورود…";
+    $("loginerr").textContent = "";
+    try {
+      const result = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+      if (result.error || !result.data || !result.data.session) throw result.error || new Error("ورود انجام نشد.");
+      await enterApp(result.data.session);
+    } catch (error) {
+      $("loginerr").textContent = error.message || "ورود ناموفق بود.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "ورود";
+    }
+  });
+
+  $("logout").addEventListener("click", async function () {
+    await sb.auth.signOut();
+    leaveApp();
+  });
+  $("composer").addEventListener("submit", sendMessage);
+  $("sendButton").addEventListener("click", sendMessage);
+  $("newConversation").addEventListener("click", createConversation);
+  $("conversationSelect").addEventListener("change", function () {
+    openConversation(this.value).catch((error) => { $("chatStatus").textContent = error.message; });
+  });
+  $("micButton").addEventListener("click", startRecognition);
+  $("voiceButton").addEventListener("click", function () { setVoiceEnabled(!voiceEnabled); });
+  $("settingsButton").addEventListener("click", openSettings);
+  $("closeSettings").addEventListener("click", closeSettings);
+  document.querySelectorAll("[data-close-settings]").forEach((node) => node.addEventListener("click", closeSettings));
+  $("controlTabs").addEventListener("click", function (event) {
+    const tab = event.target.closest("button[data-tab]");
+    if (!tab) return;
+    activeControlTab = tab.dataset.tab;
+    controlNotice = "";
+    controlError = "";
+    renderControl();
+  });
+  $("controlContent").addEventListener("submit", submitControlForm);
+  $("controlContent").addEventListener("click", clickControlAction);
+  $("controlContent").addEventListener("change", function (event) {
+    if (event.target.matches("[data-voice-toggle]")) setVoiceEnabled(event.target.checked);
+  });
+  prompt.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      $("composer").requestSubmit();
+    }
+  });
+
+
+  function statusPill(value) {
+    const status = String(value || "unknown");
+    const css = /^[a-z_]+$/.test(status) ? status : "unknown";
+    return "<span class='status-pill " + css + "'>" + escapeText(status) + "</span>";
+  }
+
+  function controlCard(title, content) {
+    return "<section class='control-card'><h3>" + escapeText(title) + "</h3>" + content + "</section>";
+  }
+
+  function controlField(label, name, placeholder, type, wide, required, value) {
+    const cls = wide ? "field wide" : "field";
+    const val = value === undefined ? "" : " value='" + escapeText(value) + "'";
+    return "<label class='" + cls + "'><span>" + escapeText(label) + "</span><input name='" + escapeText(name) + "' type='" + (type || "text") + "' placeholder='" + escapeText(placeholder || "") + "'" + val + (required ? " required" : "") + "></label>";
+  }
+
+  function controlArea(label, name, placeholder, wide, value) {
+    const cls = wide ? "field wide" : "field";
+    return "<label class='" + cls + "'><span>" + escapeText(label) + "</span><textarea name='" + escapeText(name) + "' placeholder='" + escapeText(placeholder || "") + "'>" + escapeText(value || "") + "</textarea></label>";
+  }
+
+  function controlSelect(label, name, options, wide, selectedValue) {
+    const cls = wide ? "field wide" : "field";
+    const items = options.map(function (item) {
+      const selected = selectedValue !== undefined && String(selectedValue) === String(item.value) ? " selected" : "";
+      return "<option value='" + escapeText(item.value) + "'" + selected + ">" + escapeText(item.label) + "</option>";
+    }).join("");
+    return "<label class='" + cls + "'><span>" + escapeText(label) + "</span><select name='" + escapeText(name) + "'>" + items + "</select></label>";
+  }
+
+  function emptyControl(text) {
+    return "<div class='control-empty'>" + escapeText(text) + "</div>";
+  }
+
+  function providerRows() {
+    const providers = controlData && Array.isArray(controlData.model_providers) ? controlData.model_providers : [];
+    if (!providers.length) return emptyControl("هنوز مدلی ثبت نشده است.");
+    return "<div class='control-list'>" + providers.map(function (p) {
+      const model = p.default_model || p.config && p.config.default_model || "مدل تعیین نشده";
+      const key = p.has_api_key ? "کلید در Vault موجود است" : "کلید ثبت نشده";
+      return "<article class='control-row'><div class='control-row-main'><strong>" + escapeText(p.display_name) + "</strong><small class='control-code'>" + escapeText(p.base_url) + "</small><small>" + escapeText(model) + " · " + escapeText(key) + " · اولویت " + escapeText(p.priority) + "</small>" + statusPill(p.status) + "</div><div class='control-actions'><button type='button' class='mini-button' data-action='provider-toggle' data-code='" + escapeText(p.provider_code) + "' data-enabled='" + String(!!p.enabled) + "'>" + (p.enabled ? "غیرفعال‌سازی" : "فعال‌سازی") + "</button></div></article>";
+    }).join("") + "</div>";
+  }
+
+  function providerForm() {
+    const advanced = "<details><summary>تنظیمات پیشرفته و API سفارشی</summary><div class='control-form'>" +
+      controlField("مسیر endpoint", "endpoint_path", "/chat/completions") +
+      controlSelect("روش HTTP", "http_method", [{value:"POST",label:"POST"},{value:"GET",label:"GET"}]) +
+      controlField("هدر احراز هویت", "auth_header", "Authorization") +
+      controlField("پیشوند کلید", "auth_prefix", "Bearer ") +
+      controlField("Content-Type", "content_type", "application/json") +
+      controlSelect("نوع پاسخ", "response_type", [{value:"json",label:"JSON"},{value:"text",label:"متن ساده"}]) +
+      controlField("مسیر متن پاسخ", "response_path", "choices.0.message.content", "text", true) +
+      controlArea("هدرهای اضافی (JSON)", "custom_headers", '{"X-Custom-Header":"value"}', true) +
+      controlArea("Query parameters (JSON)", "query_params", '{"version":"v1"}', true) +
+      controlArea("Body overrides (JSON)", "body_overrides", '{"temperature":0.2}', true) +
+      controlArea("Request template برای Custom JSON", "request_template", '{"model":"{{model}}","messages":[{"role":"user","content":"{{prompt}}"}]}', true) +
+      "</div></details>";
+    return "<form class='control-form' data-form='provider'>" +
+      controlField("کد یکتا", "provider_code", "my_provider", "text", false, true) +
+      controlField("نام نمایشی", "display_name", "نام سرویس", "text", false, true) +
+      controlField("Base URL (HTTPS)", "base_url", "https://api.example.com/v1", "url", true, true) +
+      controlField("شناسه مدل", "default_model", "model-id", "text", false, true) +
+      controlSelect("فرمت API", "api_format", [{value:"openai-compatible",label:"OpenAI-compatible"},{value:"anthropic",label:"Anthropic Messages"},{value:"gemini",label:"Google Gemini"},{value:"custom-json",label:"Custom JSON"}]) +
+      controlField("API Key", "api_key", "کلید در Vault ذخیره می‌شود", "password", true, false) +
+      controlField("اولویت (عدد کمتر = بالاتر)", "priority", "100", "number", false, false, 100) +
+      advanced +
+      "<p class='control-note'>کلید از مرورگر در اختیار هسته قرار می‌گیرد و در Supabase Vault ذخیره می‌شود؛ در localStorage نگهداری نمی‌شود. برای API کاملاً اختصاصی، Custom JSON و قالب درخواست/مسیر پاسخ را تنظیم کن.</p>" +
+      "<button class='primary-button' type='submit'>ثبت ارائه‌دهنده</button></form>";
+  }
+
+  function agentRows() {
+    const agents = controlData && Array.isArray(controlData.agents) ? controlData.agents : [];
+    if (!agents.length) return emptyControl("عاملی ثبت نشده است.");
+    return "<div class='control-list'>" + agents.map(function (agent) {
+      const provider = agent.model_provider || "بدون ارائه‌دهنده";
+      const model = agent.model_name || "بدون مدل";
+      return "<article class='control-row'><div class='control-row-main'><strong>" + escapeText(agent.agent_name) + "</strong><small>" + escapeText(agent.agent_code) + " · " + escapeText(agent.role) + "</small><small>" + escapeText(provider) + " / " + escapeText(model) + " · سطح دسترسی: " + escapeText(agent.access_level) + "</small>" + statusPill(agent.status) + "</div><div class='control-actions'><button type='button' class='mini-button' data-action='agent-toggle' data-id='" + escapeText(agent.id) + "' data-status='" + escapeText(agent.status) + "'>" + (agent.status === "active" ? "توقف عامل" : "فعال‌سازی") + "</button></div></article>";
+    }).join("") + "</div>";
+  }
+
+  function agentForm() {
+    const providers = (controlData && controlData.model_providers ? controlData.model_providers : []).filter(function (p) { return p.ready; });
+    const providerOptions = [{value:"",label:"انتخاب ارائه‌دهنده"}].concat(providers.map(function (p) {
+      return {value:p.provider_code,label:p.display_name + " · " + (p.default_model || "")};
+    }));
+    const departments = (controlData && controlData.departments ? controlData.departments : []).map(function (d) {
+      return {value:d.department_code,label:d.department_name};
+    });
+    return "<form class='control-form' data-form='agent'>" +
+      controlField("نام عامل", "agent_name", "نام نمایشی", "text", false, true) +
+      controlField("کد عامل", "agent_code", "unique_agent_code", "text", false, true) +
+      controlField("نقش", "role", "researcher / coder / analyst", "text", false, true) +
+      controlField("مدل", "model_name", "model-id", "text", false, true) +
+      controlSelect("ارائه‌دهنده آماده", "model_provider", providerOptions) +
+      controlSelect("دپارتمان", "department_id", [{value:"",label:"بدون دپارتمان"}].concat(departments)) +
+      controlSelect("سطح دسترسی", "access_level", [{value:"read",label:"Read"},{value:"propose",label:"Propose"},{value:"write",label:"Write"}]) +
+      controlField("تخصص", "specialization", "تخصص عامل", "text", true) +
+      controlArea("System prompt", "system_prompt", "دستورالعمل تخصصی عامل", true) +
+      "<button class='primary-button' type='submit'" + (providers.length ? "" : " disabled") + ">ساخت عامل</button>" +
+      (providers.length ? "" : "<p class='control-note'>برای ساخت عامل، ابتدا یک ارائه‌دهنده با وضعیت Ready ثبت کن.</p>") +
+      "</form>";
+  }
+
+  function approvalRows() {
+    const items = controlData && Array.isArray(controlData.pending_approvals) ? controlData.pending_approvals : [];
+    if (!items.length) return emptyControl("در حال حاضر درخواست تأیید معلقی وجود ندارد.");
+    return "<div class='control-list'>" + items.map(function (item) {
+      return "<article class='control-row'><div class='control-row-main'><strong>" + escapeText(item.action_title) + "</strong><small>" + escapeText(item.action_description || item.action_type) + "</small><small>" + escapeText(new Date(item.created_at).toLocaleString("fa-IR")) + "</small>" + statusPill(item.status) + "</div><div class='control-actions'><button type='button' class='mini-button' data-action='approval-approve' data-id='" + escapeText(item.id) + "'>تأیید</button><button type='button' class='mini-button danger' data-action='approval-reject' data-id='" + escapeText(item.id) + "'>رد</button></div></article>";
+    }).join("") + "</div>";
+  }
+
+  function memoryRows() {
+    const items = controlData && Array.isArray(controlData.shared_memory) ? controlData.shared_memory : [];
+    if (!items.length) return emptyControl("حافظه مشترک هنوز خالی است.");
+    return "<div class='control-list'>" + items.map(function (item) {
+      const tags = Array.isArray(item.tags) ? item.tags.join(" · ") : "";
+      const actions = item.approval_status === "pending"
+        ? "<div class='control-actions'><button type='button' class='mini-button' data-action='memory-approve' data-id='" + escapeText(item.id) + "'>تأیید</button><button type='button' class='mini-button danger' data-action='memory-reject' data-id='" + escapeText(item.id) + "'>رد</button></div>"
+        : "";
+      return "<article class='control-row'><div class='control-row-main'><strong>" + escapeText(item.title) + "</strong><small>" + escapeText(item.category) + " · " + escapeText(tags) + "</small><small>" + escapeText(String(item.content || "").slice(0,260)) + "</small>" + statusPill(item.approval_status) + "</div>" + actions + "</article>";
+    }).join("") + "</div>";
+  }
+
+  function taskRows() {
+    const items = controlData && Array.isArray(controlData.tasks) ? controlData.tasks : [];
+    const agents = controlData && Array.isArray(controlData.agents) ? controlData.agents : [];
+    if (!items.length) return emptyControl("وظیفه‌ای ثبت نشده است.");
+    return "<div class='control-list'>" + items.map(function (item) {
+      const agent = agents.find(function (a) { return a.id === item.assigned_agent_id; });
+      const canRun = item.status === "queued" || item.status === "assigned";
+      const actions = (canRun ? "<div class='control-actions'><button type='button' class='mini-button' data-action='task-execute' data-id='" + escapeText(item.id) + "'>اجرای عامل</button><button type='button' class='mini-button danger' data-action='task-cancel' data-id='" + escapeText(item.id) + "'>لغو</button></div>" : "");
+      const output = item.task_output && item.task_output.answer ? "<small>" + escapeText(String(item.task_output.answer).slice(0,220)) + "</small>" : "";
+      return "<article class='control-row'><div class='control-row-main'><strong>" + escapeText(item.task_title) + "</strong><small>" + escapeText(agent ? agent.agent_name : "عامل تعیین نشده") + " · اولویت " + escapeText(item.priority) + (item.requires_human_approval ? " · نیازمند تأیید" : "") + "</small>" + statusPill(item.status) + output + "</div>" + actions + "</article>";
+    }).join("") + "</div>";
+  }
+
+  function taskForm() {
+    const agents = (controlData && controlData.agents ? controlData.agents : []).filter(function (a) { return a.status === "active"; });
+    const options = [{value:"",label:"انتخاب عامل"}].concat(agents.map(function (a) { return {value:a.id,label:a.agent_name}; }));
+    return "<form class='control-form' data-form='task'>" +
+      controlField("عنوان وظیفه", "task_title", "شرح کوتاه کار", "text", true, true) +
+      controlArea("توضیحات", "task_description", "جزئیات لازم برای عامل", true) +
+      controlSelect("عامل مسئول", "assigned_agent_id", options, true) +
+      controlSelect("اولویت", "priority", [{value:"1",label:"1 · فوری"},{value:"2",label:"2"},{value:"3",label:"3 · عادی"},{value:"4",label:"4"},{value:"5",label:"5 · پایین"}], false, "3") +
+      "<label class='control-toggle'><span>تأیید انسانی پیش از اجرا (الزامی)</span><input type='checkbox' name='requires_human_approval' checked disabled></label>" +
+      "<button class='primary-button' type='submit'" + (agents.length ? "" : " disabled") + ">ثبت وظیفه و ارسال برای تأیید</button>" +
+      "<p class='control-note'>هیچ عامل بدون تأیید انسانی اجرا نمی‌شود. پس از تأیید، اجرای وظیفه باید جداگانه از همین بخش آغاز شود.</p>" +
+      "</form>";
+  }
+
+  function connectorRows() {
+    const items = controlData && Array.isArray(controlData.api_connectors) ? controlData.api_connectors : [];
+    if (!items.length) return emptyControl("اتصال API ثبت نشده است.");
+    return "<div class='control-list'>" + items.map(function (item) {
+      return "<article class='control-row'><div class='control-row-main'><strong>" + escapeText(item.display_name) + "</strong><small class='control-code'>" + escapeText(item.base_url) + "</small><small>" + escapeText(item.connector_code) + (item.has_secret ? " · کلید در Vault" : " · بدون کلید") + "</small>" + statusPill(item.status) + "</div><div class='control-actions'><button type='button' class='mini-button' data-action='connector-test' data-code='" + escapeText(item.connector_code) + "'>تست اتصال</button><button type='button' class='mini-button' data-action='connector-toggle' data-code='" + escapeText(item.connector_code) + "' data-enabled='" + String(!!item.enabled) + "'>" + (item.enabled ? "غیرفعال‌سازی" : "فعال‌سازی") + "</button></div></article>";
+    }).join("") + "</div>";
+  }
+
+  function renderControl() {
+    const tabs = document.querySelectorAll("[data-tab]");
+    tabs.forEach(function (tab) { tab.classList.toggle("active", tab.dataset.tab === activeControlTab); });
+    const root = $("controlContent");
+    if (!root) return;
+    let content = "";
+    if (controlError) content += "<div class='control-error'>" + escapeText(controlError) + "</div>";
+    if (controlNotice) content += "<div class='control-notice'>" + escapeText(controlNotice) + "</div>";
+    if (!controlData) {
+      root.innerHTML = content + emptyControl("در حال دریافت اطلاعات…");
+      return;
+    }
+    if (activeControlTab === "overview") {
+      const counts = controlData.counts || {};
+      content += controlCard("وضعیت هسته", "<div class='control-grid'>" +
+        "<div class='control-stat'><strong>" + escapeText(counts.active_agents || 0) + "</strong><span>عامل فعال</span></div>" +
+        "<div class='control-stat'><strong>" + escapeText(counts.ready_providers || 0) + "</strong><span>مدل آماده</span></div>" +
+        "<div class='control-stat'><strong>" + escapeText(counts.pending_approvals || 0) + "</strong><span>درخواست تأیید</span></div>" +
+        "<div class='control-stat'><strong>" + escapeText(counts.departments || 0) + "</strong><span>دپارتمان</span></div></div>" +
+        "<p>هویت مرکزی: " + escapeText(controlData.owner && controlData.owner.email || "Owner") + " · Cora هسته تعامل است و عامل‌ها فقط با سطح دسترسی و تأیید تعیین‌شده کار می‌کنند.</p>");
+      content += controlCard("صدای Cora", "<label class='control-toggle'><span>فعال‌بودن پاسخ صوتی</span><input type='checkbox' data-voice-toggle " + (voiceEnabled ? "checked" : "") + "></label>");
+      content += controlCard("عامل‌های فعال", agentRows());
+    } else if (activeControlTab === "providers") {
+      content += controlCard("ارائه‌دهندگان مدل", providerRows());
+      content += controlCard("افزودن هر API مدل", providerForm());
+    } else if (activeControlTab === "agents") {
+      content += controlCard("شبکه عامل‌ها", agentRows());
+      content += controlCard("ساخت عامل جدید", agentForm());
+    } else if (activeControlTab === "approvals") {
+      content += controlCard("درخواست‌های در انتظار تصمیم مالک", approvalRows());
+    } else if (activeControlTab === "memory") {
+      content += controlCard("حافظه مشترک", memoryRows());
+      content += controlCard("افزودن به حافظه مشترک", "<form class='control-form' data-form='memory'>" +
+        controlField("عنوان", "title", "عنوان حافظه", "text", true, true) +
+        controlSelect("دسته‌بندی", "category", [{value:"general",label:"عمومی"},{value:"project",label:"پروژه"},{value:"decision",label:"تصمیم"},{value:"preference",label:"ترجیح"},{value:"technical",label:"فنی"}]) +
+        controlArea("محتوا", "content", "متن کامل حافظه", true) +
+        controlField("برچسب‌ها", "tags", "tag1, tag2", "text", true) +
+        "<button class='primary-button' type='submit'>ثبت برای تأیید مالک</button></form>");
+    } else if (activeControlTab === "tasks") {
+      content += controlCard("وظایف عامل‌ها", taskRows());
+      content += controlCard("ساخت وظیفه", taskForm());
+    } else if (activeControlTab === "connectors") {
+      content += controlCard("اتصال‌های API", connectorRows());
+      content += controlCard("ثبت API عمومی", "<form class='control-form' data-form='connector'>" +
+        controlField("کد یکتا", "connector_code", "my_api", "text", false, true) +
+        controlField("نام اتصال", "display_name", "نام سرویس", "text", false, true) +
+        controlField("Base URL (HTTPS)", "base_url", "https://api.example.com", "url", true, true) +
+        controlField("API Key", "api_key", "کلید در Vault ذخیره می‌شود", "password", true) +
+        controlArea("تنظیمات درخواست (JSON)", "configuration", '{"method":"POST","path":"/health","timeout_ms":15000}', true) +
+        "<button class='primary-button' type='submit'>ثبت اتصال امن</button></form>" +
+        "<p class='control-note'>تست اتصال یک درخواست واقعی به سرویس خارجی می‌فرستد؛ قبل از اجرای آن تأیید جداگانه نمایش داده می‌شود.</p>");
+    }
+    root.innerHTML = content;
+  }
+
+  async function loadControlDashboard() {
+    controlError = "";
+    controlNotice = "";
+    renderControl();
+    try {
+      controlData = await coreCall("dashboard");
+      renderControl();
+    } catch (error) {
+      controlError = error.message || "دریافت وضعیت هسته ناموفق بود.";
+      controlData = null;
+      renderControl();
+    }
+  }
+
+  async function refreshControl(message) {
+    controlNotice = message || "";
+    controlError = "";
+    try {
+      controlData = await coreCall("dashboard");
+      renderControl();
+    } catch (error) {
+      controlError = error.message || "به‌روزرسانی ناموفق بود.";
+      renderControl();
+    }
+  }
+
+  function parseJsonInput(value, label) {
+    if (!String(value || "").trim()) return {};
+    try {
+      const parsed = JSON.parse(value);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+      return parsed;
+    } catch (_) {
+      throw new Error("قالب JSON در بخش «" + label + "» معتبر نیست.");
+    }
+  }
+
+  async function submitControlForm(event) {
+    const form = event.target.closest("form[data-form]");
+    if (!form) return;
+    event.preventDefault();
+    const type = form.dataset.form;
+    const data = Object.fromEntries(new FormData(form).entries());
+    const submit = form.querySelector("button[type='submit']");
+    if (submit) submit.disabled = true;
+    controlError = "";
+    controlNotice = "";
+    try {
+      if (type === "provider") {
+        data.priority = Number(data.priority || 100);
+        data.query_params = parseJsonInput(data.query_params, "Query parameters");
+        data.body_overrides = parseJsonInput(data.body_overrides, "Body overrides");
+        data.request_template = parseJsonInput(data.request_template, "Request template");
+        data.custom_headers = JSON.stringify(parseJsonInput(data.custom_headers, "Custom headers"));
+        if (data.api_format === "custom-json" && Object.keys(data.request_template).length === 0) {
+          throw new Error("برای Custom JSON باید Request template را وارد کنی.");
+        }
+        await coreCall("provider_create", data);
+        await refreshControl("ارائه‌دهنده ثبت شد؛ کلید در Vault ذخیره می‌شود.");
+      } else if (type === "agent") {
+        await coreCall("agent_create", data);
+        await refreshControl("عامل جدید ساخته شد.");
+      } else if (type === "memory") {
+        data.tags = String(data.tags || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+        await coreCall("memory_create", data);
+        await refreshControl("حافظه ثبت شد و تا تأیید مالک در وضعیت Pending می‌ماند.");
+      } else if (type === "task") {
+        data.priority = Number(data.priority || 3);
+        data.requires_human_approval = true;
+        await coreCall("task_create", data);
+        await refreshControl("وظیفه ثبت شد؛ ابتدا باید در بخش تأییدها تصویب شود.");
+      } else if (type === "connector") {
+        data.configuration = parseJsonInput(data.configuration, "تنظیمات اتصال");
+        await coreCall("api_connector_create", data);
+        await refreshControl("اتصال API ثبت شد و کلید آن در Vault ذخیره می‌شود.");
+      }
+    } catch (error) {
+      controlError = error.message || "ثبت اطلاعات ناموفق بود.";
+      renderControl();
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  }
+
+  async function clickControlAction(event) {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const action = button.dataset.action;
+    const id = button.dataset.id;
+    const code = button.dataset.code;
+    button.disabled = true;
+    controlError = "";
+    controlNotice = "";
+    try {
+      if (action === "provider-toggle") {
+        await coreCall("provider_update", { provider_code: code, is_enabled: button.dataset.enabled !== "true" });
+        await refreshControl("وضعیت ارائه‌دهنده تغییر کرد.");
+      } else if (action === "agent-toggle") {
+        const status = button.dataset.status === "active" ? "inactive" : "active";
+        await coreCall("agent_update", { id: id, status: status });
+        await refreshControl("وضعیت عامل تغییر کرد.");
+      } else if (action === "approval-approve" || action === "approval-reject") {
+        await coreCall("approval_decide", { id: id, decision: action === "approval-approve" ? "approved" : "rejected" });
+        await refreshControl(action === "approval-approve" ? "درخواست تأیید شد؛ اجرای وظیفه هنوز جداگانه انجام می‌شود." : "درخواست رد شد.");
+      } else if (action === "memory-approve" || action === "memory-reject") {
+        await coreCall("memory_decide", { id: id, decision: action === "memory-approve" ? "approved" : "rejected" });
+        await refreshControl(action === "memory-approve" ? "حافظه تأیید شد." : "حافظه رد شد.");
+      } else if (action === "task-execute") {
+        if (!window.confirm("این عامل اکنون اجرا شود؟ این اقدام پس از تأیید انسانی انجام می‌شود.")) return;
+        const result = await coreCall("task_execute", { id: id });
+        if (result.output && result.output.answer) addMessage(result.output.answer, "assistant");
+        await refreshControl("اجرای عامل پایان یافت: " + (result.status || "completed"));
+      } else if (action === "task-cancel") {
+        if (!window.confirm("این وظیفه لغو شود؟")) return;
+        await coreCall("task_update", { id: id, status: "cancelled" });
+        await refreshControl("وظیفه لغو شد.");
+      } else if (action === "connector-toggle") {
+        await coreCall("api_connector_update", { connector_code: code, enabled: button.dataset.enabled !== "true" });
+        await refreshControl("وضعیت اتصال API تغییر کرد.");
+      } else if (action === "connector-test") {
+        if (!window.confirm("این تست یک درخواست واقعی به API خارجی می‌فرستد. ادامه می‌دهی؟")) return;
+        const connector = (controlData.api_connectors || []).find(function (item) { return item.connector_code === code; });
+        const path = window.prompt("مسیر API برای تست (خالی = مسیر پیش‌فرض)", connector && connector.configuration && connector.configuration.path || "");
+        if (path === null) return;
+        const result = await coreCall("api_connector_test", { connector_code: code, path: path });
+        await refreshControl(result.ok ? "تست API موفق بود." : "پاسخ API خطا داشت: " + result.status);
+      }
+    } catch (error) {
+      controlError = error.message || "اجرای عملیات ناموفق بود.";
+      renderControl();
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+
+  sb.auth.onAuthStateChange(function (event, session) {
+    if (event === "SIGNED_OUT" || !session) leaveApp();
+    else if (session) enterApp(session);
+  });
+  sb.auth.getSession().then((result) => {
+    if (result && result.data && result.data.session) enterApp(result.data.session);
+  }).catch((error) => {
+    $("loginerr").textContent = error.message || "بازیابی نشست ناموفق بود.";
+  });
+  setVoiceEnabled(voiceEnabled);
+  setCoraState("آماده‌ام", "ready");
+})();
