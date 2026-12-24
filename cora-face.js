@@ -15,7 +15,7 @@
     focus: 0x79cdbb
   };
 
-  let THREE = null, GLTFLoader = null, KTX2Loader = null, MeshoptDecoder = null;
+  let THREE = null, GLTFLoader = null, KTX2Loader = null, MeshoptDecoder = null, RoomEnvironment = null;
   let runtimePromise = null, renderer = null, scene = null, camera = null, root = null;
   let faceMeshes = [], morphMaps = [], aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
@@ -32,12 +32,14 @@
       import(CDN + "/build/three.module.js"),
       import(CDN + "/examples/jsm/loaders/GLTFLoader.js"),
       import(CDN + "/examples/jsm/loaders/KTX2Loader.js"),
-      import(CDN + "/examples/jsm/libs/meshopt_decoder.module.js")
-    ]).then(([three, gltf, ktx2, meshopt]) => {
+      import(CDN + "/examples/jsm/libs/meshopt_decoder.module.js"),
+      import(CDN + "/examples/jsm/environments/RoomEnvironment.js")
+    ]).then(([three, gltf, ktx2, meshopt, room]) => {
       THREE = three;
       GLTFLoader = gltf.GLTFLoader;
       KTX2Loader = ktx2.KTX2Loader;
       MeshoptDecoder = meshopt.MeshoptDecoder;
+      RoomEnvironment = room.RoomEnvironment;
       return true;
     });
     return runtimePromise;
@@ -106,25 +108,30 @@
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 0.92;
     renderer.setClearColor(0x080912, 1);
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x080912);
     scene.fog = new THREE.Fog(0x090b18, 6, 13);
+    const environment = new RoomEnvironment();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(environment, 0.04).texture;
+    scene.environmentIntensity = 0.82;
+    pmrem.dispose();
 
-    const hemisphere = new THREE.HemisphereLight(0xffe9dc, 0x151a2a, 1.55);
+    const hemisphere = new THREE.HemisphereLight(0xffe9dc, 0x151a2a, 1.25);
     scene.add(hemisphere);
 
-    const key = new THREE.DirectionalLight(0xffe0cb, 2.65);
+    const key = new THREE.DirectionalLight(0xffe0cb, 2.05);
     key.position.set(-2.8, 3.1, 4.4);
     scene.add(key);
 
-    const fill = new THREE.DirectionalLight(0x9aa9e8, 0.82);
+    const fill = new THREE.DirectionalLight(0x9aa9e8, 0.72);
     fill.position.set(3.0, 0.8, 2.8);
     scene.add(fill);
 
-    rimLight = new THREE.DirectionalLight(EMOTIONS.neutral, 1.45);
+    rimLight = new THREE.DirectionalLight(EMOTIONS.neutral, 1.18);
     rimLight.position.set(0.5, 2.3, -3.2);
     scene.add(rimLight);
 
@@ -161,12 +168,21 @@
             node.morphTargetInfluences.fill(0);
           }
           const materials = Array.isArray(node.material) ? node.material : [node.material];
-          for (const material of materials) {
-            if (!material) continue;
-            if ("roughness" in material) material.roughness = Math.max(0.48, material.roughness || 0.58);
-            if ("metalness" in material) material.metalness = 0;
-            if ("envMapIntensity" in material) material.envMapIntensity = 0.7;
-          }
+          const tunedMaterials = materials.map(material => {
+            if (!material) return material;
+            const tuned = material.clone();
+            if ("roughness" in tuned) tuned.roughness = node.name === "mesh_0" || node.name === "mesh_1" ? 0.32 : 0.66;
+            if ("metalness" in tuned) tuned.metalness = 0;
+            if ("envMapIntensity" in tuned) tuned.envMapIntensity = 0.82;
+            if (tuned.color) {
+              if (node.name === "mesh_0" || node.name === "mesh_1") tuned.color.multiply(new THREE.Color(0xfff4ec));
+              else if (node.name === "mesh_2") tuned.color.multiply(new THREE.Color(0xffe0cf));
+              else if (node.name === "mesh_3") tuned.color.multiply(new THREE.Color(0xffe9ce));
+            }
+            tuned.needsUpdate = true;
+            return tuned;
+          });
+          node.material = Array.isArray(node.material) ? tunedMaterials : tunedMaterials[0];
         });
         if (!faceMeshes.length) {
           reject(new Error("FaceCap model loaded without facial morph targets."));
