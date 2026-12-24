@@ -241,6 +241,7 @@
     gl.uniform1f(uniforms.speaking,state==="speaking"?1:0);
     gl.drawArrays(gl.TRIANGLES,0,3);
     canvas.dataset.ready="1";
+    canvas.dataset.frames=String((Number(canvas.dataset.frames)||0)+1);
     canvas.dataset.renderer="webgl2-volumetric-face";
     canvas.dataset.state=state;
   }

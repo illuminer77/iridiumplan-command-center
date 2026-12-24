@@ -26,3 +26,6 @@ assert.ok(app.includes('lastIndexOf(" ", end)'), "TTS chunks must preserve word 
 assert.ok(app.includes("enqueueSpeech(state.answer)"), "Non-streaming chat responses must also speak.");
 assert.ok(app.includes('window.CoraFace.setSpeechText("")'), "The mouth must return to neutral after playback.");
 console.log("PASS: Cora WebGL2 volumetric face, audio-driven articulation and Soniox voice contracts.");
+
+assert.ok(face.includes("for(int i=0;i<58;i++)"), "Raymarch iteration budget must stay bounded for mobile devices.");
+assert.ok(face.includes("const quality=Math.min(1,560/Math.max(r.width,r.height))"), "WebGL render resolution must be capped for tablet performance.");
