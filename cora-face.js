@@ -161,7 +161,7 @@
   }
   function drawMouth(t){
     const amp=clamp(voice,0,1);
-    const talkingOpen=talking ? (.045+.20*amp+.035*Math.abs(Math.sin(t*.018))) : 0;
+    const talkingOpen=talking ? (.018+.25*amp) : 0;
     const open=clamp(talkingOpen + viseme*.09,0,.34);
     const smile=emotion==="joy"?.20:emotion==="empathy"?.025:0;
     const angry=emotion==="anger"?-.08:0;
@@ -221,7 +221,7 @@
   function draw(t){
     if(!ctx||!ready)return;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
-    ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
+    ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.translate(CX,0);ctx.scale(1.22,1);ctx.translate(-CX,0);
     const bob=reduced?0:Math.sin(t*.0013)*2;
     ctx.translate(0,bob);
     drawBackdrop(t);
