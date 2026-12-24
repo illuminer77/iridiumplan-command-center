@@ -93,8 +93,7 @@ alter table public.iridium_system_audit_events enable row level security;
 revoke all on public.iridium_projects, public.iridium_agent_memory, public.iridium_project_memory, public.ird77_accounts, public.ird77_transactions, public.iridium_system_audit_events from anon, authenticated;
 grant all on public.iridium_projects, public.iridium_agent_memory, public.iridium_project_memory, public.ird77_accounts, public.ird77_transactions, public.iridium_system_audit_events to service_role;
 
-create schema if not exists private;
-create or replace function private.iridium_ird77_apply_transaction(
+create or replace function public.iridium_ird77_apply_transaction(
   p_owner_id uuid,
   p_amount bigint,
   p_direction text,
@@ -146,6 +145,5 @@ begin
   return jsonb_build_object('duplicate',false,'transaction',to_jsonb(v_tx),'balance',v_account.balance);
 end;
 $$;
-revoke all on function private.iridium_ird77_apply_transaction(uuid,bigint,text,text,text,uuid,text,uuid,jsonb) from public, anon, authenticated;
-grant usage on schema private to service_role;
-grant execute on function private.iridium_ird77_apply_transaction(uuid,bigint,text,text,text,uuid,text,uuid,jsonb) to service_role;
+revoke all on function public.iridium_ird77_apply_transaction(uuid,bigint,text,text,text,uuid,text,uuid,jsonb) from public, anon, authenticated;
+grant execute on function public.iridium_ird77_apply_transaction(uuid,bigint,text,text,text,uuid,text,uuid,jsonb) to service_role;
