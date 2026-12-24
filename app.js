@@ -328,6 +328,7 @@
     if (event) event.preventDefault();
     const text = prompt.value.trim();
     if (!text || $("sendButton").disabled) return;
+    if (voiceEnabled) unlockVoice();
     clearWelcome();
     addMessage(text, "user");
     prompt.value = "";
