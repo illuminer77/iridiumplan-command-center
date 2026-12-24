@@ -163,7 +163,7 @@
           float d = length(p);
           float edge = 1.0 - smoothstep(0.18, 0.5, d);
           float shimmer = 0.94 + 0.06 * sin(uTime * 1.1 + vPhase);
-          vec3 color = mix(vColor, uEmotion, 0.035 + uVoice * 0.055);
+          vec3 color = mix(vColor, uEmotion, 0.08 + uVoice * 0.12);
           gl_FragColor = vec4(color * shimmer, edge * 0.94);
         }`
     });
@@ -221,7 +221,7 @@
       triangles[i * 3] = a; triangles[i * 3 + 1] = b; triangles[i * 3 + 2] = c;
       bary[i * 3] = wa; bary[i * 3 + 1] = wb; bary[i * 3 + 2] = wc;
       phases[i] = random() * Math.PI * 2;
-      sizes[i] = (mode === "skin" ? 0.014 : 0.013) + random() * (mode === "skin" ? 0.008 : 0.006);
+      sizes[i] = (mode === "skin" ? 0.024 : 0.021) + random() * (mode === "skin" ? 0.010 : 0.008);
       va.fromBufferAttribute(position, a); vb.fromBufferAttribute(position, b); vc.fromBufferAttribute(position, c);
       p.copy(va).multiplyScalar(wa).addScaledVector(vb, wb).addScaledVector(vc, wc);
       let color;
@@ -267,11 +267,11 @@
     const allMeshes = [];
     root.traverse(node => { if (node.isMesh) allMeshes.push(node); });
     for (const mesh of allMeshes) {
-      let mode = "skin", count = 15000;
-      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = 1250; }
-      else if (mesh.name === "mesh_3") { mode = "teeth"; count = 650; }
+      let mode = "skin", count = 30000;
+      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = 2200; }
+      else if (mesh.name === "mesh_3") { mode = "teeth"; count = 900; }
       else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = mesh.name === "cora-hair-cap" ? 2500 : 500; }
-      else if (mesh.name === "mesh_2") { mode = "skin"; count = 17000; }
+      else if (mesh.name === "mesh_2") { mode = "skin"; count = 30000; }
       createSurfaceParticles(mesh, count, mode);
     }
   }
@@ -304,7 +304,7 @@
         let ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
         let nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
         const nl = Math.max(0.0001, Math.hypot(nx, ny, nz)); nx /= nl; ny /= nl; nz /= nl;
-        const drift = Math.sin(elapsed * 0.8 + group.phases[i]) * 0.0016 + voiceSmooth * 0.0018;
+        const drift = Math.sin(elapsed * 0.8 + group.phases[i]) * 0.0038 + voiceSmooth * 0.0030;
         out[oi] = ax * wa + bx * wb + cx * wc + nx * drift;
         out[oi + 1] = ay * wa + by * wb + cy * wc + ny * drift;
         out[oi + 2] = az * wa + bz * wb + cz * wc + nz * drift;
@@ -404,7 +404,7 @@
               else if (node.name === "mesh_3") tuned.color.multiply(new THREE.Color(0xffe9ce));
             }
             tuned.transparent = true;
-            tuned.opacity = node.name === "mesh_2" ? 0.10 : 0.14;
+            tuned.opacity = node.name === "mesh_2" ? 0.34 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.82 : node.name === "mesh_3" ? 0.62 : 0.08;
             tuned.depthWrite = false;
             tuned.depthTest = false;
             tuned.needsUpdate = true;
@@ -417,7 +417,6 @@
           return;
         }
         scene.add(root);
-        buildHair();
         buildParticleRig();
         const distance = Math.max(size.y * 1.82, size.z * 1.70, 3.9);
         camera.position.set(0, size.y * 0.015, distance);
@@ -497,7 +496,7 @@
     setMorph("jawOpen", open);
     setMorph("mouthFunnel", viseme === "round" ? Math.max(0.35, open * 0.55) : 0);
     setMorph("mouthPucker", viseme === "pucker" ? Math.max(0.32, open * 0.5) : 0);
-    setMorph("mouthClose", open < 0.08 ? 0.12 : 0);
+    setMorph("mouthClose", open < 0.12 ? 0.82 : 0);
     setMorph("eyeBlink_L", blink);
     setMorph("eyeBlink_R", blink);
     setMorph("eyeLookOut_L", Math.max(0, gazeX) * 0.32);
