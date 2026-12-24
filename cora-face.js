@@ -271,7 +271,6 @@
 
   function draw(now) {
     if (!renderer || !scene || !camera || destroyed) return;
-    const delta = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000 || 0.016));
     voiceSmooth += (voice - voiceSmooth) * 0.28;
     mouthSmooth += (mouth - mouthSmooth) * 0.24;
     gazeX += (targetX - gazeX) * 0.07;
@@ -351,7 +350,6 @@
   function setEmotion(value) {
     emotion = EMOTIONS[value] ? value : "neutral";
     applyEmotion();
-    if (emotion === "joy") mouth = Math.max(mouth, 0.12);
     start();
   }
   function setState(value) { state = String(value || "ready"); start(); }
@@ -379,7 +377,7 @@
     }
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("resize", resize);
-    voice = 0; mouth = 0;
+    voice = 0; voiceSmooth = 0; mouth = 0; mouthSmooth = 0; blink = 0; state = "ready";
     if (modelReady) updateMorphs();
   }
   function getDebugInfo() {
@@ -389,7 +387,7 @@
       frames,
       state,
       morphNames: morphMaps.flatMap(map => map.keys),
-      jawOpen: mouthSmooth,
+      jawOpen: Math.max(mouthSmooth, voiceSmooth * 0.88),
       error: errorText
     };
   }
