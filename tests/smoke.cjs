@@ -4,7 +4,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const root = path.join(__dirname, "..");
-for (const file of ["index.html", "app.css", "app.js", "cora-face.js", "assets/iridium-avatar.jpg"]) {
+for (const file of ["index.html", "app.css", "app.js", "cora-face.js", "assets/iridium-avatar.jpg", "supabase/functions/iridium-core/index.ts", "supabase/functions/iridium-model-router/index.ts"]) {
   assert.ok(fs.existsSync(path.join(root, file)), "Missing required file: " + file);
 }
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
