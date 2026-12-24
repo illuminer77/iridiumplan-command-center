@@ -339,7 +339,6 @@
     $("email").value = session.user && session.user.email ? session.user.email : "";
     $("connectionStatus").textContent = "در حال اتصال به Core";
     $("connectionStatus").className = "connection-status";
-    if (window.CoraFace) window.CoraFace.mount(document.querySelector(".portrait-stage"));
     requestAnimationFrame(function () {
       if (window.CoraFace) window.CoraFace.mount(document.querySelector(".portrait-stage"));
     });
