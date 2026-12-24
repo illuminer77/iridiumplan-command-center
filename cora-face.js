@@ -174,37 +174,38 @@
 
   function buildMouth() {
     const head = root.getObjectByName("mesh_2");
-    if (!head) return;
-    head.geometry.computeBoundingBox();
-    const bounds = head.geometry.boundingBox;
-    const size = bounds.getSize(new THREE.Vector3());
-    const mouthY = bounds.min.y + size.y * 0.27;
-    const position = head.geometry.attributes.position;
-    let mouthZ = -Infinity;
-    for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-      if (Math.abs(x) < size.x * 0.10 && Math.abs(y - mouthY) < size.y * 0.055) mouthZ = Math.max(mouthZ, z);
-    }
-    if (!Number.isFinite(mouthZ)) mouthZ = bounds.max.z * 0.72;
-    const width = size.y * 0.078;
+    const teeth = root.getObjectByName("mesh_3");
+    if (!head || !teeth) return;
+    head.updateWorldMatrix(true, false);
+    teeth.updateWorldMatrix(true, false);
+    const teethBounds = new THREE.Box3().setFromObject(teeth);
+    const teethSize = teethBounds.getSize(new THREE.Vector3());
+    const centerWorld = teethBounds.getCenter(new THREE.Vector3());
+    const localCenter = head.worldToLocal(centerWorld.clone());
+    const frontWorld = new THREE.Vector3(centerWorld.x, centerWorld.y, teethBounds.max.z + 0.018);
+    const localFront = head.worldToLocal(frontWorld);
+    const width = Math.max(0.12, teethSize.x * 0.64);
+    const height = Math.max(0.035, teethSize.y * 0.72);
+
     mouthSeal = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 20),
       new THREE.MeshStandardMaterial({ color: 0xe8c0b0, roughness: 0.72, transparent: true, opacity: 0.96, depthWrite: false })
     );
     mouthSeal.name = "cora-mouth-seal";
-    mouthSeal.scale.set(width, size.y * 0.027, size.y * 0.009);
-    mouthSeal.position.set(0, mouthY, mouthZ + size.y * 0.008);
+    mouthSeal.scale.set(width * 0.5, height * 0.5, 0.018);
+    mouthSeal.position.copy(localCenter);
+    mouthSeal.position.z = localFront.z;
     head.add(mouthSeal);
 
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-width * 0.82, mouthY, mouthZ + size.y * 0.022),
-      new THREE.Vector3(-width * 0.42, mouthY - size.y * 0.004, mouthZ + size.y * 0.023),
-      new THREE.Vector3(0, mouthY, mouthZ + size.y * 0.024),
-      new THREE.Vector3(width * 0.42, mouthY - size.y * 0.004, mouthZ + size.y * 0.023),
-      new THREE.Vector3(width * 0.82, mouthY, mouthZ + size.y * 0.022)
+      new THREE.Vector3(localCenter.x - width * 0.48, localCenter.y, localFront.z + 0.016),
+      new THREE.Vector3(localCenter.x - width * 0.24, localCenter.y - height * 0.08, localFront.z + 0.018),
+      new THREE.Vector3(localCenter.x, localCenter.y, localFront.z + 0.019),
+      new THREE.Vector3(localCenter.x + width * 0.24, localCenter.y - height * 0.08, localFront.z + 0.018),
+      new THREE.Vector3(localCenter.x + width * 0.48, localCenter.y, localFront.z + 0.016)
     ]);
     mouthLine = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 24, size.y * 0.0035, 6, false),
+      new THREE.TubeGeometry(curve, 24, 0.006, 6, false),
       new THREE.MeshBasicMaterial({ color: 0x8e5158, transparent: true, opacity: 0.92, depthWrite: false })
     );
     mouthLine.name = "cora-mouth-line";
@@ -402,7 +403,13 @@
         let ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
         let nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
         const nl = Math.max(0.0001, Math.hypot(nx, ny, nz)); nx /= nl; ny /= nl; nz /= nl;
-        const drift = Math.sin(elapsed * 0.8 + group.phases[i]) * 0.0038 + voiceSmooth * 0.0030;
+        if (group.normals) {
+          const nax = group.normals[ia] * wa + group.normals[ib] * wb + group.normals[ic] * wc;
+          const nay = group.normals[ia + 1] * wa + group.normals[ib + 1] * wb + group.normals[ic + 1] * wc;
+          const naz = group.normals[ia + 2] * wa + group.normals[ib + 2] * wb + group.normals[ic + 2] * wc;
+          if (nx * nax + ny * nay + nz * naz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        }
+        const drift = 0.005 + Math.sin(elapsed * 0.8 + group.phases[i]) * 0.0025 + voiceSmooth * 0.0020;
         out[oi] = ax * wa + bx * wb + cx * wc + nx * drift;
         out[oi + 1] = ay * wa + by * wb + cy * wc + ny * drift;
         out[oi + 2] = az * wa + bz * wb + cz * wc + nz * drift;
@@ -503,8 +510,8 @@
             }
             tuned.transparent = true;
             tuned.opacity = node.name === "mesh_2" ? 0.34 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.82 : node.name === "mesh_3" ? 0.62 : node.name.indexOf("cora-iris-") === 0 || node.name.indexOf("cora-pupil-") === 0 || node.name.indexOf("cora-eye-highlight-") === 0 ? 0.9 : node.name === "cora-mouth-seal" || node.name === "cora-mouth-line" ? 0.96 : 0.08;
-            tuned.depthWrite = false;
-            tuned.depthTest = false;
+            tuned.depthWrite = true;
+            tuned.depthTest = true;
             tuned.needsUpdate = true;
             return tuned;
           });
