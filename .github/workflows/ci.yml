@@ -37,6 +37,15 @@ jobs:
           name: cora-webgl-preview
           path: cora-webgl-preview.png
           if-no-files-found: ignore
+      - name: Load FaceCap 3D head and verify morph targets
+        run: node tests/cora-facecap-smoke.cjs
+      - name: Save FaceCap head preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-facecap-preview
+          path: cora-facecap-preview.png
+          if-no-files-found: ignore
       - name: Check ecosystem module
         run: node --check iridium-ecosystem.js
       - name: Run ecosystem static tests
