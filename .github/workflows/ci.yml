@@ -30,6 +30,13 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Compile and render Cora WebGL2 face
         run: node tests/cora-webgl-smoke.cjs
+      - name: Save Cora WebGL render for visual inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-webgl-preview
+          path: cora-webgl-preview.png
+          if-no-files-found: ignore
       - name: Check ecosystem module
         run: node --check iridium-ecosystem.js
       - name: Run ecosystem static tests

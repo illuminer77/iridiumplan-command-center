@@ -38,6 +38,7 @@ const { chromium } = require("playwright");
     assert.ok(before.width > 100 && before.height > 100, "WebGL render target must have a useful resolution.");
     assert.equal(before.renderer, "webgl2-volumetric-face");
     assert.ok(before.frames > 0, "The WebGL renderer must complete an actual draw call.");
+    await page.screenshot({ path: "cora-webgl-preview.png" });
     await page.evaluate(() => {
       window.CoraFace.setSpeechText("سلام، من کورا هستم");
       window.CoraFace.setSpeechProgress(0.35);
