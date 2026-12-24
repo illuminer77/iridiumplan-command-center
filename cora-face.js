@@ -53,7 +53,7 @@
     vec2 res=vec2(sdEllipsoid(q-vec3(0.0,0.02,0.0),vec3(0.77,1.08,0.55)),1.0);
 
     // Neck and ears remain connected to the head silhouette.
-    res=choose(res,vec2(sdEllipsoid(p-vec3(0.0,-1.20,-0.01),vec3(0.34,0.68,0.34)),2.0));
+    res=choose(res,vec2(sdEllipsoid(p-vec3(0.0,-1.20,-0.20),vec3(0.34,0.68,0.25)),2.0));
     res=choose(res,vec2(sdEllipsoid(p-vec3(-0.755,-0.02,0.0),vec3(0.17,0.27,0.20)),3.0));
     res=choose(res,vec2(sdEllipsoid(p-vec3(0.755,-0.02,0.0),vec3(0.17,0.27,0.20)),3.0));
 
@@ -130,11 +130,11 @@
     vec3 ro=vec3(uGaze.x*0.10,uGaze.y*0.055,4.05);
     vec3 rd=normalize(vec3(uv.x*2.55,uv.y*2.55,-4.05));
     float t=0.0;float id=0.0;vec3 p=ro;bool hit=false;
-    for(int i=0;i<76;i++){
+    for(int i=0;i<58;i++){
       p=ro+rd*t;
       vec2 h=scene(p);
       if(h.x<0.0018){id=h.y;hit=true;break;}
-      t+=max(h.x*0.82,0.0025);
+      t+=max(h.x*0.92,0.003);
       if(t>7.0)break;
     }
     if(!hit)return vec3(-1.0);
@@ -217,10 +217,10 @@
   function resize(){
     if(!canvas||!host||destroyed||!gl)return;
     const r=host.getBoundingClientRect();
-    const ratio=Math.min(window.devicePixelRatio||1,1.15);
-    const quality=Math.min(1,720/Math.max(r.width,r.height));
-    const w=Math.max(1,Math.round(r.width*ratio*quality*0.82));
-    const h=Math.max(1,Math.round(r.height*ratio*quality*0.82));
+    const ratio=Math.min(window.devicePixelRatio||1,1.0);
+    const quality=Math.min(1,560/Math.max(r.width,r.height));
+    const w=Math.max(1,Math.round(r.width*ratio*quality*0.68));
+    const h=Math.max(1,Math.round(r.height*ratio*quality*0.68));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
     draw(performance.now());start();
   }
@@ -311,7 +311,7 @@
     if(observer)observer.disconnect();observer=null;
     if(host){host.removeEventListener("pointermove",pointer);host.removeEventListener("pointerleave",pointerLeave);}
     document.removeEventListener("visibilitychange",visibility);window.removeEventListener("resize",resize);
-    if(gl){if(program)gl.deleteProgram(program);const ext=gl.getExtension("WEBGL_lose_context");if(ext)ext.loseContext();}
+    if(gl&&program)gl.deleteProgram(program);
     gl=null;program=null;uniforms={};host=null;canvas=null;
   }
   window.CoraFace={mount,setEmotion,setState,setVoiceLevel,setSpeechText,setSpeechProgress,destroy};
