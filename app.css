@@ -114,3 +114,6 @@ button{cursor:pointer}
 .control-empty{padding:22px;text-align:center;color:var(--muted);font-size:11px;border:1px dashed var(--line);border-radius:12px}
 .control-code{font-family:ui-monospace,monospace;direction:ltr;text-align:left;font-size:10px;color:#b8add1;overflow-wrap:anywhere}
 @media(max-width:620px){.control-sheet{width:100vw;padding:16px}.control-content{max-height:calc(100dvh - 150px)}.control-form{grid-template-columns:1fr}.control-form .field.wide{grid-column:auto}.control-form .primary-button{grid-column:auto}.control-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.control-row{flex-direction:column}.control-actions{width:100%}}
+
+.status-pill.pending_credentials,.status-pill.assigned{color:#e5c98d;border-color:rgba(229,201,141,.25)}
+.status-pill.running,.status-pill.succeeded{color:#8bdff0;border-color:rgba(139,223,240,.25)}
