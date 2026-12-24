@@ -9,7 +9,7 @@
   let host,canvas,ctx,observer,raf=0,width=1,height=1,dpr=1,scale=1,ox=0,oy=0;
   let visible=true,reduced=false,destroyed=false,emotion="neutral",state="ready";
   let pointerX=0,pointerY=0,blink=0,blinkFrom=-1,nextBlink=0,last=0;
-  let voice=0,speechProgress=0,speechText="",talking=false,viseme=0,frame=0;
+  let voice=0,voiceSmooth=0,speechProgress=0,speechText="",talking=false,viseme=0,visemeSmooth=0,frame=0;
   const W=420,H=560,CX=210;
   const particles=Array.from({length:96},(_,i)=>({a:i/96*Math.PI*2,r:1.0+(i%7)*.035,s:1+(i%3)*.55,p:i*2.399}));
 
@@ -160,9 +160,9 @@
     ctx.beginPath();ctx.moveTo(202,300);ctx.quadraticCurveTo(210,305,218,300);ctx.stroke();
   }
   function drawMouth(t){
-    const amp=clamp(voice,0,1);
+    const amp=voiceSmooth;
     const talkingOpen=talking ? (.018+.25*amp) : 0;
-    const open=clamp(talkingOpen + viseme*.09,0,.34);
+    const open=clamp(talkingOpen + visemeSmooth*.09,0,.34);
     const smile=emotion==="joy"?.20:emotion==="empathy"?.025:0;
     const angry=emotion==="anger"?-.08:0;
     const cx=210,cy=382,half=43;
@@ -221,6 +221,7 @@
   function draw(t){
     if(!ctx||!ready)return;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+    voiceSmooth += (voice-voiceSmooth)*.24;visemeSmooth += (viseme-visemeSmooth)*.18;
     ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);ctx.translate(CX,0);ctx.scale(1.22,1);ctx.translate(-CX,0);
     const bob=reduced?0:Math.sin(t*.0013)*2;
     ctx.translate(0,bob);
@@ -260,6 +261,7 @@
     pointerX=clamp((e.clientX-r.left)/r.width-.5,-.5,.5)*2;
     pointerY=clamp((e.clientY-r.top)/r.height-.5,-.5,.5)*2;
   }
+  function pointerLeave(){pointerX=0;pointerY=0;}
   function visibility(){visible=!document.hidden;if(!visible&&raf){cancelAnimationFrame(raf);raf=0;}else start();}
   function mount(target){
     if(destroyed){destroyed=false;ready=false;}
@@ -274,6 +276,7 @@
     if(window.ResizeObserver){observer=new ResizeObserver(resize);observer.observe(host);}
     else window.addEventListener("resize",resize);
     host.addEventListener("pointermove",pointer,{passive:true});
+    host.addEventListener("pointerleave",pointerLeave,{passive:true});
     document.addEventListener("visibilitychange",visibility);
     resize();start();return true;
   }
@@ -285,7 +288,7 @@
   function destroy(){
     destroyed=true;if(raf)cancelAnimationFrame(raf);raf=0;
     if(observer)observer.disconnect();observer=null;
-    if(host){host.removeEventListener("pointermove",pointer);}
+    if(host){host.removeEventListener("pointermove",pointer);host.removeEventListener("pointerleave",pointerLeave);}
     document.removeEventListener("visibilitychange",visibility);
     window.removeEventListener("resize",resize);
     ready=false;ctx=null;host=null;canvas=null;
