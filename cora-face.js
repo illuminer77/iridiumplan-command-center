@@ -56,7 +56,7 @@
       const map = morphMaps[i];
       const key = map.keys.find(k => normalizedMorph(k) === target);
       if (key !== undefined) {
-        map.mesh.morphTargetInfluences[map.mesh.morphTargetDictionary[key]] = Math.max(0, Math.min(1, value));
+        map.mesh.morphTargetInfluences[map.mesh.morphTargetDictionary[key]] = target === "jawopen" ? Math.max(-1, Math.min(1, value)) : Math.max(0, Math.min(1, value));
       }
     }
   }
@@ -130,34 +130,40 @@
   function buildEyes() {
     for (const side of ["Left", "Right"]) {
       const eyeMesh = root.getObjectByName(side === "Left" ? "mesh_0" : "mesh_1");
-      if (!eyeMesh) continue;
-      eyeMesh.geometry.computeBoundingBox();
-      const bounds = eyeMesh.geometry.boundingBox;
-      const center = bounds.getCenter(new THREE.Vector3());
-      const size = bounds.getSize(new THREE.Vector3());
-      const radius = Math.max(size.x, size.y) * 0.5;
-      const front = bounds.max.z;
+      const eyeGroup = root.getObjectByName(side === "Left" ? "grp_eyeLeft" : "grp_eyeRight");
+      if (!eyeMesh || !eyeGroup) continue;
+      eyeMesh.updateWorldMatrix(true, false);
+      eyeGroup.updateWorldMatrix(true, false);
+      const bounds = new THREE.Box3().setFromObject(eyeMesh);
+      const centerWorld = bounds.getCenter(new THREE.Vector3());
+      const sizeWorld = bounds.getSize(new THREE.Vector3());
+      const radius = Math.max(sizeWorld.x, sizeWorld.y) * 0.5;
+      const frontWorld = bounds.max.z;
+      const toGroup = point => eyeGroup.worldToLocal(point.clone());
+
       const iris = new THREE.Mesh(
-        new THREE.SphereGeometry(radius * 0.34, 24, 16),
+        new THREE.SphereGeometry(radius * 0.36, 24, 16),
         new THREE.MeshStandardMaterial({ color: 0x604332, roughness: 0.42, metalness: 0.02, transparent: true, opacity: 0.9, depthWrite: false })
       );
       iris.name = "cora-iris-" + side.toLowerCase();
-      iris.position.set(center.x, center.y, front - radius * 0.14);
-      eyeMesh.add(iris);
+      iris.position.copy(toGroup(new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld - radius * 0.13)));
+      eyeGroup.add(iris);
+
       const pupil = new THREE.Mesh(
-        new THREE.SphereGeometry(radius * 0.17, 20, 14),
+        new THREE.SphereGeometry(radius * 0.18, 20, 14),
         new THREE.MeshStandardMaterial({ color: 0x100c0b, roughness: 0.22, metalness: 0.0, transparent: true, opacity: 0.96, depthWrite: false })
       );
       pupil.name = "cora-pupil-" + side.toLowerCase();
-      pupil.position.set(center.x, center.y, front + radius * 0.075);
-      eyeMesh.add(pupil);
+      pupil.position.copy(toGroup(new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld + radius * 0.055)));
+      eyeGroup.add(pupil);
+
       const highlight = new THREE.Mesh(
         new THREE.SphereGeometry(radius * 0.055, 12, 8),
         new THREE.MeshBasicMaterial({ color: 0xfff7e8, transparent: true, opacity: 0.96, depthWrite: false })
       );
       highlight.name = "cora-eye-highlight-" + side.toLowerCase();
-      highlight.position.set(center.x - radius * 0.12, center.y + radius * 0.13, front + radius * 0.22);
-      eyeMesh.add(highlight);
+      highlight.position.copy(toGroup(new THREE.Vector3(centerWorld.x - radius * 0.12, centerWorld.y + radius * 0.13, frontWorld + radius * 0.18)));
+      eyeGroup.add(highlight);
     }
     leftEyeGroup = root.getObjectByName("grp_eyeLeft");
     rightEyeGroup = root.getObjectByName("grp_eyeRight");
@@ -542,12 +548,13 @@
   function updateMorphs() {
     if (!modelReady) return;
     const open = Math.max(mouthSmooth, voiceSmooth * 0.88);
-    setMorph("jawOpen", open);
+    setMorph("jawOpen", open < 0.12 ? -0.65 : open);
     setMorph("mouthFunnel", viseme === "round" ? Math.max(0.35, open * 0.55) : 0);
     setMorph("mouthPucker", viseme === "pucker" ? Math.max(0.32, open * 0.5) : 0);
-    setMorph("mouthClose", open < 0.12 ? 0.96 : 0);
-    setMorph("mouthPress_L", open < 0.12 ? 0.22 : 0);
-    setMorph("mouthPress_R", open < 0.12 ? 0.22 : 0);
+    setMorph("mouthClose", open < 0.12 ? 1.0 : 0);
+    setMorph("mouthPress_L", open < 0.12 ? 0.62 : 0);
+    setMorph("mouthPress_R", open < 0.12 ? 0.62 : 0);
+    setMorph("mouthRollLower", open < 0.12 ? 0.18 : 0);
     setMorph("eyeBlink_L", blink);
     setMorph("eyeBlink_R", blink);
     setMorph("eyeLookOut_L", Math.max(0, gazeX) * 0.32);
@@ -698,6 +705,8 @@
       nodes: sceneNodes.slice(),
       meshes: meshInfo.slice(),
       jawOpen: Math.max(mouthSmooth, voiceSmooth * 0.88),
+      jawOpenInfluence: morphMaps[0] ? morphMaps[0].mesh.morphTargetInfluences[morphMaps[0].mesh.morphTargetDictionary[Object.keys(morphMaps[0].mesh.morphTargetDictionary).find(k => normalizedMorph(k) === "jawopen")]] : null,
+      mouthCloseInfluence: morphMaps[0] ? morphMaps[0].mesh.morphTargetInfluences[morphMaps[0].mesh.morphTargetDictionary[Object.keys(morphMaps[0].mesh.morphTargetDictionary).find(k => normalizedMorph(k) === "mouthclose")]] : null,
       error: errorText
     };
   }
