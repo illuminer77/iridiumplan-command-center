@@ -32,10 +32,10 @@ button{cursor:pointer}
 .icon-button{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:rgba(25,25,44,.7);color:#ded5f7;font-size:18px}
 .icon-button:hover,.icon-button.active{border-color:rgba(168,139,255,.55);color:#fff;background:rgba(104,77,161,.28)}
 .workspace{width:min(1500px,100%);margin:0 auto;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(330px,.8fr);gap:clamp(12px,2vw,26px);padding:clamp(12px,2vw,26px)}
-.portrait-stage{position:relative;min-height:540px;min-width:0;overflow:hidden;border:1px solid rgba(174,151,255,.18);border-radius:28px;background:radial-gradient(ellipse at 50% 43%,rgba(71,59,109,.2),rgba(9,10,20,.9) 67%);box-shadow:inset 0 0 90px rgba(104,82,167,.08),0 25px 70px rgba(0,0,0,.18)}
+.portrait-stage{position:relative;min-height:540px;isolation:isolate;min-width:0;overflow:hidden;border:1px solid rgba(174,151,255,.18);border-radius:28px;background:radial-gradient(ellipse at 50% 43%,rgba(71,59,109,.2),rgba(9,10,20,.9) 67%);box-shadow:inset 0 0 90px rgba(104,82,167,.08),0 25px 70px rgba(0,0,0,.18)}
 .portrait-aura{position:absolute;inset:12% 15%;border-radius:50%;background:radial-gradient(ellipse,rgba(146,115,212,.12),transparent 68%);filter:blur(24px);pointer-events:none}
-.cora-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center top;opacity:.82;filter:saturate(.88);transition:opacity .35s}
-.cora-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
+
+.cora-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;opacity:1;touch-action:pan-y}
 .portrait-caption{position:absolute;z-index:2;bottom:22px;left:24px;display:grid;gap:3px;pointer-events:none;text-shadow:0 2px 18px #000}
 .caption-kicker{color:var(--gold);font-size:8px;letter-spacing:2px}
 .portrait-caption strong{font-size:24px;letter-spacing:5px}
