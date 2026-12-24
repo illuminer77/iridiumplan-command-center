@@ -272,8 +272,8 @@
         const payload = await response.json().catch(() => ({}));
         throw new Error(payload.message || payload.error || "سرویس صدای Cora پاسخ نداد (" + response.status + ").");
       }
-      const type = response.headers.get("content-type") || "";
-      if (!type.includes("audio")) throw new Error("پاسخ سرویس صدا فایل صوتی نبود.");
+      const type = (response.headers.get("content-type") || "").toLowerCase();
+      if (!type.includes("audio") && !type.includes("octet-stream")) throw new Error("پاسخ سرویس صدا فایل صوتی نبود.");
       const blob = await response.blob();
       if (!blob.size) throw new Error("فایل صوتی خالی دریافت شد.");
       const unlocked = await unlockVoice();

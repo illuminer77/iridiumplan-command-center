@@ -17,6 +17,7 @@ assert.ok(app.includes('"Authorization": "Bearer " + session.access_token'), "Vo
 assert.ok(app.includes("createBufferSource()") && app.includes("decodeAudioData"), "Voice must play through an unlocked Web Audio buffer source.");
 assert.ok(app.includes("getByteTimeDomainData"), "Mouth animation must use actual audio amplitude.");
 assert.ok(app.includes("voiceAudio.start(0)"), "Cora audio buffer must be explicitly started.");
+assert.ok(app.includes('!type.includes("audio") && !type.includes("octet-stream")'), "Accept the audio and octet-stream response types allowed by the Edge Function.");
 assert.ok(app.includes("if (voiceEnabled) unlockVoice();"), "Audio context must be unlocked in the send gesture.");
 assert.ok(!app.includes("SpeechSynthesisUtterance"), "Do not use browser TTS fallback.");
 assert.ok(!html.includes("iridium-avatar.jpg") && !html.includes("coraFallback"), "Static portrait must be removed from the active interface.");
