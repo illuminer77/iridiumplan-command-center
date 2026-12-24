@@ -36,6 +36,10 @@ jobs:
       - run: npx playwright install chromium
       - run: node --check iridium-ecosystem.js
       - run: node tests/ecosystem-static.cjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --no-lock supabase/functions/iridium-ecosystem/index.ts supabase/functions/iridium-core/index.ts supabase/functions/iridium-model-router/index.ts
       - run: node tests/login-smoke.cjs
       - uses: actions/upload-artifact@v4
         if: always()
