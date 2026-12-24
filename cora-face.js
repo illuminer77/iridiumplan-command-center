@@ -19,6 +19,7 @@
   let runtimePromise = null, renderer = null, scene = null, camera = null, root = null;
   let faceMeshes = [], morphMaps = [], sourceMeshes = [], particleGroups = [], particleMaterial = null, particleCount = 0, aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
+  let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null;
   let initialized = false, modelReady = false, destroyed = false, visible = true;
   let lastFrame = 0, startTime = 0, blinkAt = 0, blinkStart = -1, blink = 0;
   let voice = 0, voiceSmooth = 0, mouth = 0, mouthSmooth = 0;
@@ -126,6 +127,44 @@
     }
   }
 
+  function buildEyes() {
+    for (const side of ["Left", "Right"]) {
+      const eyeMesh = root.getObjectByName(side === "Left" ? "mesh_0" : "mesh_1");
+      if (!eyeMesh) continue;
+      eyeMesh.geometry.computeBoundingBox();
+      const bounds = eyeMesh.geometry.boundingBox;
+      const center = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      const radius = Math.max(size.x, size.y) * 0.5;
+      const front = bounds.max.z;
+      const iris = new THREE.Mesh(
+        new THREE.SphereGeometry(radius * 0.34, 24, 16),
+        new THREE.MeshStandardMaterial({ color: 0x604332, roughness: 0.42, metalness: 0.02, transparent: true, opacity: 0.9, depthWrite: false })
+      );
+      iris.name = "cora-iris-" + side.toLowerCase();
+      iris.position.set(center.x, center.y, front - radius * 0.14);
+      eyeMesh.add(iris);
+      const pupil = new THREE.Mesh(
+        new THREE.SphereGeometry(radius * 0.17, 20, 14),
+        new THREE.MeshStandardMaterial({ color: 0x100c0b, roughness: 0.22, metalness: 0.0, transparent: true, opacity: 0.96, depthWrite: false })
+      );
+      pupil.name = "cora-pupil-" + side.toLowerCase();
+      pupil.position.set(center.x, center.y, front + radius * 0.075);
+      eyeMesh.add(pupil);
+      const highlight = new THREE.Mesh(
+        new THREE.SphereGeometry(radius * 0.055, 12, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfff7e8, transparent: true, opacity: 0.96, depthWrite: false })
+      );
+      highlight.name = "cora-eye-highlight-" + side.toLowerCase();
+      highlight.position.set(center.x - radius * 0.12, center.y + radius * 0.13, front + radius * 0.22);
+      eyeMesh.add(highlight);
+    }
+    leftEyeGroup = root.getObjectByName("grp_eyeLeft");
+    rightEyeGroup = root.getObjectByName("grp_eyeRight");
+    if (leftEyeGroup) leftEyeBase = leftEyeGroup.rotation.clone();
+    if (rightEyeGroup) rightEyeBase = rightEyeGroup.rotation.clone();
+  }
+
   function makeParticleMaterial() {
     particleMaterial = new THREE.ShaderMaterial({
       transparent: true,
@@ -206,6 +245,9 @@
     const eye = new THREE.Color(0xe9e1d9);
     const teeth = new THREE.Color(0xf4e8d5);
     const hair = new THREE.Color(0x33221e);
+    const irisColor = new THREE.Color(0x604332);
+    const pupilColor = new THREE.Color(0x100c0b);
+    const highlightColor = new THREE.Color(0xfff7e8);
 
     for (let i = 0; i < count; i++) {
       const pick = random() * totalArea;
@@ -228,6 +270,9 @@
       if (mode === "eye") color = eye.clone();
       else if (mode === "teeth") color = teeth.clone();
       else if (mode === "hair") color = hair.clone();
+      else if (mode === "iris") color = irisColor.clone();
+      else if (mode === "pupil") color = pupilColor.clone();
+      else if (mode === "highlight") color = highlightColor.clone();
       else {
         color = skin.clone();
         const x = Math.abs(p.x), y = p.y, z = p.z;
@@ -270,6 +315,9 @@
       let mode = "skin", count = 30000;
       if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = 2200; }
       else if (mesh.name === "mesh_3") { mode = "teeth"; count = 900; }
+      else if (mesh.name.indexOf("cora-iris-") === 0) { mode = "iris"; count = 520; }
+      else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 240; }
+      else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 80; }
       else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = mesh.name === "cora-hair-cap" ? 2500 : 500; }
       else if (mesh.name === "mesh_2") { mode = "skin"; count = 30000; }
       createSurfaceParticles(mesh, count, mode);
@@ -404,7 +452,7 @@
               else if (node.name === "mesh_3") tuned.color.multiply(new THREE.Color(0xffe9ce));
             }
             tuned.transparent = true;
-            tuned.opacity = node.name === "mesh_2" ? 0.34 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.82 : node.name === "mesh_3" ? 0.62 : 0.08;
+            tuned.opacity = node.name === "mesh_2" ? 0.34 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.82 : node.name === "mesh_3" ? 0.62 : node.name.indexOf("cora-iris-") === 0 || node.name.indexOf("cora-pupil-") === 0 || node.name.indexOf("cora-eye-highlight-") === 0 ? 0.9 : 0.08;
             tuned.depthWrite = false;
             tuned.depthTest = false;
             tuned.needsUpdate = true;
@@ -417,6 +465,7 @@
           return;
         }
         scene.add(root);
+        buildEyes();
         buildParticleRig();
         const distance = Math.max(size.y * 1.82, size.z * 1.70, 3.9);
         camera.position.set(0, size.y * 0.015, distance);
@@ -496,7 +545,9 @@
     setMorph("jawOpen", open);
     setMorph("mouthFunnel", viseme === "round" ? Math.max(0.35, open * 0.55) : 0);
     setMorph("mouthPucker", viseme === "pucker" ? Math.max(0.32, open * 0.5) : 0);
-    setMorph("mouthClose", open < 0.12 ? 0.82 : 0);
+    setMorph("mouthClose", open < 0.12 ? 0.96 : 0);
+    setMorph("mouthPress_L", open < 0.12 ? 0.22 : 0);
+    setMorph("mouthPress_R", open < 0.12 ? 0.22 : 0);
     setMorph("eyeBlink_L", blink);
     setMorph("eyeBlink_R", blink);
     setMorph("eyeLookOut_L", Math.max(0, gazeX) * 0.32);
@@ -528,6 +579,14 @@
       updateParticleRig(now);
       root.rotation.y += (targetX * 0.13 - root.rotation.y) * 0.035;
       root.rotation.x += (-targetY * 0.055 - root.rotation.x) * 0.035;
+      if (leftEyeGroup && leftEyeBase) {
+        leftEyeGroup.rotation.y = leftEyeBase.y + gazeX * 0.11;
+        leftEyeGroup.rotation.x = leftEyeBase.x - gazeY * 0.08;
+      }
+      if (rightEyeGroup && rightEyeBase) {
+        rightEyeGroup.rotation.y = rightEyeBase.y + gazeX * 0.11;
+        rightEyeGroup.rotation.x = rightEyeBase.x - gazeY * 0.08;
+      }
     }
     if (aura) {
       aura.rotation.y = Math.sin((now - startTime) * 0.00016) * 0.10;
