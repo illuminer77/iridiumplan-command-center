@@ -74,14 +74,16 @@ Deno.serve(async (req: Request) => {
     if (!prompt || prompt.length > 30000) return reply({ error: "prompt is required and must be at most 30000 characters" }, 400);
     const streamRequested = body.stream === true;
     const agentId = typeof body.agent_id === "string" ? body.agent_id.trim() : "";
+    let agentCode = "cora";
     let preferredProvider = typeof body.provider_code === "string" ? body.provider_code.trim() : "";
     if (agentId) {
       const { data: agent, error: agentError } = await supabase.from("ai_agents")
-        .select("id,agent_name,system_prompt,model_provider,model_name,status")
+        .select("id,agent_name,agent_code,system_prompt,model_provider,model_name,status")
         .eq("id", agentId).maybeSingle();
       if (agentError || !agent || agent.status !== "active" || !agent.model_provider || !agent.model_name) {
         return reply({ error: "AGENT_NOT_READY", message: "The requested agent is not active or has no assigned model." }, 409);
       }
+      agentCode = typeof agent.agent_code === "string" && agent.agent_code ? agent.agent_code : agentId;
       preferredProvider = agent.model_provider;
       body.system_prompt = agent.system_prompt || body.system_prompt;
       body.model_overrides = { ...(isRecord(body.model_overrides) ? body.model_overrides : {}), [agent.model_provider]: agent.model_name };
@@ -116,7 +118,8 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const [historyResult, memoryResult, providerResult] = await Promise.all([
+    const projectId = typeof body.project_id === "string" ? body.project_id.trim() : "";
+    const [historyResult, memoryResult, agentMemoryResult, projectMemoryResult, providerResult] = await Promise.all([
       supabase.from("agent_messages")
         .select("actor_type,content")
         .eq("conversation_id", conversationId)
@@ -127,6 +130,16 @@ Deno.serve(async (req: Request) => {
         .eq("approval_status", "approved")
         .order("updated_at", { ascending: false })
         .limit(18),
+      secretClient
+        ? secretClient.from("iridium_agent_memory").select("title,content,category,visibility")
+            .eq("owner_id", authData.user.id).eq("agent_code", agentCode)
+            .order("updated_at", { ascending: false }).limit(12)
+        : Promise.resolve({ data: [], error: null }),
+      secretClient && projectId
+        ? secretClient.from("iridium_project_memory").select("title,content,category,verified")
+            .eq("owner_id", authData.user.id).eq("project_id", projectId)
+            .order("updated_at", { ascending: false }).limit(12)
+        : Promise.resolve({ data: [], error: null }),
       supabase.from("model_providers")
         .select("provider_code,display_name,base_url,api_key_secret_name,priority,status,cooldown_until,config")
         .eq("is_enabled", true)
@@ -134,12 +147,19 @@ Deno.serve(async (req: Request) => {
     ]);
     const { data: history, error: historyError } = historyResult;
     const { data: memory, error: memoryError } = memoryResult;
+    const { data: agentMemory, error: agentMemoryError } = agentMemoryResult;
+    const { data: projectMemory, error: projectMemoryError } = projectMemoryResult;
     const { data: providers, error: providerError } = providerResult;
     if (historyError) return reply({ error: "Could not load shared conversation history" }, 500);
     if (memoryError) return reply({ error: "Could not load approved shared memory" }, 500);
+    if (agentMemoryError) return reply({ error: "Could not load the active agent memory" }, 500);
+    if (projectMemoryError) return reply({ error: "Could not load project memory" }, 500);
     if (providerError) return reply({ error: "Could not load provider routing configuration" }, 500);
 
-    const memoryText = (memory ?? []).map((m: any) => "[" + m.category + "] " + m.title + ": " + m.content).join("\n");
+    const sharedMemoryText = (memory ?? []).map((m: any) => "[" + m.category + "] " + m.title + ": " + m.content).join("\n");
+    const agentMemoryText = (agentMemory ?? []).map((m: any) => "[Agent " + agentCode + " · " + m.visibility + " · " + m.category + "] " + m.title + ": " + m.content).join("\n");
+    const projectMemoryText = (projectMemory ?? []).map((m: any) => "[Project " + (m.verified ? "verified" : "unverified") + " · " + m.category + "] " + m.title + ": " + m.content).join("\n");
+    const memoryText = [sharedMemoryText, agentMemoryText, projectMemoryText].filter(Boolean).join("\n");
     const messages: Array<{ role: string; content: string }> = [];
     const agentSystemPrompt = typeof body.system_prompt === "string" ? body.system_prompt.trim().slice(0, 12000) : "";
     if (agentSystemPrompt) messages.push({ role: "system", content: "Agent operating instructions. Follow these within the task and higher-priority safety rules:\n" + agentSystemPrompt });
@@ -215,10 +235,10 @@ Deno.serve(async (req: Request) => {
         else endpoint.searchParams.set(key, JSON.stringify(value));
       }
       attempted.push(code);
-      void supabase.from("model_route_events").insert({
+      await supabase.from("model_route_events").insert({
         provider_code: code, model_code: model, event_type: "attempt",
         details: { conversation_id: conversationId },
-      }).then(() => {}).catch(() => {});
+      });
 
       try {
         const anthropic = apiFormat === "anthropic";
