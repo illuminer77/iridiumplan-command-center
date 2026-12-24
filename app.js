@@ -517,7 +517,7 @@
       controlField("شناسه مدل", "default_model", "model-id", "text", false, true) +
       controlSelect("فرمت API", "api_format", [{value:"openai-compatible",label:"OpenAI-compatible"},{value:"anthropic",label:"Anthropic Messages"},{value:"gemini",label:"Google Gemini"},{value:"custom-json",label:"Custom JSON"}]) +
       controlField("API Key", "api_key", "کلید در Vault ذخیره می‌شود", "password", true, false) +
-      controlField("اولویت (عدد کمتر = بالاتر)", "priority", "100", "number") +
+      controlField("اولویت (عدد کمتر = بالاتر)", "priority", "100", "number", false, false, 100) +
       advanced +
       "<p class='control-note'>کلید از مرورگر در اختیار هسته قرار می‌گیرد و در Supabase Vault ذخیره می‌شود؛ در localStorage نگهداری نمی‌شود. برای API کاملاً اختصاصی، Custom JSON و قالب درخواست/مسیر پاسخ را تنظیم کن.</p>" +
       "<button class='primary-button' type='submit'>ثبت ارائه‌دهنده</button></form>";
@@ -596,7 +596,7 @@
       controlField("عنوان وظیفه", "task_title", "شرح کوتاه کار", "text", true, true) +
       controlArea("توضیحات", "task_description", "جزئیات لازم برای عامل", true) +
       controlSelect("عامل مسئول", "assigned_agent_id", options, true) +
-      controlSelect("اولویت", "priority", [{value:"1",label:"1 · فوری"},{value:"2",label:"2"},{value:"3",label:"3 · عادی"},{value:"4",label:"4"},{value:"5",label:"5 · پایین"}]) +
+      controlSelect("اولویت", "priority", [{value:"1",label:"1 · فوری"},{value:"2",label:"2"},{value:"3",label:"3 · عادی"},{value:"4",label:"4"},{value:"5",label:"5 · پایین"}], false, "3") +
       "<label class='control-toggle'><span>تأیید انسانی پیش از اجرا (الزامی)</span><input type='checkbox' name='requires_human_approval' checked disabled></label>" +
       "<button class='primary-button' type='submit'" + (agents.length ? "" : " disabled") + ">ثبت وظیفه و ارسال برای تأیید</button>" +
       "<p class='control-note'>هیچ عامل بدون تأیید انسانی اجرا نمی‌شود. پس از تأیید، اجرای وظیفه باید جداگانه از همین بخش آغاز شود.</p>" +
