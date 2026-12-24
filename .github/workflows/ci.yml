@@ -22,6 +22,8 @@ jobs:
           node --check cora-face.js
       - name: Run static smoke test
         run: node tests/smoke.cjs
+      - name: Run Cora face and voice contract tests
+        run: node tests/cora-voice-contract.cjs
       - name: Check ecosystem module
         run: node --check iridium-ecosystem.js
       - name: Run ecosystem static tests
