@@ -118,7 +118,8 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const [historyResult, memoryResult, agentMemoryResult, providerResult] = await Promise.all([
+    const projectId = typeof body.project_id === "string" ? body.project_id.trim() : "";
+    const [historyResult, memoryResult, agentMemoryResult, projectMemoryResult, providerResult] = await Promise.all([
       supabase.from("agent_messages")
         .select("actor_type,content")
         .eq("conversation_id", conversationId)
@@ -134,6 +135,11 @@ Deno.serve(async (req: Request) => {
             .eq("owner_id", authData.user.id).eq("agent_code", agentCode)
             .order("updated_at", { ascending: false }).limit(12)
         : Promise.resolve({ data: [], error: null }),
+      secretClient && projectId
+        ? secretClient.from("iridium_project_memory").select("title,content,category,verified")
+            .eq("owner_id", authData.user.id).eq("project_id", projectId)
+            .order("updated_at", { ascending: false }).limit(12)
+        : Promise.resolve({ data: [], error: null }),
       supabase.from("model_providers")
         .select("provider_code,display_name,base_url,api_key_secret_name,priority,status,cooldown_until,config")
         .eq("is_enabled", true)
@@ -142,15 +148,18 @@ Deno.serve(async (req: Request) => {
     const { data: history, error: historyError } = historyResult;
     const { data: memory, error: memoryError } = memoryResult;
     const { data: agentMemory, error: agentMemoryError } = agentMemoryResult;
+    const { data: projectMemory, error: projectMemoryError } = projectMemoryResult;
     const { data: providers, error: providerError } = providerResult;
     if (historyError) return reply({ error: "Could not load shared conversation history" }, 500);
     if (memoryError) return reply({ error: "Could not load approved shared memory" }, 500);
     if (agentMemoryError) return reply({ error: "Could not load the active agent memory" }, 500);
+    if (projectMemoryError) return reply({ error: "Could not load project memory" }, 500);
     if (providerError) return reply({ error: "Could not load provider routing configuration" }, 500);
 
     const sharedMemoryText = (memory ?? []).map((m: any) => "[" + m.category + "] " + m.title + ": " + m.content).join("\n");
     const agentMemoryText = (agentMemory ?? []).map((m: any) => "[Agent " + agentCode + " · " + m.visibility + " · " + m.category + "] " + m.title + ": " + m.content).join("\n");
-    const memoryText = [sharedMemoryText, agentMemoryText].filter(Boolean).join("\n");
+    const projectMemoryText = (projectMemory ?? []).map((m: any) => "[Project " + (m.verified ? "verified" : "unverified") + " · " + m.category + "] " + m.title + ": " + m.content).join("\n");
+    const memoryText = [sharedMemoryText, agentMemoryText, projectMemoryText].filter(Boolean).join("\n");
     const messages: Array<{ role: string; content: string }> = [];
     const agentSystemPrompt = typeof body.system_prompt === "string" ? body.system_prompt.trim().slice(0, 12000) : "";
     if (agentSystemPrompt) messages.push({ role: "system", content: "Agent operating instructions. Follow these within the task and higher-priority safety rules:\n" + agentSystemPrompt });
