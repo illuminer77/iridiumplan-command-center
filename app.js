@@ -82,6 +82,7 @@
     if (typeof payload.token === "string") {
       state.answer += payload.token;
       state.pending.textContent = state.answer;
+      collectSpeechFromStream(state, payload.token);
       messages.scrollTop = messages.scrollHeight;
       if (window.CoraFace && state.answer.length < 180) {
         const t = state.answer;
@@ -96,7 +97,7 @@
     if (!session) throw new Error("نشست ورود پیدا نشد.");
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 90000);
-    const state = { answer: "", conversationId: conversationId, pending: pending };
+    const state = { answer: "", conversationId: conversationId, pending: pending, speechRemainder: "", speechQueued: false };
     try {
       const response = await fetch(CORE, {
         method: "POST",
@@ -143,6 +144,7 @@
       }
       buffer += decoder.decode();
       if (buffer.trim()) parseSseBlock(buffer, state);
+      flushStreamSpeech(state);
       if (!state.answer.trim()) throw new Error("هسته مرکزی پاسخ متنی برنگرداند.");
       return state;
     } catch (error) {
@@ -153,32 +155,74 @@
     }
   }
 
-  function speak(text) {
-    if (!voiceEnabled || !("speechSynthesis" in window) || !text) {
-      setCoraState("آماده‌ام", "ready");
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text.slice(0, 4000));
+  function stopSpeech() {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (speakingTimer) window.clearInterval(speakingTimer);
+    speakingTimer = 0;
+    activeUtterance = null;
+    if (window.CoraFace) window.CoraFace.setVoiceLevel(0);
+  }
+
+  function queueSpeechUnit(text) {
+    if (!voiceEnabled || !text || !("speechSynthesis" in window) || !window.SpeechSynthesisUtterance) return false;
+    const utterance = new SpeechSynthesisUtterance(text.slice(0, 1200));
     utterance.lang = "fa-IR";
     utterance.rate = 0.96;
     utterance.pitch = 1.0;
     activeUtterance = utterance;
     utterance.onstart = function () {
       setCoraState("در حال صحبت", "speaking");
-      if (speakingTimer) window.clearInterval(speakingTimer);
-      speakingTimer = window.setInterval(function () {
-        if (window.CoraFace) window.CoraFace.setVoiceLevel(0.12 + Math.random() * 0.48);
-      }, 90);
+      if (!speakingTimer) {
+        speakingTimer = window.setInterval(function () {
+          if (window.CoraFace) window.CoraFace.setVoiceLevel(0.12 + Math.random() * 0.48);
+        }, 90);
+      }
     };
     utterance.onend = utterance.onerror = function () {
-      if (speakingTimer) window.clearInterval(speakingTimer);
-      speakingTimer = 0;
-      if (window.CoraFace) window.CoraFace.setVoiceLevel(0);
-      setCoraState("آماده‌ام", "ready");
-      activeUtterance = null;
+      if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+        if (speakingTimer) window.clearInterval(speakingTimer);
+        speakingTimer = 0;
+        if (window.CoraFace) window.CoraFace.setVoiceLevel(0);
+        setCoraState("آماده‌ام", "ready");
+        activeUtterance = null;
+      }
     };
     window.speechSynthesis.speak(utterance);
+    return true;
+  }
+
+  function collectSpeechFromStream(state, token) {
+    if (!voiceEnabled || !("speechSynthesis" in window)) return;
+    state.speechRemainder += token;
+    let match;
+    const sentence = /^([\\s\\S]*?[.!?؟؛…]+(?:\\s+|$))/;
+    while ((match = state.speechRemainder.match(sentence))) {
+      const unit = match[1].trim();
+      state.speechRemainder = state.speechRemainder.slice(match[1].length);
+      if (unit && queueSpeechUnit(unit)) state.speechQueued = true;
+    }
+    if (state.speechRemainder.length > 130) {
+      let cut = state.speechRemainder.lastIndexOf(" ", 130);
+      if (cut < 60) cut = 130;
+      const unit = state.speechRemainder.slice(0, cut).trim();
+      state.speechRemainder = state.speechRemainder.slice(cut).trimStart();
+      if (unit && queueSpeechUnit(unit)) state.speechQueued = true;
+    }
+  }
+
+  function flushStreamSpeech(state) {
+    const unit = state.speechRemainder.trim();
+    state.speechRemainder = "";
+    if (unit && queueSpeechUnit(unit)) state.speechQueued = true;
+  }
+
+  function speak(text) {
+    stopSpeech();
+    if (!voiceEnabled || !("speechSynthesis" in window) || !text) {
+      setCoraState("آماده‌ام", "ready");
+      return;
+    }
+    queueSpeechUnit(text);
   }
 
   async function sendMessage(event) {
@@ -191,6 +235,7 @@
     const pending = addMessage("در حال فکر کردن…", "assistant", "pending");
     $("sendButton").disabled = true;
     setCoraState("در حال فکر کردن", "thinking");
+    stopSpeech();
     if (window.CoraFace) window.CoraFace.setVoiceLevel(0);
     try {
       const response = await streamChat(text, pending);
@@ -198,7 +243,7 @@
       pending.classList.remove("pending");
       pending.textContent = response.answer || pending.textContent;
       if (window.CoraFace) window.CoraFace.setEmotion(/عالی|خوشحال|ممنون|خوب/.test(response.answer) ? "joy" : /غم|متأسف|درد|سخت/.test(response.answer) ? "empathy" : "neutral");
-      speak(response.answer);
+      if (!response.speechQueued) speak(response.answer);
       $("chatStatus").textContent = "پاسخ دریافت شد.";
     } catch (error) {
       pending.classList.remove("pending");
@@ -266,7 +311,7 @@
     localStorage.setItem("cora.voice", String(voiceEnabled));
     $("voiceButton").classList.toggle("active", voiceEnabled);
     $("voiceEnabled").checked = voiceEnabled;
-    if (!voiceEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (!voiceEnabled) stopSpeech();
   }
 
   function startRecognition() {
@@ -354,6 +399,11 @@
   }
 
   function leaveApp() {
+    stopSpeech();
+    if (recognition) {
+      try { recognition.stop(); } catch (_) {}
+      recognition = null;
+    }
     activeSession = null;
     app.hidden = true;
     auth.hidden = false;
