@@ -17,6 +17,9 @@ const { chromium } = require("playwright");
     } else if (pathname === "/assets/cora-female-face.glb") {
       res.writeHead(200, { "content-type": "model/gltf-binary", "cache-control": "no-store" });
       fs.createReadStream(path.join(root, "assets/cora-female-face.glb")).pipe(res);
+    } else if (pathname === "/assets/iridium-avatar.jpg") {
+      res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-store" });
+      fs.createReadStream(path.join(root, "assets/iridium-avatar.jpg")).pipe(res);
     } else { res.writeHead(404); res.end("not found"); }
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
