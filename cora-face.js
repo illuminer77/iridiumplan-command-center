@@ -459,15 +459,15 @@
     root.traverse(node => { if (node.isMesh) allMeshes.push(node); });
     for (const mesh of allMeshes) {
       let mode, count = 0;
-      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = compact ? 220 : 600; }
-      else if (mesh.name === "mesh_3") { mode = "teeth"; count = compact ? 120 : 360; }
+      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = compact ? 180 : 420; }
+      else if (mesh.name === "mesh_3") { mode = "teeth"; count = compact ? 80 : 180; }
       else if (mesh.name.indexOf("cora-iris-") === 0) { mode = "iris"; count = 100; }
       else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 70; }
       else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 24; }
       else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 140; }
       else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 100; }
-      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = compact ? 18 : 42; }
-      else if (mesh.name === "mesh_2") { mode = "skin"; count = compact ? 3800 : 12000; }
+      else if (mesh.name === "cora-hair-cap") { mode = "hair"; count = compact ? 420 : 900; }
+      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = 0; }
       if (count > 0) createSurfaceParticles(mesh, count, mode);
     }
   }
