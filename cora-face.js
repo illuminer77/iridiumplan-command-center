@@ -15,7 +15,7 @@
     focus: 0x79cdbb
   };
 
-  let THREE = null, GLTFLoader = null, KTX2Loader = null, MeshoptDecoder = null, RoomEnvironment = null;
+  let THREE = null, GLTFLoader = null, RoomEnvironment = null;
   let runtimePromise = null, renderer = null, scene = null, camera = null, root = null;
   let faceMeshes = [], morphMaps = [], sourceMeshes = [], particleGroups = [], particleMaterial = null, particleCount = 0, aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
@@ -35,8 +35,6 @@
     runtimePromise = Promise.all([
       import(CDN + "/build/three.module.js"),
       import(CDN + "/examples/jsm/loaders/GLTFLoader.js"),
-      import(CDN + "/examples/jsm/loaders/KTX2Loader.js"),
-      import(CDN + "/examples/jsm/libs/meshopt_decoder.module.js"),
       import(CDN + "/examples/jsm/environments/RoomEnvironment.js")
     ]).then(([three, gltf, ktx2, meshopt, room]) => {
       THREE = three;
@@ -934,12 +932,7 @@
   }
 
   function loadModel() {
-    const ktx2 = new KTX2Loader()
-      .setTranscoderPath(CDN + "/examples/jsm/libs/basis/")
-      .detectSupport(renderer);
-    const loader = new GLTFLoader()
-      .setKTX2Loader(ktx2)
-      .setMeshoptDecoder(MeshoptDecoder);
+    const loader = new GLTFLoader();
 
     return new Promise((resolve, reject) => {
       loader.load(MODEL_URL, async gltf => {
