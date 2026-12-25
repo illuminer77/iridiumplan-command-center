@@ -132,7 +132,9 @@
       const eyeMesh = root.getObjectByName(side === "Left" ? "mesh_0" : "mesh_1");
       const eyeGroup = root.getObjectByName(side === "Left" ? "grp_eyeLeft" : "grp_eyeRight");
       if (!eyeMesh || !eyeGroup) continue;
-      eyeGroup.scale.multiplyScalar(0.72);
+      eyeGroup.scale.multiplyScalar(0.96);
+      eyeGroup.position.z += 0.06;
+      eyeGroup.updateWorldMatrix(true, false);
       eyeMesh.updateWorldMatrix(true, false);
       eyeGroup.updateWorldMatrix(true, false);
       const bounds = new THREE.Box3().setFromObject(eyeMesh);
@@ -186,16 +188,16 @@
     const frontWorld = new THREE.Vector3(centerWorld.x, centerWorld.y, teethBounds.max.z + 0.018);
     const localFront = head.worldToLocal(frontWorld);
     localCenter.y -= 0.58;
-    localFront.z += 0.035;
-    const width = Math.max(0.10, teethSize.x * 0.52);
-    const height = Math.max(0.025, teethSize.y * 0.48);
+    localFront.z += 0.12;
+    const width = Math.max(0.12, teethSize.x * 0.68);
+    const height = Math.max(0.035, teethSize.y * 0.72);
 
     mouthSeal = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 20),
       new THREE.MeshStandardMaterial({ color: 0xe8c0b0, roughness: 0.72, transparent: true, opacity: 0.96, depthWrite: false })
     );
     mouthSeal.name = "cora-mouth-seal";
-    mouthSeal.scale.set(width * 0.5, height * 0.5, 0.009);
+    mouthSeal.scale.set(width * 0.5, height * 0.5, 0.006);
     mouthSeal.position.copy(localCenter);
     mouthSeal.position.z = localFront.z;
     head.add(mouthSeal);
@@ -512,7 +514,7 @@
               else if (node.name === "mesh_3") tuned.color.multiply(new THREE.Color(0xffe9ce));
             }
             tuned.transparent = true;
-            tuned.opacity = node.name === "mesh_2" ? 0.20 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.90 : node.name === "mesh_3" ? 0.62 : node.name.indexOf("cora-iris-") === 0 || node.name.indexOf("cora-pupil-") === 0 || node.name.indexOf("cora-eye-highlight-") === 0 ? 0.9 : node.name === "cora-mouth-seal" || node.name === "cora-mouth-line" ? 0.96 : 0.08;
+            tuned.opacity = node.name === "mesh_2" ? 0.08 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.90 : node.name === "mesh_3" ? 0.62 : node.name.indexOf("cora-iris-") === 0 || node.name.indexOf("cora-pupil-") === 0 || node.name.indexOf("cora-eye-highlight-") === 0 ? 0.9 : node.name === "cora-mouth-seal" || node.name === "cora-mouth-line" ? 0.96 : 0.08;
             tuned.depthWrite = true;
             tuned.depthTest = true;
             tuned.needsUpdate = true;
