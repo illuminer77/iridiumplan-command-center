@@ -1,4 +1,7 @@
-name: Cora FaceCap 3D smoke test
+name: Cora female 3D face smoke test
+concurrency:
+  group: cora-female-face-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches: [main]
@@ -7,7 +10,8 @@ on:
       - "app.js"
       - "app.css"
       - "cora-face.js"
-      - "assets/facecap.glb"
+      - "assets/cora-female-face.glb"
+      - "assets/iridium-avatar.jpg"
       - "tests/cora-facecap-smoke.cjs"
       - "tests/cora-facecap-harness.html"
       - ".github/workflows/login-smoke.yml"
