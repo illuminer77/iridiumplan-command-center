@@ -300,203 +300,130 @@
   }
 
 
-  function createHairTexture() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 512;
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const base = ctx.createLinearGradient(0, 0, canvas.width, 0);
-    base.addColorStop(0, "rgba(10,6,16,0)");
-    base.addColorStop(0.08, "rgba(13,8,19,0.96)");
-    base.addColorStop(0.30, "rgba(34,18,40,0.99)");
-    base.addColorStop(0.56, "rgba(24,13,32,0.99)");
-    base.addColorStop(0.84, "rgba(13,8,19,0.96)");
-    base.addColorStop(1, "rgba(9,5,14,0)");
-    ctx.fillStyle = base;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    let seed = 77123;
-    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-    for (let i = 0; i < 76; i++) {
-      const x = 14 + random() * 228;
-      const wave = 5 + random() * 11;
-      const phase = random() * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(x, -8);
-      ctx.bezierCurveTo(x + Math.sin(phase) * wave, 150, x + Math.sin(phase + 2.1) * wave, 330, x + Math.sin(phase + 4.2) * wave * 0.55, 520);
-      const highlight = i % 9 === 0;
-      ctx.strokeStyle = highlight ? "rgba(151,101,190,0.58)" : i % 3 === 0 ? "rgba(76,45,91,0.46)" : "rgba(5,4,10,0.52)";
-      ctx.lineWidth = highlight ? 2.2 : 1 + random() * 1.4;
-      ctx.stroke();
-    }
-    for (let i = 0; i < 14; i++) {
-      const x = 28 + random() * 200;
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.bezierCurveTo(x - 8, 170, x + 12, 340, x + 3, 512);
-      ctx.strokeStyle = "rgba(185,143,214,0.24)";
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-    }
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.ClampToEdgeWrapping;
-    texture.wrapT = THREE.ClampToEdgeWrapping;
-    texture.needsUpdate = true;
-    return texture;
-  }
+  async function buildHair() {
+    if (!root || !headGroup || !headShell) return;
+    const imageUrl = new URL("./assets/iridium-avatar.jpg", document.baseURI).href;
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Could not load Cora reference hair texture."));
+      img.src = imageUrl;
+    });
 
-  function buildHairCard(name, points, width, material, phase) {
-    const curve = new THREE.CatmullRomCurve3(points);
-    const segments = 30;
-    const positions = new Float32Array((segments + 1) * 2 * 3);
-    const uvs = new Float32Array((segments + 1) * 2 * 2);
-    const indices = [];
-    const center = headGroup ? headGroup.position : new THREE.Vector3();
-    const tangent = new THREE.Vector3();
-    const radial = new THREE.Vector3();
-    const side = new THREE.Vector3();
-    for (let i = 0; i <= segments; i++) {
-      const t = i / segments;
-      const point = curve.getPoint(t);
-      const waveX = Math.sin(t * 8 + phase) * width * 0.045;
-      const waveZ = Math.cos(t * 7 + phase * 0.8) * width * 0.035;
-      point.x += waveX;
-      point.z += waveZ;
-      tangent.copy(curve.getTangent(t));
-      tangent.x += Math.cos(t * 8 + phase) * width * 0.34;
-      tangent.z -= Math.sin(t * 7 + phase * 0.8) * width * 0.24;
-      tangent.normalize();
-      radial.set(point.x - center.x, 0, point.z - center.z).normalize();
-      side.crossVectors(tangent, radial).normalize();
-      if (side.lengthSq() < 0.01) side.set(1, 0, 0);
-      const taper = 0.18 + 0.82 * Math.pow(Math.sin(Math.PI * t), 0.55);
-      const wave = Math.sin(t * 9 + phase) * width * 0.025;
-      const half = width * taper * 0.5;
-      const left = point.clone().addScaledVector(side, -half + wave);
-      const right = point.clone().addScaledVector(side, half + wave);
-      const offset = i * 6;
-      positions[offset] = left.x; positions[offset + 1] = left.y; positions[offset + 2] = left.z;
-      positions[offset + 3] = right.x; positions[offset + 4] = right.y; positions[offset + 5] = right.z;
-      const uv = i * 4;
-      uvs[uv] = 0; uvs[uv + 1] = t;
-      uvs[uv + 2] = 1; uvs[uv + 3] = t;
-      if (i < segments) {
-        const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-        indices.push(a, b, c, b, d, c);
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth || image.width;
+    canvas.height = image.naturalHeight || image.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = imageData.data;
+    const w = canvas.width, h = canvas.height;
+
+    for (let y = 0; y < h; y++) {
+      const ny = y / h;
+      for (let x = 0; x < w; x++) {
+        const nx = x / w;
+        const offset = (y * w + x) * 4;
+        const r = pixels[offset], g = pixels[offset + 1], b = pixels[offset + 2];
+        const brightness = (r + g + b) / 3;
+        const purpleBias = (r + b) * 0.5 - g;
+        const faceX = (nx - 0.5) / 0.265;
+        const faceY = (ny - 0.49) / 0.335;
+        const insideFace = faceX * faceX + faceY * faceY < 1;
+        const crownRegion = ny < 0.19 && nx > 0.10 && nx < 0.90;
+        const sideRegion = (nx < 0.31 || nx > 0.69) && ny > 0.10 && ny < 0.91;
+        const hairRegion = crownRegion || sideRegion;
+        const skinPixel = r > g * 1.20 && r > b * 1.12 && brightness > 82;
+        let alpha = 0;
+        if (hairRegion && !insideFace && !skinPixel) {
+          alpha = Math.max(0, Math.min(1, (brightness - 6) / 26));
+          if (purpleBias > 3 && brightness > 10) alpha = Math.max(alpha, Math.min(0.92, (purpleBias + 8) / 48));
+          if (ny > 0.82) alpha *= 0.78;
+          if (nx < 0.035 || nx > 0.965) alpha *= 0.65;
+        }
+        pixels[offset + 3] = Math.round(pixels[offset + 3] * alpha);
       }
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    const card = new THREE.Mesh(geometry, material);
-    card.name = name;
-    card.frustumCulled = false;
-    card.renderOrder = 5;
-    hairGroup.add(card);
-    return card;
-  }
+    context.putImageData(imageData, 0, 0);
 
-  function buildHair() {
-    if (!root || !headGroup || !headShell) return;
+    hairTexture = new THREE.CanvasTexture(canvas);
+    hairTexture.colorSpace = THREE.SRGBColorSpace;
+    hairTexture.wrapS = THREE.ClampToEdgeWrapping;
+    hairTexture.wrapT = THREE.ClampToEdgeWrapping;
+    hairTexture.needsUpdate = true;
+
     root.updateMatrixWorld(true);
     const fullBounds = new THREE.Box3().setFromObject(headGroup);
-    const shellBounds = new THREE.Box3().setFromObject(headShell);
     const min = root.worldToLocal(fullBounds.min.clone());
     const max = root.worldToLocal(fullBounds.max.clone());
-    const shellMin = root.worldToLocal(shellBounds.min.clone());
-    const shellMax = root.worldToLocal(shellBounds.max.clone());
     const width = Math.max(0.8, max.x - min.x);
     const height = Math.max(1.0, max.y - min.y);
     const depth = Math.max(0.8, max.z - min.z);
-    const skullWidth = Math.max(0.7, shellMax.x - shellMin.x);
-    const skullHeight = Math.max(0.8, shellMax.y - shellMin.y);
-    const skullDepth = Math.max(0.7, shellMax.z - shellMin.z);
     const cx = (min.x + max.x) * 0.5;
     const cy = (min.y + max.y) * 0.5;
     const cz = (min.z + max.z) * 0.5;
-    const skullCx = (shellMin.x + shellMax.x) * 0.5;
-    const skullCz = (shellMin.z + shellMax.z) * 0.5;
+
     hairGroup = new THREE.Group();
     hairGroup.name = "cora-hair-group";
     root.add(hairGroup);
 
-    hairTexture = createHairTexture();
-    const hairMaterial = new THREE.MeshPhysicalMaterial({
-      map: hairTexture, color: 0xffffff, roughness: 0.72, metalness: 0.01,
-      sheen: 0.44, sheenColor: new THREE.Color(0x80539e), clearcoat: 0.08,
-      clearcoatRoughness: 0.72, side: THREE.DoubleSide, transparent: true,
-      alphaTest: 0.06, depthWrite: false
+    const columns = 64;
+    const rows = 72;
+    const positions = new Float32Array((columns + 1) * (rows + 1) * 3);
+    const uvs = new Float32Array((columns + 1) * (rows + 1) * 2);
+    const indices = [];
+    const radiusX = width * 0.62;
+    const radiusZ = depth * 0.60;
+    const hairHeight = height * 1.34;
+    const top = max.y + height * 0.045;
+
+    for (let row = 0; row <= rows; row++) {
+      const v = row / rows;
+      const y = top - v * hairHeight;
+      for (let col = 0; col <= columns; col++) {
+        const u = col / columns;
+        const angle = (u - 0.5) * 2.55;
+        const wave = Math.sin(v * 8.5 + u * 5.2) * 0.018;
+        const x = cx + Math.sin(angle) * radiusX + wave;
+        const z = cz + Math.cos(angle) * radiusZ + Math.sin(v * 6.4 + u * 7.1) * 0.018;
+        const vertex = (row * (columns + 1) + col) * 3;
+        positions[vertex] = x;
+        positions[vertex + 1] = y;
+        positions[vertex + 2] = z;
+        const uv = (row * (columns + 1) + col) * 2;
+        uvs[uv] = u;
+        uvs[uv + 1] = 1 - v;
+        if (row < rows && col < columns) {
+          const a = row * (columns + 1) + col;
+          const b = a + 1;
+          const c = a + columns + 1;
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+
+    const hairGeometry = new THREE.BufferGeometry();
+    hairGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    hairGeometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    hairGeometry.setIndex(indices);
+    hairGeometry.computeVertexNormals();
+    const hairMaterial = new THREE.MeshBasicMaterial({
+      map: hairTexture,
+      color: 0xffffff,
+      transparent: true,
+      alphaTest: 0.035,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      depthTest: true,
+      toneMapped: false
     });
-
-    const capGeometry = new THREE.SphereGeometry(1, 72, 48, 0, Math.PI * 2, 0, 1.48);
-    const cap = new THREE.Mesh(capGeometry, hairMaterial);
-    cap.name = "cora-hair-cap";
-    cap.scale.set(skullWidth * 0.54, skullHeight * 0.19, skullDepth * 0.54);
-    cap.position.set(skullCx, shellMax.y - skullHeight * 0.15, skullCz - skullDepth * 0.10);
-    cap.frustumCulled = false;
-    cap.renderOrder = 1;
-    hairGroup.add(cap);
-
-    const frontZ = max.z - depth * 0.06;
-    let cardIndex = 0;
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 7; i++) {
-        const t = i / 6;
-        const startX = cx + side * width * (0.30 + 0.035 * t);
-        const midX = cx + side * width * (0.48 + 0.035 * t);
-        const endX = cx + side * width * (0.55 + 0.045 * t);
-        const z0 = frontZ - depth * (0.17 + 0.025 * t);
-        const points = [
-          new THREE.Vector3(startX, max.y - height * (0.035 + 0.02 * t), z0),
-          new THREE.Vector3(midX, cy + height * (0.24 - 0.04 * t), z0 + depth * 0.015),
-          new THREE.Vector3(endX, cy - height * (0.08 + 0.02 * t), z0 - depth * 0.08),
-          new THREE.Vector3(cx + side * width * (0.55 + 0.045 * t), min.y + height * (0.08 + 0.07 * t), z0 - depth * (0.20 + 0.03 * t))
-        ];
-        buildHairCard("cora-hair-card-side-" + cardIndex++, points, width * (0.060 + 0.008 * t), hairMaterial, i * 0.7 + side);
-      }
-    }
-
-    for (let i = 0; i < 6; i++) {
-      const t = i / 5;
-      const x = cx + (t - 0.5) * skullWidth * 0.58;
-      const backZ = shellMin.z + skullDepth * 0.12;
-      const points = [
-        new THREE.Vector3(x, shellMax.y - skullHeight * 0.03, backZ),
-        new THREE.Vector3(x + (t - 0.5) * skullWidth * 0.16, cy + height * 0.12, backZ - skullDepth * 0.06),
-        new THREE.Vector3(x + (t - 0.5) * skullWidth * 0.22, cy - height * 0.25, backZ + skullDepth * 0.02),
-        new THREE.Vector3(x + (t - 0.5) * skullWidth * 0.20, min.y + height * 0.06, backZ + skullDepth * 0.16)
-      ];
-      buildHairCard("cora-hair-card-back-" + i, points, skullWidth * 0.12, hairMaterial, i * 0.55);
-    }
-
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 4; i++) {
-        const t = i / 3;
-        const points = [
-          new THREE.Vector3(cx + side * width * 0.015, max.y - height * 0.025, frontZ - depth * 0.08),
-          new THREE.Vector3(cx + side * width * (0.12 + t * 0.04), max.y - height * 0.02, frontZ - depth * 0.04),
-          new THREE.Vector3(cx + side * width * (0.27 + t * 0.05), cy + height * 0.28, frontZ - depth * 0.12),
-          new THREE.Vector3(cx + side * width * (0.40 + t * 0.05), cy + height * 0.08, frontZ - depth * 0.20)
-        ];
-        buildHairCard("cora-hair-card-crown-" + cardIndex++, points, width * 0.030, hairMaterial, i + side * 0.4);
-      }
-    }
-
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 2; i++) {
-        const t = i / 1;
-        const points = [
-          new THREE.Vector3(cx + side * width * (0.25 + 0.03 * t), cy + height * 0.34, frontZ + depth * 0.015),
-          new THREE.Vector3(cx + side * width * (0.37 + 0.02 * t), cy + height * 0.18, frontZ + depth * 0.02),
-          new THREE.Vector3(cx + side * width * (0.44 + 0.02 * t), cy - height * 0.12, frontZ - depth * 0.015),
-          new THREE.Vector3(cx + side * width * (0.48 + 0.02 * t), min.y + height * 0.20, frontZ - depth * 0.12)
-        ];
-        buildHairCard("cora-hair-card-face-frame-" + cardIndex++, points, width * 0.042, hairMaterial, i * 1.1 + side);
-      }
-    }
+    const hairShell = new THREE.Mesh(hairGeometry, hairMaterial);
+    hairShell.name = "cora-hair-shell";
+    hairShell.frustumCulled = false;
+    hairShell.renderOrder = 5;
+    hairGroup.add(hairShell);
   }
 
   function buildEyes() {
@@ -848,8 +775,7 @@
       let mode, count = 0;
       if (mesh === faceSurface) { mode = "skin"; count = compact ? 2600 : 3500; }
       else if (mesh === headShell) { mode = "skin"; count = compact ? 900 : 1100; }
-      else if (mesh.name === "cora-hair-cap") { mode = "hair"; count = compact ? 300 : 400; }
-      else if (mesh.name.indexOf("cora-hair-card-") === 0) { mode = "hair"; count = compact ? 18 : 20; }
+      else if (mesh.name === "cora-hair-shell") { mode = "hair"; count = compact ? 650 : 850; }
       else if (mesh.name.indexOf("cora-eye-sclera-") === 0) { mode = "eye"; count = 36; }
       else if (mesh.name.indexOf("cora-iris-") === 0 && mesh.name.indexOf("group") < 0) { mode = "iris"; count = 52; }
       else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 24; }
@@ -972,7 +898,7 @@
       .setMeshoptDecoder(MeshoptDecoder);
 
     return new Promise((resolve, reject) => {
-      loader.load(MODEL_URL, gltf => {
+      loader.load(MODEL_URL, async gltf => {
         root = gltf.scene;
         faceMeshes = [];
         morphMaps = [];
@@ -1041,7 +967,12 @@
         scene.add(root);
         root.updateMatrixWorld(true);
         buildEyes();
-        buildHair();
+        try {
+          await buildHair();
+        } catch (hairError) {
+          reject(hairError);
+          return;
+        }
         buildMouth();
         buildParticleRig();
 
@@ -1326,6 +1257,7 @@
       headShellVertices: headShell && headShell.geometry.attributes.position ? headShell.geometry.attributes.position.count : 0,
       eyeCenters: eyeParts.map(eye => ({ side: eye.side, position: eye.group.getWorldPosition(new THREE.Vector3()).toArray(), iris: eye.irisGroup.getWorldPosition(new THREE.Vector3()).toArray() })),
       hairMeshes: hairGroup ? hairGroup.children.map(node => node.name) : [],
+      hairTextureMapped: !!(hairGroup && hairGroup.children.some(node => node.isMesh && node.material && node.material.map)),
       error: errorText
     };
   }
