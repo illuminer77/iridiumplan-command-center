@@ -37,6 +37,7 @@ const { chromium } = require("playwright");
     }, null, { timeout: 45000 });
     await page.waitForFunction(() => window.CoraFace.getDebugInfo().frames > 2, null, { timeout: 10000 });
     const initial = await page.evaluate(() => window.CoraFace.getDebugInfo());
+    await page.screenshot({ path: "cora-facecap-preview.png" });
     assert.equal(initial.ready, true, "The real 3D FaceCap model must load.");
     assert.equal(initial.renderer, "threejs-facecap-particles");
     assert.ok(initial.particleCount >= 4000, "The mobile-sized face must retain a dense 3D surface particle cloud.");
@@ -51,7 +52,6 @@ const { chromium } = require("playwright");
     assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("jawopen")), "Jaw morph target is required.");
     assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("eyeblink_l")), "Left blink morph target is required.");
     assert.ok(initial.morphNames.some(n => n.toLowerCase().includes("eyeblink_r")), "Right blink morph target is required.");
-    await page.screenshot({ path: "cora-facecap-preview.png" });
     await page.evaluate(() => {
       window.CoraFace.setSpeechText("سلام، من کورا هستم");
       window.CoraFace.setSpeechProgress(0.4);
