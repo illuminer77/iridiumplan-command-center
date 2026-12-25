@@ -360,17 +360,28 @@
         const r = pixels[offset], g = pixels[offset + 1], b = pixels[offset + 2];
         const brightness = (r + g + b) / 3;
         const purpleBias = (r + b) * 0.5 - g;
-        const faceX = (nx - 0.5) / 0.265;
-        const faceY = (ny - 0.50) / 0.365;
-        const insideFace = faceX * faceX + faceY * faceY < 1;
-        const crownRegion = ny < 0.135 && nx > 0.10 && nx < 0.90;
-        const sideRegion = (nx < 0.31 || nx > 0.69) && ny > 0.10 && ny < 0.91;
+        const faceProfile = [
+          [0.12, 0.015], [0.16, 0.14], [0.22, 0.24], [0.32, 0.30],
+          [0.45, 0.32], [0.58, 0.31], [0.70, 0.26], [0.80, 0.16], [0.86, 0.025]
+        ];
+        let halfFace = 0;
+        for (let p = 0; p < faceProfile.length - 1; p++) {
+          const a = faceProfile[p], b = faceProfile[p + 1];
+          if (ny >= a[0] && ny <= b[0]) {
+            const t = (ny - a[0]) / (b[0] - a[0]);
+            halfFace = a[1] + (b[1] - a[1]) * t;
+            break;
+          }
+        }
+        const insideFace = Math.abs(nx - 0.5) < halfFace;
+        const crownRegion = ny < 0.22 && nx > 0.08 && nx < 0.92;
+        const sideRegion = (nx < 0.36 || nx > 0.64) && ny > 0.10 && ny < 0.91;
         const hairRegion = crownRegion || sideRegion;
-        const skinPixel = r > g * 1.08 && g > b * 0.92 && brightness > 72;
+        const skinPixel = r > g * 1.08 && g > b * 0.92 && brightness > 68;
         let alpha = 0;
         if (hairRegion && !insideFace && !skinPixel) {
-          alpha = Math.max(0, Math.min(1, (brightness - 6) / 26));
-          if (purpleBias > 3 && brightness > 10) alpha = Math.max(alpha, Math.min(0.92, (purpleBias + 8) / 48));
+          alpha = Math.max(0, Math.min(1, (brightness - 10) / 30));
+          if (purpleBias > 4 && brightness > 12) alpha = Math.max(alpha, Math.min(0.92, (purpleBias + 8) / 50));
           if (ny > 0.82) alpha *= 0.78;
           if (nx < 0.035 || nx > 0.965) alpha *= 0.65;
         }
@@ -483,8 +494,14 @@
       root.add(eyeGroup);
 
       const sclera = new THREE.Mesh(
-        new THREE.CircleGeometry(1, 48),
-        new THREE.MeshBasicMaterial({ color: 0xe7dcd1, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+        (() => {
+          const shape = new THREE.Shape();
+          shape.moveTo(-1, 0);
+          shape.bezierCurveTo(-0.58, 0.58, 0.58, 0.58, 1, 0);
+          shape.bezierCurveTo(0.58, -0.58, -0.58, -0.58, -1, 0);
+          return new THREE.ShapeGeometry(shape, 32);
+        })(),
+        new THREE.MeshBasicMaterial({ color: 0xd9cec3, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       sclera.name = "cora-eye-sclera-" + side;
       sclera.scale.set(eyeWidth * 0.48, eyeHeight * 0.58, 1);
@@ -495,7 +512,7 @@
       irisGroup.name = "cora-iris-group-" + side;
       irisGroup.position.set(0, 0, eyeWidth * 0.045);
       const iris = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.17, 36),
+        new THREE.CircleGeometry(eyeWidth * 0.19, 36),
         new THREE.MeshBasicMaterial({ color: 0x68452e, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       iris.name = "cora-iris-" + side;
@@ -503,7 +520,7 @@
       irisGroup.add(iris);
 
       const pupil = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.078, 28),
+        new THREE.CircleGeometry(eyeWidth * 0.085, 28),
         new THREE.MeshBasicMaterial({ color: 0x100b09, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       pupil.name = "cora-pupil-" + side;
