@@ -38,7 +38,7 @@ const { chromium } = require("playwright");
     await page.waitForFunction(() => window.CoraFace.getDebugInfo().frames > 2, null, { timeout: 10000 });
     const initial = await page.evaluate(() => window.CoraFace.getDebugInfo());
     await page.screenshot({ path: path.join(root, "cora-facecap-preview.png") });
-    console.log("DIAGNOSTIC: particleCount=" + initial.particleCount + ", meshes=" + initial.meshes.length + ", hairMeshes=" + initial.hairMeshes.length);
+    console.log("DIAGNOSTIC: particleCount=" + initial.particleCount + ", meshes=" + initial.meshes.length + ", hairMeshes=" + initial.hairMeshes.length + ", meshInfo=" + JSON.stringify(initial.meshes));
     assert.equal(initial.ready, true, "The real 3D FaceCap model must load.");
     assert.equal(initial.renderer, "threejs-facecap-particles");
     assert.ok(initial.particleCount >= 4000, "The mobile-sized face must retain a dense 3D surface particle cloud.");
