@@ -22,6 +22,10 @@ assert.ok(app.includes("if (voiceEnabled) unlockVoice();"), "Audio context must 
 assert.ok(!app.includes("SpeechSynthesisUtterance"), "Do not use browser TTS fallback.");
 assert.ok(!html.includes("iridium-avatar.jpg") && !html.includes("coraFallback"), "Static portrait must be removed from the active interface.");
 assert.ok(app.includes("voiceGeneration++"), "Stopping audio must invalidate stale requests.");
+assert.ok(app.includes("function prefetchNextSpeech("), "The next speech chunk must be prefetched while current audio plays.");
+assert.ok(app.includes("ready.buffer || await ready.promise"), "Playback must consume the prefetched decoded audio buffer.");
+assert.ok(app.includes("voiceAbort = ready.aborter"), "Stop must cancel the active prefetched request.");
+assert.ok(app.includes('new AudioContext({ latencyHint: "interactive" })'), "Audio context must request low-latency interactive playback.");
 assert.ok(app.includes('lastIndexOf(" ", end)'), "TTS chunks must preserve word boundaries.");
 assert.ok(app.includes("enqueueSpeech(state.answer)"), "Non-streaming chat responses must also speak.");
 assert.ok(app.includes('window.CoraFace.setSpeechText("")'), "The mouth must return to neutral after playback.");
