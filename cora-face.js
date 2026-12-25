@@ -738,10 +738,12 @@
       va.fromBufferAttribute(position, a); vb.fromBufferAttribute(position, b); vc.fromBufferAttribute(position, c);
       p.copy(va).multiplyScalar(wa).addScaledVector(vb, wb).addScaledVector(vc, wc);
       let color;
+      let transparentTextureSample = false;
       if (textureInfo && uvAttribute && (mode === "skin" || mode === "hair" || mode === "lip")) {
         const u = uvAttribute.getX(a) * wa + uvAttribute.getX(b) * wb + uvAttribute.getX(c) * wc;
         const v = uvAttribute.getY(a) * wa + uvAttribute.getY(b) * wb + uvAttribute.getY(c) * wc;
         color = sampleTexturePixel(textureInfo, u, v) || null;
+        transparentTextureSample = !color;
       }
       if (!color && mode === "eye") color = eye.clone();
       else if (!color && mode === "teeth") color = teeth.clone();
@@ -758,6 +760,7 @@
         if (y < -0.40 && y > -0.65 && x < 0.34 && z > 0.40) color.lerp(lip, 0.52);
         if (y > 0.30 && y < 0.54 && x > 0.18 && x < 0.62 && z > 0.40) color.lerp(brow, 0.28);
       }
+      if (transparentTextureSample) sizes[i] = 0;
       color.multiplyScalar(0.93 + random() * 0.13);
       colors[i * 3] = color.r; colors[i * 3 + 1] = color.g; colors[i * 3 + 2] = color.b;
       points[i * 3] = p.x; points[i * 3 + 1] = p.y; points[i * 3 + 2] = p.z;
