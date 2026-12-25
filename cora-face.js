@@ -466,7 +466,7 @@
       else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 24; }
       else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 140; }
       else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 100; }
-      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = compact ? 90 : 260; }
+      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = compact ? 18 : 42; }
       else if (mesh.name === "mesh_2") { mode = "skin"; count = compact ? 3800 : 12000; }
       if (count > 0) createSurfaceParticles(mesh, count, mode);
     }
