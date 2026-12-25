@@ -361,12 +361,12 @@
         const brightness = (r + g + b) / 3;
         const purpleBias = (r + b) * 0.5 - g;
         const faceX = (nx - 0.5) / 0.265;
-        const faceY = (ny - 0.49) / 0.335;
+        const faceY = (ny - 0.50) / 0.365;
         const insideFace = faceX * faceX + faceY * faceY < 1;
-        const crownRegion = ny < 0.19 && nx > 0.10 && nx < 0.90;
+        const crownRegion = ny < 0.135 && nx > 0.10 && nx < 0.90;
         const sideRegion = (nx < 0.31 || nx > 0.69) && ny > 0.10 && ny < 0.91;
         const hairRegion = crownRegion || sideRegion;
-        const skinPixel = r > g * 1.20 && r > b * 1.12 && brightness > 82;
+        const skinPixel = r > g * 1.08 && g > b * 0.92 && brightness > 72;
         let alpha = 0;
         if (hairRegion && !insideFace && !skinPixel) {
           alpha = Math.max(0, Math.min(1, (brightness - 6) / 26));
@@ -454,7 +454,7 @@
     const hairShell = new THREE.Mesh(hairGeometry, hairMaterial);
     hairShell.name = "cora-hair-shell";
     hairShell.frustumCulled = false;
-    hairShell.renderOrder = 5;
+    hairShell.renderOrder = 2;
     hairGroup.add(hairShell);
   }
 
