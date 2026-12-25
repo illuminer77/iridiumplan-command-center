@@ -93,37 +93,105 @@
 
   function buildHair() {
     if (!root) return;
+    root.updateWorldMatrix(true, true);
+    const head = root.getObjectByName("mesh_2");
+    if (!head) return;
+
+    // Derive the hairstyle from the real head bounds instead of assuming
+    // a fixed model scale. The previous hair routine was never called.
+    const worldBounds = new THREE.Box3().setFromObject(head);
+    const min = root.worldToLocal(worldBounds.min.clone());
+    const max = root.worldToLocal(worldBounds.max.clone());
+    const width = Math.max(0.5, max.x - min.x);
+    const height = Math.max(0.7, max.y - min.y);
+    const depth = Math.max(0.45, max.z - min.z);
+    const cx = (min.x + max.x) * 0.5;
+    const cy = (min.y + max.y) * 0.5;
+    const cz = (min.z + max.z) * 0.5;
+
     const hairMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0x261d1b,
-      roughness: 0.78,
+      color: 0x211815,
+      roughness: 0.82,
       metalness: 0,
-      sheen: 0.24,
-      sheenColor: new THREE.Color(0x785343),
-      transparent: true,
-      opacity: 0.06,
-      depthWrite: false,
-      depthTest: false,
+      sheen: 0.38,
+      sheenColor: new THREE.Color(0x6f4938),
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.72,
       side: THREE.DoubleSide
     });
-    const capGeometry = new THREE.SphereGeometry(1, 64, 40, 0, Math.PI * 2, 0, 1.36);
-    capGeometry.scale(0.98, 0.92, 0.86);
+    const strandMaterial = new THREE.MeshStandardMaterial({
+      color: 0x30211d,
+      roughness: 0.7,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    });
+
+    // Opaque scalp volume: visible under normal lighting, not a transparent halo.
+    const capGeometry = new THREE.SphereGeometry(1, 72, 48, 0, Math.PI * 2, 0, 1.62);
     const cap = new THREE.Mesh(capGeometry, hairMaterial);
     cap.name = "cora-hair-cap";
-    cap.position.set(0, 0.35, -0.10);
+    cap.scale.set(width * 0.56, height * 0.34, depth * 0.66);
+    cap.position.set(cx, max.y - height * 0.13, cz - depth * 0.10);
     cap.renderOrder = 1;
     root.add(cap);
 
+    // Layered side locks give the head a readable silhouette and hair length.
     for (const side of [-1, 1]) {
+      for (let i = 0; i < 11; i++) {
+        const t = i / 10;
+        const x = side * width * (0.39 + t * 0.10);
+        const z = cz + depth * (0.12 - t * 0.20);
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(cx + side * width * 0.27, max.y - height * (0.04 + t * 0.05), cz + depth * 0.20),
+          new THREE.Vector3(cx + side * width * 0.43, cy + height * 0.23, cz + depth * 0.19),
+          new THREE.Vector3(x, cy - height * 0.03, z + depth * 0.06),
+          new THREE.Vector3(side * width * (0.43 + t * 0.05) + cx, min.y + height * (0.22 - t * 0.05), cz - depth * 0.03)
+        ]);
+        const strand = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 28, width * (0.009 + (i % 3) * 0.0015), 8, false),
+          i % 3 === 0 ? hairMaterial : strandMaterial
+        );
+        strand.name = "cora-hair-side-" + (side < 0 ? "left-" : "right-") + i;
+        strand.renderOrder = 1;
+        root.add(strand);
+      }
+    }
+
+    // Fine swept strands across the crown; keep the brow and eyes unobstructed.
+    for (let i = 0; i < 17; i++) {
+      const t = i / 16;
+      const side = t * 2 - 1;
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.72, 0.52, 0.08),
-        new THREE.Vector3(side * 0.89, 0.20, 0.04),
-        new THREE.Vector3(side * 0.91, -0.18, -0.02),
-        new THREE.Vector3(side * 0.78, -0.58, -0.08)
+        new THREE.Vector3(cx + side * width * 0.34, max.y - height * 0.12, cz + depth * 0.05),
+        new THREE.Vector3(cx + side * width * 0.22, max.y + height * 0.015, cz + depth * 0.17),
+        new THREE.Vector3(cx - side * width * 0.03, max.y + height * 0.025, cz + depth * 0.20),
+        new THREE.Vector3(cx - side * width * 0.20, max.y - height * 0.11, cz + depth * 0.18)
       ]);
-      const lock = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.055, 10, false), hairMaterial);
-      lock.name = side < 0 ? "cora-hair-lock-left" : "cora-hair-lock-right";
-      lock.renderOrder = 1;
-      root.add(lock);
+      const strand = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 24, width * 0.0065, 7, false),
+        strandMaterial
+      );
+      strand.name = "cora-hair-crown-" + i;
+      strand.renderOrder = 2;
+      root.add(strand);
+    }
+
+    // A few tapered-looking front locks create a natural hairline, not a helmet edge.
+    for (let i = 0; i < 7; i++) {
+      const t = i / 6;
+      const x = cx + (t - 0.5) * width * 0.62;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(x - width * 0.035, max.y - height * 0.06, cz + depth * 0.17),
+        new THREE.Vector3(x, max.y - height * 0.16, cz + depth * 0.26),
+        new THREE.Vector3(x + width * 0.025, max.y - height * 0.23, cz + depth * 0.25)
+      ]);
+      const fringe = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 16, width * 0.012, 8, false),
+        hairMaterial
+      );
+      fringe.name = "cora-hair-fringe-" + i;
+      fringe.renderOrder = 3;
+      root.add(fringe);
     }
   }
 
@@ -559,6 +627,7 @@
         }
         scene.add(root);
         buildEyes();
+        buildHair();
         buildMouth();
         buildParticleRig();
         const distance = Math.max(size.y * 1.82, size.z * 1.70, 3.9);
