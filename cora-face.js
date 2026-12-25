@@ -897,6 +897,7 @@
       teethBounds: teethMesh ? (() => { const b = new THREE.Box3().setFromObject(teethMesh); return { min: b.min.toArray(), max: b.max.toArray(), center: b.getCenter(new THREE.Vector3()).toArray() }; })() : null,
       headBounds: root ? (() => { const h = root.getObjectByName("mesh_2"); if (!h) return null; const b = new THREE.Box3().setFromObject(h); return { min: b.min.toArray(), max: b.max.toArray(), center: b.getCenter(new THREE.Vector3()).toArray() }; })() : null,
       eyeCenters: root ? ["grp_eyeLeft", "grp_eyeRight"].map(n => { const e = root.getObjectByName(n); return e ? { name: n, position: e.getWorldPosition(new THREE.Vector3()).toArray(), scale: e.getWorldScale(new THREE.Vector3()).toArray() } : null; }) : [] ,
+      hairMeshes: root ? root.children.filter(node => node.name && node.name.indexOf("cora-hair-") === 0).map(node => node.name) : [],
       error: errorText
     };
   }
