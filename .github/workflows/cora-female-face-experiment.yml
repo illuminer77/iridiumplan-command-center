@@ -7,7 +7,7 @@ on:
       - ".github/workflows/cora-female-face-experiment.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   generate:
@@ -39,6 +39,12 @@ jobs:
           image.save("face-to-blendshape-3d/public/cora-reference.jpg", "JPEG", quality=92, optimize=True)
           print("Reference image:", image.size)
           PY
+
+      - name: Fit the reference model in the generation preview
+        working-directory: face-to-blendshape-3d
+        run: |
+          sed -i 's/new THREE.PerspectiveCamera(45,/new THREE.PerspectiveCamera(35,/' src/main.js
+          sed -i 's/this.camera.position.z = 2;/this.camera.position.z = 4.5;/' src/main.js
 
       - name: Install app and browser test dependencies
         working-directory: face-to-blendshape-3d
@@ -94,6 +100,20 @@ jobs:
           })().catch(error => { console.error(error); process.exit(1); });
           JS
           node generate-cora.cjs
+
+      - name: Commit generated female face asset
+        if: success()
+        run: |
+          mkdir -p assets/third-party
+          cp face-to-blendshape-3d/cora-female-face.glb assets/cora-female-face.glb
+          cp face-to-blendshape-3d/LICENSE assets/third-party/face-to-blendshape-3d-MIT.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/cora-female-face.glb assets/third-party/face-to-blendshape-3d-MIT.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "Add reference-derived Cora female face asset"
+            git push
+          fi
 
       - name: Upload generated face and visual proof
         if: always()
