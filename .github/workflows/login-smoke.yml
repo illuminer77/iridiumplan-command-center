@@ -1,33 +1,38 @@
-name: Login smoke test
+name: Cora FaceCap 3D smoke test
 on:
   push:
     branches: [main]
     paths:
       - "index.html"
-      - "tests/login-smoke.cjs"
+      - "app.js"
+      - "app.css"
       - "cora-face.js"
+      - "assets/facecap.glb"
+      - "tests/cora-facecap-smoke.cjs"
+      - "tests/cora-facecap-harness.html"
       - ".github/workflows/login-smoke.yml"
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  login-smoke:
+  facecap-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-chromium-v1
-      - run: npm install --no-save playwright
-      - run: npx playwright install chromium
-      - run: node tests/login-smoke.cjs
-      - uses: actions/upload-artifact@v4
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Load the real 3D head and validate animation, morphs and speech
+        run: node tests/cora-facecap-smoke.cjs
+      - name: Upload visual proof
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: cora-40-design-iterations
-          path: artifacts/
+          name: cora-facecap-3d-proof
+          path: cora-facecap-preview.png
+          if-no-files-found: ignore
           retention-days: 7
