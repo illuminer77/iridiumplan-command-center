@@ -132,8 +132,6 @@
       const eyeMesh = root.getObjectByName(side === "Left" ? "mesh_0" : "mesh_1");
       const eyeGroup = root.getObjectByName(side === "Left" ? "grp_eyeLeft" : "grp_eyeRight");
       if (!eyeMesh || !eyeGroup) continue;
-      eyeGroup.scale.multiplyScalar(0.96);
-      eyeGroup.position.z += 0.06;
       eyeGroup.updateWorldMatrix(true, false);
       eyeMesh.updateWorldMatrix(true, false);
       eyeGroup.updateWorldMatrix(true, false);
@@ -142,6 +140,9 @@
       const sizeWorld = bounds.getSize(new THREE.Vector3());
       const radius = Math.max(sizeWorld.x, sizeWorld.y) * 0.5;
       const frontWorld = bounds.max.z;
+      const eyeMaterials = Array.isArray(eyeMesh.material) ? eyeMesh.material : [eyeMesh.material];
+      for (const material of eyeMaterials) { if (material) { material.depthTest = false; material.depthWrite = false; material.opacity = 0.98; material.needsUpdate = true; } }
+      eyeMesh.renderOrder = 3;
       const toGroup = point => eyeGroup.worldToLocal(point.clone());
 
       const iris = new THREE.Mesh(
@@ -149,6 +150,8 @@
         new THREE.MeshStandardMaterial({ color: 0x604332, roughness: 0.42, metalness: 0.02, transparent: true, opacity: 0.9, depthWrite: false })
       );
       iris.name = "cora-iris-" + side.toLowerCase();
+      iris.renderOrder = 4;
+      iris.material.depthTest = false;
       iris.position.copy(toGroup(new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld - radius * 0.13)));
       eyeGroup.add(iris);
 
@@ -157,6 +160,8 @@
         new THREE.MeshStandardMaterial({ color: 0x100c0b, roughness: 0.22, metalness: 0.0, transparent: true, opacity: 0.96, depthWrite: false })
       );
       pupil.name = "cora-pupil-" + side.toLowerCase();
+      pupil.renderOrder = 5;
+      pupil.material.depthTest = false;
       pupil.position.copy(toGroup(new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld + radius * 0.055)));
       eyeGroup.add(pupil);
 
@@ -165,6 +170,8 @@
         new THREE.MeshBasicMaterial({ color: 0xfff7e8, transparent: true, opacity: 0.96, depthWrite: false })
       );
       highlight.name = "cora-eye-highlight-" + side.toLowerCase();
+      highlight.renderOrder = 6;
+      highlight.material.depthTest = false;
       highlight.position.copy(toGroup(new THREE.Vector3(centerWorld.x - radius * 0.12, centerWorld.y + radius * 0.13, frontWorld + radius * 0.18)));
       eyeGroup.add(highlight);
     }
@@ -347,7 +354,7 @@
     pointGeometry.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
     const pointCloud = new THREE.Points(pointGeometry, particleMaterial);
     pointCloud.name = "cora-surface-particles-" + mesh.name;
-    pointCloud.renderOrder = 2;
+    pointCloud.renderOrder = mesh.name === "mesh_0" || mesh.name === "mesh_1" || mesh.name.indexOf("cora-iris-") === 0 || mesh.name.indexOf("cora-pupil-") === 0 || mesh.name.indexOf("cora-eye-highlight-") === 0 ? 4 : 2;
     mesh.add(pointCloud);
 
     const deformedVertices = new Float32Array(position.count * 3);
