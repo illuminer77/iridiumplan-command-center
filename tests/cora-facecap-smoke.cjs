@@ -41,6 +41,7 @@ const { chromium } = require("playwright");
     assert.equal(initial.renderer, "threejs-facecap-particles");
     assert.ok(initial.particleCount >= 4000, "The mobile-sized face must retain a dense 3D surface particle cloud.");
     assert.ok(initial.particleCount <= 6500, "The mobile-sized face must stay within its GPU particle budget.");
+    assert.ok(initial.hairMeshes.length >= 35, "The visible 3D hairstyle must include an opaque cap and layered hair strands.");
     assert.ok(initial.jawOpenInfluence < -0.5, "The neutral jaw must be held closed.");
     assert.ok(initial.mouthCloseInfluence > 0.9, "The neutral lips must use the mouth-close morph.");
     assert.equal(initial.mouthSealVisible, true, "A closed mouth seal must cover the base model mouth at rest.");
