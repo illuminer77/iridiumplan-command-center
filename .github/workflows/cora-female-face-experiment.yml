@@ -22,12 +22,12 @@ jobs:
         with:
           repository: arturwyroslak/face-to-blendshape-3d
           ref: main
-          path: /tmp/face-to-blendshape-3d
+          path: face-to-blendshape-3d
 
       - name: Prepare portrait input
         run: |
           python -m pip install --quiet Pillow
-          mkdir -p /tmp/face-to-blendshape-3d/public
+          mkdir -p face-to-blendshape-3d/public
           python - <<'PY'
           from PIL import Image
           image = Image.open("assets/iridium-avatar.jpg").convert("RGB")
@@ -36,19 +36,19 @@ jobs:
           if image.width < 640:
               height = round(image.height * 640 / image.width)
               image = image.resize((640, height), Image.Resampling.LANCZOS)
-          image.save("/tmp/face-to-blendshape-3d/public/cora-reference.jpg", "JPEG", quality=92, optimize=True)
+          image.save("face-to-blendshape-3d/public/cora-reference.jpg", "JPEG", quality=92, optimize=True)
           print("Reference image:", image.size)
           PY
 
       - name: Install app and browser test dependencies
-        working-directory: /tmp/face-to-blendshape-3d
+        working-directory: face-to-blendshape-3d
         run: |
           npm install
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
       - name: Build and generate face GLB
-        working-directory: /tmp/face-to-blendshape-3d
+        working-directory: face-to-blendshape-3d
         run: |
           npm run dev -- --host 127.0.0.1 > /tmp/cora-face-vite.log 2>&1 &
           echo $! > /tmp/cora-face-vite.pid
@@ -101,8 +101,8 @@ jobs:
         with:
           name: cora-female-face-experiment
           path: |
-            /tmp/face-to-blendshape-3d/cora-female-face.glb
-            /tmp/face-to-blendshape-3d/cora-female-face-preview.png
-            /tmp/face-to-blendshape-3d/cora-female-face-inspection.json
+            face-to-blendshape-3d/cora-female-face.glb
+            face-to-blendshape-3d/cora-female-face-preview.png
+            face-to-blendshape-3d/cora-female-face-inspection.json
             /tmp/cora-face-vite.log
           if-no-files-found: warn
