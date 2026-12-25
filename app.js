@@ -11,7 +11,7 @@
   const auth = $("auth"), app = $("app"), login = $("login");
   const messages = $("messages"), prompt = $("prompt");
   let activeSession = null, conversationId = null, voiceEnabled = localStorage.getItem("cora.voice") !== "false";
-  let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voiceAudio = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0;
+  let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voicePrefetch = null, voiceAudio = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0;
   let controlData = null, activeControlTab = "overview", controlNotice = "", controlError = "";
 
   const escapeText = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -183,6 +183,8 @@
     voiceGeneration++;
     voiceQueue.length = 0;
     if (voiceAbort) voiceAbort.abort();
+    if (voicePrefetch && voicePrefetch.aborter) voicePrefetch.aborter.abort();
+    voicePrefetch = null;
     voiceAbort = null;
     voiceBusy = false;
     cleanupVoiceAudio();
@@ -192,7 +194,7 @@
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return false;
     try {
-      if (!voiceContext) voiceContext = new AudioContext();
+      if (!voiceContext) voiceContext = new AudioContext({ latencyHint: "interactive" });
       if (voiceContext.state === "suspended") await voiceContext.resume();
       return voiceContext.state === "running";
     } catch (_) { return false; }
@@ -218,7 +220,8 @@
       offset = end;
       while (value[offset] === " ") offset++;
     }
-    if (!voiceBusy) playNextSpeech();
+    if (voiceBusy) prefetchNextSpeech();
+    else playNextSpeech();
     return true;
   }
 
@@ -249,6 +252,51 @@
     if (rest && enqueueSpeech(rest)) state.speechQueued = true;
   }
 
+  async function requestVoiceBuffer(text, generation, signal) {
+    const sessionResult = await sb.auth.getSession();
+    const session = sessionResult && sessionResult.data && sessionResult.data.session;
+    if (!session || !session.access_token) throw new Error("نشست ورود برای صدای Cora معتبر نیست.");
+    const response = await fetch(VOICE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": KEY, "Authorization": "Bearer " + session.access_token },
+      body: JSON.stringify({ text: text.slice(0, 700), language: "fa", voice: "Adrian", speed: 1.08 }),
+      cache: "no-store",
+      signal
+    });
+    if (generation !== voiceGeneration) throw new DOMException("Stale voice request", "AbortError");
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload.message || payload.error || "سرویس صدای Cora پاسخ نداد (" + response.status + ").");
+    }
+    const type = (response.headers.get("content-type") || "").toLowerCase();
+    if (!type.includes("audio") && !type.includes("octet-stream")) throw new Error("پاسخ سرویس صدا فایل صوتی نبود.");
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("فایل صوتی خالی دریافت شد.");
+    const unlocked = await unlockVoice();
+    if (!unlocked || !voiceContext) throw new Error("صدای مرورگر فعال نشد؛ دوباره روی ارسال پیام بزن.");
+    const buffer = await voiceContext.decodeAudioData(await blob.arrayBuffer());
+    if (generation !== voiceGeneration) throw new DOMException("Stale voice request", "AbortError");
+    return buffer;
+  }
+
+  function prefetchNextSpeech(generation) {
+    generation = generation === undefined ? voiceGeneration : generation;
+    if (!voiceEnabled || generation !== voiceGeneration || !voiceQueue.length) return;
+    const text = voiceQueue[0];
+    if (voicePrefetch && voicePrefetch.text === text) return;
+    if (voicePrefetch && voicePrefetch.aborter) voicePrefetch.aborter.abort();
+    const aborter = new AbortController();
+    const entry = { text, aborter, buffer: null, promise: null };
+    entry.promise = requestVoiceBuffer(text, generation, aborter.signal).then(buffer => {
+      if (generation === voiceGeneration && voicePrefetch === entry) entry.buffer = buffer;
+      return buffer;
+    }).finally(() => {
+      if (generation !== voiceGeneration && voicePrefetch === entry) voicePrefetch = null;
+    });
+    entry.promise.catch(() => {});
+    voicePrefetch = entry;
+  }
+
   async function playNextSpeech() {
     if (voiceBusy || !voiceEnabled || !voiceQueue.length) return;
     voiceBusy = true;
@@ -257,28 +305,18 @@
     const aborter = new AbortController();
     voiceAbort = aborter;
     try {
-      const sessionResult = await sb.auth.getSession();
-      const session = sessionResult && sessionResult.data && sessionResult.data.session;
-      if (!session || !session.access_token) throw new Error("نشست ورود برای صدای Cora معتبر نیست.");
-      const response = await fetch(VOICE_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "apikey": KEY, "Authorization": "Bearer " + session.access_token },
-        body: JSON.stringify({ text: text.slice(0, 700), language: "fa", voice: "Adrian", speed: 1.08 }),
-        cache: "no-store",
-        signal: aborter.signal
-      });
-      if (generation !== voiceGeneration) return;
-      if (!response.ok) {
-        const payload = await response.json().catch(() => ({}));
-        throw new Error(payload.message || payload.error || "سرویس صدای Cora پاسخ نداد (" + response.status + ").");
+      let audioBuffer;
+      if (voicePrefetch && voicePrefetch.text === text) {
+        const ready = voicePrefetch;
+        voicePrefetch = null;
+        try { audioBuffer = ready.buffer || await ready.promise; }
+        catch (prefetchError) {
+          if (generation !== voiceGeneration || prefetchError.name === "AbortError") throw prefetchError;
+          audioBuffer = await requestVoiceBuffer(text, generation, aborter.signal);
+        }
+      } else {
+        audioBuffer = await requestVoiceBuffer(text, generation, aborter.signal);
       }
-      const type = (response.headers.get("content-type") || "").toLowerCase();
-      if (!type.includes("audio") && !type.includes("octet-stream")) throw new Error("پاسخ سرویس صدا فایل صوتی نبود.");
-      const blob = await response.blob();
-      if (!blob.size) throw new Error("فایل صوتی خالی دریافت شد.");
-      const unlocked = await unlockVoice();
-      if (!unlocked || !voiceContext) throw new Error("صدای مرورگر فعال نشد؛ دوباره روی ارسال پیام بزن.");
-      const audioBuffer = await voiceContext.decodeAudioData(await blob.arrayBuffer());
       if (generation !== voiceGeneration) return;
       voiceAudio = voiceContext.createBufferSource();
       voiceAudio.buffer = audioBuffer;
@@ -294,10 +332,10 @@
       }
       setCoraState("در حال صحبت", "speaking");
       const startedAt = voiceContext.currentTime;
+      const samples = new Uint8Array(voiceAnalyser.frequencyBinCount);
       const animate = () => {
         if (!voiceAudio || !voiceBusy) return;
         const progress = audioBuffer.duration > 0 ? (voiceContext.currentTime - startedAt) / audioBuffer.duration : 0;
-        const samples = new Uint8Array(voiceAnalyser.frequencyBinCount);
         voiceAnalyser.getByteTimeDomainData(samples);
         let sum = 0;
         for (let i = 0; i < samples.length; i++) { const n = (samples[i] - 128) / 128; sum += n * n; }
@@ -317,6 +355,7 @@
       };
       voiceAudio.start(0);
       voiceRaf = requestAnimationFrame(animate);
+      prefetchNextSpeech(generation);
     } catch (error) {
       if (generation !== voiceGeneration) return;
       cleanupVoiceAudio();
