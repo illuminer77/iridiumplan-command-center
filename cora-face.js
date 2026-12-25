@@ -132,6 +132,7 @@
       const eyeMesh = root.getObjectByName(side === "Left" ? "mesh_0" : "mesh_1");
       const eyeGroup = root.getObjectByName(side === "Left" ? "grp_eyeLeft" : "grp_eyeRight");
       if (!eyeMesh || !eyeGroup) continue;
+      eyeGroup.scale.multiplyScalar(0.62);
       eyeGroup.updateWorldMatrix(true, false);
       eyeMesh.updateWorldMatrix(true, false);
       eyeGroup.updateWorldMatrix(true, false);
@@ -195,15 +196,16 @@
     const frontWorld = new THREE.Vector3(centerWorld.x, centerWorld.y, teethBounds.max.z + 0.018);
     const localFront = head.worldToLocal(frontWorld);
     localCenter.y -= 0.58;
-    localFront.z += 0.12;
+    localFront.z += 0.28;
     const width = Math.max(0.12, teethSize.x * 0.68);
     const height = Math.max(0.035, teethSize.y * 0.72);
 
     mouthSeal = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 20),
-      new THREE.MeshStandardMaterial({ color: 0xe8c0b0, roughness: 0.72, transparent: true, opacity: 0.96, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0xe8c0b0, transparent: true, opacity: 0.96, depthWrite: false, depthTest: false })
     );
     mouthSeal.name = "cora-mouth-seal";
+    mouthSeal.renderOrder = 4;
     mouthSeal.scale.set(width * 0.5, height * 0.5, 0.006);
     mouthSeal.position.copy(localCenter);
     mouthSeal.position.z = localFront.z;
@@ -218,9 +220,10 @@
     ]);
     mouthLine = new THREE.Mesh(
       new THREE.TubeGeometry(curve, 24, 0.0045, 6, false),
-      new THREE.MeshBasicMaterial({ color: 0x8e5158, transparent: true, opacity: 0.92, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0x8e5158, transparent: true, opacity: 0.92, depthWrite: false, depthTest: false })
     );
     mouthLine.name = "cora-mouth-line";
+    mouthLine.renderOrder = 5;
     head.add(mouthLine);
   }
 
