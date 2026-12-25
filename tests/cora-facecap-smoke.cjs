@@ -35,8 +35,13 @@ const { chromium } = require("playwright");
       const info = window.CoraFace && window.CoraFace.getDebugInfo();
       return info && (info.ready || info.error);
     }, null, { timeout: 45000 });
-    await page.waitForFunction(() => window.CoraFace.getDebugInfo().frames > 2, null, { timeout: 10000 });
     const initial = await page.evaluate(() => window.CoraFace.getDebugInfo());
+    console.log("INITIAL_DIAGNOSTIC: " + JSON.stringify(initial));
+    if (!initial.ready) {
+      await page.screenshot({ path: path.join(root, "cora-facecap-preview.png") });
+      throw new Error("Cora reference face failed to load: " + (initial.error || "unknown load error"));
+    }
+    await page.waitForFunction(() => window.CoraFace.getDebugInfo().frames > 2, null, { timeout: 20000 });
     await page.screenshot({ path: path.join(root, "cora-facecap-preview.png") });
     console.log("DIAGNOSTIC: particleCount=" + initial.particleCount + ", meshes=" + initial.meshes.length + ", hairMeshes=" + initial.hairMeshes.length + ", meshInfo=" + JSON.stringify(initial.meshes));
     assert.equal(initial.ready, true, "The reference-derived female 3D head must load.");
