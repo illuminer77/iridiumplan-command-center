@@ -21,7 +21,7 @@
   let host = null, canvas = null, resizeObserver = null, raf = 0;
   let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null, mouthSeal = null, mouthLine = null, teethMesh = null;
   let initialized = false, modelReady = false, destroyed = false, visible = true;
-  let lastFrame = 0, startTime = 0, blinkAt = 0, blinkStart = -1, blink = 0;
+  let lastFrame = 0, lastParticleUpdate = 0, startTime = 0, blinkAt = 0, blinkStart = -1, blink = 0;
   let voice = 0, voiceSmooth = 0, mouth = 0, mouthSmooth = 0;
   let emotion = "neutral", state = "ready", speechText = "", speechProgress = 0;
   let viseme = "neutral", gazeX = 0, gazeY = 0, targetX = 0, targetY = 0;
@@ -389,21 +389,25 @@
     root.traverse(node => { if (node.isMesh) allMeshes.push(node); });
     for (const mesh of allMeshes) {
       let mode, count = 0;
-      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = compact ? 300 : 900; }
+      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = compact ? 220 : 600; }
       else if (mesh.name === "mesh_3") { mode = "teeth"; count = compact ? 120 : 360; }
       else if (mesh.name.indexOf("cora-iris-") === 0) { mode = "iris"; count = 100; }
       else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 70; }
       else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 24; }
       else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 140; }
       else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 100; }
-      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = compact ? 140 : 420; }
-      else if (mesh.name === "mesh_2") { mode = "skin"; count = compact ? 6500 : 18000; }
+      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = compact ? 90 : 260; }
+      else if (mesh.name === "mesh_2") { mode = "skin"; count = compact ? 3800 : 12000; }
       if (count > 0) createSurfaceParticles(mesh, count, mode);
     }
   }
 
   function updateParticleRig(now) {
     if (!particleMaterial || !particleGroups.length) return;
+    // Morph geometry is expensive to resample; shader animation stays at display rate.
+    // Rebuild the particle surface at 15 Hz, enough for facial motion without taxing tablets.
+    if (now - lastParticleUpdate < 66) return;
+    lastParticleUpdate = now;
     const elapsed = (now - startTime) * 0.001;
     particleMaterial.uniforms.uTime.value = elapsed;
     particleMaterial.uniforms.uVoice.value = voiceSmooth;
@@ -601,8 +605,8 @@
     const rect = host.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const compact = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth || 999, window.innerHeight || 999) < 900;
-    const quality = Math.min(compact ? 0.78 : 0.94, (compact ? 520 : 720) / Math.max(rect.width, rect.height));
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, compact ? 0.9 : 1.1);
+    const quality = Math.min(compact ? 0.70 : 0.90, (compact ? 480 : 680) / Math.max(rect.width, rect.height));
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, compact ? 0.8 : 1.0);
     const width = Math.max(1, Math.round(rect.width * quality * pixelRatio * 0.88));
     const height = Math.max(1, Math.round(rect.height * quality * pixelRatio * 0.88));
     if (canvas.width !== width || canvas.height !== height) {
@@ -694,7 +698,7 @@
     raf = 0;
     if (destroyed || !visible || !renderer) return;
     const compact = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth || 999, window.innerHeight || 999) < 900;
-    if (now - lastFrame < (compact ? 33 : 33)) { start(); return; }
+    if (now - lastFrame < (compact ? 41.7 : 33.3)) { start(); return; }
     draw(now);
     start();
   }
