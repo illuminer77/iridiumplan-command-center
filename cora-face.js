@@ -780,6 +780,10 @@
       mouthSealVisible: !!(mouthSeal && mouthSeal.visible),
       mouthLineVisible: !!(mouthLine && mouthLine.visible),
       teethVisible: !!(teethMesh && teethMesh.visible),
+      mouthSealWorld: mouthSeal ? mouthSeal.getWorldPosition(new THREE.Vector3()).toArray() : null,
+      teethBounds: teethMesh ? (() => { const b = new THREE.Box3().setFromObject(teethMesh); return { min: b.min.toArray(), max: b.max.toArray(), center: b.getCenter(new THREE.Vector3()).toArray() }; })() : null,
+      headBounds: root ? (() => { const h = root.getObjectByName("mesh_2"); if (!h) return null; const b = new THREE.Box3().setFromObject(h); return { min: b.min.toArray(), max: b.max.toArray(), center: b.getCenter(new THREE.Vector3()).toArray() }; })() : null,
+      eyeCenters: root ? ["grp_eyeLeft", "grp_eyeRight"].map(n => { const e = root.getObjectByName(n); return e ? { name: n, position: e.getWorldPosition(new THREE.Vector3()).toArray(), scale: e.getWorldScale(new THREE.Vector3()).toArray() } : null; }) : [] ,
       error: errorText
     };
   }

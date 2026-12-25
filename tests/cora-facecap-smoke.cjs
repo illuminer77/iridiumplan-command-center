@@ -67,6 +67,7 @@ const { chromium } = require("playwright");
     console.log("PASS: FaceCap 3D head rendered as " + initial.particleCount + " live surface particles; " + initial.morphNames.length + " morph targets; jaw/blink and speech controls verified.");
     console.log("MORPHS: " + initial.morphNames.join(", "));
     console.log("NODES: " + JSON.stringify(initial.nodes));
+    console.log("MOUTH_GEOMETRY: " + JSON.stringify({ seal: initial.mouthSealWorld, teeth: initial.teethBounds, head: initial.headBounds, eyes: initial.eyeCenters }));
     console.log("MESHES: " + JSON.stringify(initial.meshes));
   } finally {
     await browser.close();
