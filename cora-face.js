@@ -539,8 +539,11 @@
               else if (node.name === "mesh_2") tuned.color.multiply(new THREE.Color(0xffe0cf));
               else if (node.name === "mesh_3") tuned.color.multiply(new THREE.Color(0xffe9ce));
             }
-            tuned.transparent = true;
-            tuned.opacity = node.name === "mesh_2" ? 0.08 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.90 : node.name === "mesh_3" ? 0.62 : node.name.indexOf("cora-iris-") === 0 || node.name.indexOf("cora-pupil-") === 0 || node.name.indexOf("cora-eye-highlight-") === 0 ? 0.9 : node.name === "cora-mouth-seal" || node.name === "cora-mouth-line" ? 0.96 : 0.08;
+            // Keep the actual FaceCap head opaque. The particle layer is an accent,
+            // not a substitute for the facial surface; 8% opacity made the face vanish.
+            const isHead = node.name === "mesh_2";
+            tuned.transparent = !isHead;
+            tuned.opacity = isHead ? 1 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.88 : node.name === "mesh_3" ? 0.62 : node.name.indexOf("cora-iris-") === 0 || node.name.indexOf("cora-pupil-") === 0 || node.name.indexOf("cora-eye-highlight-") === 0 ? 0.9 : node.name === "cora-mouth-seal" || node.name === "cora-mouth-line" ? 0.96 : 0.08;
             tuned.depthWrite = true;
             tuned.depthTest = true;
             tuned.needsUpdate = true;
