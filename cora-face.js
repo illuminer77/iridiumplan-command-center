@@ -36,11 +36,9 @@
       import(CDN + "/build/three.module.js"),
       import(CDN + "/examples/jsm/loaders/GLTFLoader.js"),
       import(CDN + "/examples/jsm/environments/RoomEnvironment.js")
-    ]).then(([three, gltf, ktx2, meshopt, room]) => {
+    ]).then(([three, gltf, room]) => {
       THREE = three;
       GLTFLoader = gltf.GLTFLoader;
-      KTX2Loader = ktx2.KTX2Loader;
-      MeshoptDecoder = meshopt.MeshoptDecoder;
       RoomEnvironment = room.RoomEnvironment;
       return true;
     });
