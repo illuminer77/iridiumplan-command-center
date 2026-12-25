@@ -347,6 +347,20 @@
       points[i * 3] = p.x; points[i * 3 + 1] = p.y; points[i * 3 + 2] = p.z;
     }
 
+    const vertexMap = new Map();
+    const sourceVertices = [];
+    const sampledTriangles = new Uint32Array(triangles.length);
+    for (let i = 0; i < triangles.length; i++) {
+      const sourceIndex = triangles[i];
+      let compactIndex = vertexMap.get(sourceIndex);
+      if (compactIndex === undefined) {
+        compactIndex = sourceVertices.length;
+        vertexMap.set(sourceIndex, compactIndex);
+        sourceVertices.push(sourceIndex);
+      }
+      sampledTriangles[i] = compactIndex;
+    }
+
     const pointGeometry = new THREE.BufferGeometry();
     pointGeometry.setAttribute("position", new THREE.BufferAttribute(points, 3).setUsage(THREE.DynamicDrawUsage));
     pointGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
@@ -360,9 +374,9 @@
     const deformedVertices = new Float32Array(position.count * 3);
     const normals = normal ? normal.array : null;
     particleGroups.push({
-      mesh, count, triangles, bary, phases, pointGeometry,
+      mesh, count, triangles: sampledTriangles, sourceVertices, bary, phases, pointGeometry,
       positionAttribute: pointGeometry.attributes.position,
-      deformedVertices, normals, mode
+      deformedVertices: new Float32Array(sourceVertices.length * 3), normals, mode
     });
     particleCount += count;
     return pointCloud;
@@ -370,20 +384,21 @@
 
   function buildParticleRig() {
     makeParticleMaterial();
+    const compact = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth || 999, window.innerHeight || 999) < 900;
     const allMeshes = [];
     root.traverse(node => { if (node.isMesh) allMeshes.push(node); });
     for (const mesh of allMeshes) {
-      let mode = "skin", count = 30000;
-      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = 2200; }
-      else if (mesh.name === "mesh_3") { mode = "teeth"; count = 900; }
-      else if (mesh.name.indexOf("cora-iris-") === 0) { mode = "iris"; count = 520; }
-      else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 240; }
-      else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 80; }
-      else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 420; }
-      else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 280; }
-      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = mesh.name === "cora-hair-cap" ? 2500 : 500; }
-      else if (mesh.name === "mesh_2") { mode = "skin"; count = 30000; }
-      createSurfaceParticles(mesh, count, mode);
+      let mode, count = 0;
+      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = compact ? 420 : 900; }
+      else if (mesh.name === "mesh_3") { mode = "teeth"; count = compact ? 180 : 360; }
+      else if (mesh.name.indexOf("cora-iris-") === 0) { mode = "iris"; count = 140; }
+      else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 90; }
+      else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 36; }
+      else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 140; }
+      else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 100; }
+      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = compact ? 220 : 420; }
+      else if (mesh.name === "mesh_2") { mode = "skin"; count = compact ? 9000 : 18000; }
+      if (count > 0) createSurfaceParticles(mesh, count, mode);
     }
   }
 
@@ -395,9 +410,9 @@
     particleMaterial.uniforms.uEmotion.value.setHex(EMOTIONS[emotion] || EMOTIONS.neutral);
     const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
     for (const group of particleGroups) {
-      const mesh = group.mesh, geo = mesh.geometry, count = geo.attributes.position.count;
-      for (let v = 0; v < count; v++) {
-        mesh.getVertexPosition(v, va);
+      const mesh = group.mesh;
+      for (let v = 0; v < group.sourceVertices.length; v++) {
+        mesh.getVertexPosition(group.sourceVertices[v], va);
         const offset = v * 3;
         group.deformedVertices[offset] = va.x;
         group.deformedVertices[offset + 1] = va.y;
@@ -585,8 +600,9 @@
     if (!renderer || !host || destroyed) return;
     const rect = host.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const quality = Math.min(1, 620 / Math.max(rect.width, rect.height));
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.12);
+    const compact = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth || 999, window.innerHeight || 999) < 900;
+    const quality = Math.min(compact ? 0.78 : 0.94, (compact ? 520 : 720) / Math.max(rect.width, rect.height));
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, compact ? 0.9 : 1.1);
     const width = Math.max(1, Math.round(rect.width * quality * pixelRatio * 0.88));
     const height = Math.max(1, Math.round(rect.height * quality * pixelRatio * 0.88));
     if (canvas.width !== width || canvas.height !== height) {
@@ -677,7 +693,8 @@
   function tick(now) {
     raf = 0;
     if (destroyed || !visible || !renderer) return;
-    if (now - lastFrame < 32) { start(); return; }
+    const compact = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth || 999, window.innerHeight || 999) < 900;
+    if (now - lastFrame < (compact ? 40 : 33)) { start(); return; }
     draw(now);
     start();
   }
