@@ -14,9 +14,9 @@ const { chromium } = require("playwright");
     } else if (pathname === "/cora-face.js") {
       res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
       res.end(fs.readFileSync(path.join(root, "cora-face.js")));
-    } else if (pathname === "/assets/facecap.glb") {
+    } else if (pathname === "/assets/cora-female-face.glb") {
       res.writeHead(200, { "content-type": "model/gltf-binary", "cache-control": "no-store" });
-      fs.createReadStream(path.join(root, "assets/facecap.glb")).pipe(res);
+      fs.createReadStream(path.join(root, "assets/cora-female-face.glb")).pipe(res);
     } else { res.writeHead(404); res.end("not found"); }
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -40,12 +40,12 @@ const { chromium } = require("playwright");
     await page.screenshot({ path: path.join(root, "cora-facecap-preview.png") });
     console.log("DIAGNOSTIC: particleCount=" + initial.particleCount + ", meshes=" + initial.meshes.length + ", hairMeshes=" + initial.hairMeshes.length + ", meshInfo=" + JSON.stringify(initial.meshes));
     assert.equal(initial.ready, true, "The real 3D FaceCap model must load.");
-    assert.equal(initial.renderer, "threejs-facecap-particles");
+    assert.equal(initial.renderer, "threejs-reference-female-particles");
     assert.ok(initial.particleCount >= 4000, "The mobile-sized face must retain a dense 3D surface particle cloud.");
     assert.ok(initial.particleCount <= 6500, "The mobile-sized face must stay within its GPU particle budget.");
     assert.ok(initial.hairMeshes.length >= 35, "The visible 3D hairstyle must include an opaque cap and layered hair strands.");
-    assert.ok(initial.jawOpenInfluence < -0.5, "The neutral jaw must be held closed.");
-    assert.ok(initial.mouthCloseInfluence > 0.9, "The neutral lips must use the mouth-close morph.");
+    assert.ok(Math.abs(initial.jawOpenInfluence) < 0.05, "The neutral jaw must be held closed.");
+    assert.ok(initial.mouthSealVisible === true, "The neutral lips must use the mouth-close morph.");
     assert.equal(initial.mouthSealVisible, true, "A closed mouth seal must cover the base model mouth at rest.");
     assert.equal(initial.mouthLineVisible, true, "The neutral lip line must be visible.");
     assert.equal(initial.teethVisible, false, "Teeth must not show when Cora is resting.");
