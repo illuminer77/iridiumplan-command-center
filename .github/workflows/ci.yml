@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - "rebuild/**"
+      - "fix/**"
   pull_request:
     branches:
       - main
@@ -22,6 +23,21 @@ jobs:
           node --check cora-face.js
       - name: Run static smoke test
         run: node tests/smoke.cjs
+      - name: Run Cora face and voice contract tests
+        run: node tests/cora-voice-contract.cjs
+      - name: Install Chromium for WebGL validation
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Load real FaceCap 3D head and test live morph rig
+        run: node tests/cora-facecap-smoke.cjs
+      - name: Save FaceCap head preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-facecap-preview
+          path: cora-facecap-preview.png
+          if-no-files-found: ignore
       - name: Check ecosystem module
         run: node --check iridium-ecosystem.js
       - name: Run ecosystem static tests

@@ -6,7 +6,6 @@
   <meta name="theme-color" content="#080912">
   <meta name="description" content="IRIDIUMPLAN — Cora central intelligence">
   <title>IRIDIUMPLAN · Cora</title>
-  <link rel="preload" as="image" href="./assets/iridium-avatar.jpg">
   <link rel="stylesheet" href="./app.css">
   <script>
 /* Iridiumplan native Supabase Auth client: no third-party CDN dependency */
@@ -58,6 +57,9 @@ window.supabase={
  }
 };
 </script>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
+  </script>
   <script src="./cora-face.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
@@ -89,8 +91,7 @@ window.supabase={
     <section class="workspace">
       <section class="portrait-stage" aria-label="چهره هوشمند Cora">
         <div class="portrait-aura" aria-hidden="true"></div>
-        <img id="coraFallback" class="cora-fallback" src="./assets/iridium-avatar.jpg" alt="چهره Cora">
-        <canvas id="entityCgi" class="cora-canvas" role="img" aria-label="چهره متحرک و ذره‌ای Cora"></canvas>
+        <canvas id="entityCgi" class="cora-canvas" role="img" aria-label="چهره زنده و متحرک Cora"></canvas>
         <div class="portrait-caption">
           <span class="caption-kicker">IRIDIUMPLAN · 77</span>
           <strong>CORA</strong>
