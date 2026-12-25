@@ -309,6 +309,7 @@
       if (voicePrefetch && voicePrefetch.text === text) {
         const ready = voicePrefetch;
         voicePrefetch = null;
+        voiceAbort = ready.aborter;
         try { audioBuffer = ready.buffer || await ready.promise; }
         catch (prefetchError) {
           if (generation !== voiceGeneration || prefetchError.name === "AbortError") throw prefetchError;
