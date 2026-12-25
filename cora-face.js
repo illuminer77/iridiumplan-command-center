@@ -206,18 +206,20 @@
     mouthSeal.position.copy(localFront);
     head.add(mouthSeal);
 
-    const half = widthWorld * 0.43;
+    const half = widthWorld * 0.58;
     const curveWorld = [
-      new THREE.Vector3(centerWorld.x - half, centerWorld.y, frontWorld + 0.012),
-      new THREE.Vector3(centerWorld.x - half * 0.5, centerWorld.y - heightWorld * 0.08, frontWorld + 0.014),
-      new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld + 0.015),
-      new THREE.Vector3(centerWorld.x + half * 0.5, centerWorld.y - heightWorld * 0.08, frontWorld + 0.014),
-      new THREE.Vector3(centerWorld.x + half, centerWorld.y, frontWorld + 0.012)
+      new THREE.Vector3(centerWorld.x - half, centerWorld.y - heightWorld * 0.02, frontWorld + 0.012),
+      new THREE.Vector3(centerWorld.x - half * 0.58, centerWorld.y + heightWorld * 0.12, frontWorld + 0.014),
+      new THREE.Vector3(centerWorld.x - half * 0.18, centerWorld.y + heightWorld * 0.15, frontWorld + 0.015),
+      new THREE.Vector3(centerWorld.x, centerWorld.y + heightWorld * 0.08, frontWorld + 0.016),
+      new THREE.Vector3(centerWorld.x + half * 0.18, centerWorld.y + heightWorld * 0.15, frontWorld + 0.015),
+      new THREE.Vector3(centerWorld.x + half * 0.58, centerWorld.y + heightWorld * 0.12, frontWorld + 0.014),
+      new THREE.Vector3(centerWorld.x + half, centerWorld.y - heightWorld * 0.02, frontWorld + 0.012)
     ];
     const curveLocal = curveWorld.map(point => head.worldToLocal(point));
     mouthLine = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curveLocal), 24, 0.004 / scaleWorld.x, 6, false),
-      new THREE.MeshBasicMaterial({ color: 0x8e5158, transparent: true, opacity: 0.92, depthWrite: false, depthTest: false })
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curveLocal), 32, 0.009 / scaleWorld.x, 8, false),
+      new THREE.MeshBasicMaterial({ color: 0xb97880, transparent: true, opacity: 0.98, depthWrite: false, depthTest: false })
     );
     mouthLine.name = "cora-mouth-line";
     mouthLine.renderOrder = 5;
@@ -247,7 +249,7 @@
           vPhase = aPhase;
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           float pulse = 1.0 + 0.08 * sin(uTime * 1.25 + aPhase) + uVoice * 0.06;
-          gl_PointSize = clamp(aSize * (300.0 / max(1.0, -mvPosition.z)) * pulse, 1.0, 4.2);
+          gl_PointSize = clamp(aSize * (250.0 / max(1.0, -mvPosition.z)) * pulse, 0.85, 2.1);
           gl_Position = projectionMatrix * mvPosition;
         }`,
       fragmentShader: `
@@ -262,7 +264,7 @@
           float edge = 1.0 - smoothstep(0.18, 0.5, d);
           float shimmer = 0.94 + 0.06 * sin(uTime * 1.1 + vPhase);
           vec3 color = mix(vColor, uEmotion, 0.08 + uVoice * 0.12);
-          gl_FragColor = vec4(color * shimmer, edge * 0.94);
+          gl_FragColor = vec4(color * shimmer, edge * 0.38);
         }`
     });
   }
@@ -297,9 +299,9 @@
     const colors = new Float32Array(count * 3);
     const points = new Float32Array(count * 3);
     const p = new THREE.Vector3();
-    const skin = new THREE.Color(0xe9c2b0);
-    const cheek = new THREE.Color(0xd89489);
-    const lip = new THREE.Color(0x9d5961);
+    const skin = new THREE.Color(0xe8d5c9);
+    const cheek = new THREE.Color(0xc99b91);
+    const lip = new THREE.Color(0xb77d83);
     const brow = new THREE.Color(0x4a3634);
     const eye = new THREE.Color(0xe9e1d9);
     const teeth = new THREE.Color(0xf4e8d5);
@@ -307,7 +309,7 @@
     const irisColor = new THREE.Color(0x604332);
     const pupilColor = new THREE.Color(0x100c0b);
     const highlightColor = new THREE.Color(0xfff7e8);
-    const lipColor = new THREE.Color(0x8e5158);
+    const lipColor = new THREE.Color(0xc18b91);
 
     for (let i = 0; i < count; i++) {
       const pick = random() * totalArea;
@@ -323,7 +325,7 @@
       triangles[i * 3] = a; triangles[i * 3 + 1] = b; triangles[i * 3 + 2] = c;
       bary[i * 3] = wa; bary[i * 3 + 1] = wb; bary[i * 3 + 2] = wc;
       phases[i] = random() * Math.PI * 2;
-      sizes[i] = (mode === "skin" ? 0.024 : 0.021) + random() * (mode === "skin" ? 0.010 : 0.008);
+      sizes[i] = (mode === "skin" ? 0.008 : 0.007) + random() * (mode === "skin" ? 0.004 : 0.003);
       va.fromBufferAttribute(position, a); vb.fromBufferAttribute(position, b); vc.fromBufferAttribute(position, c);
       p.copy(va).multiplyScalar(wa).addScaledVector(vb, wb).addScaledVector(vc, wc);
       let color;
