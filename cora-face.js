@@ -175,7 +175,39 @@
     });
 
     modelRoot.updateMatrixWorld(true);
+    trimReferenceHeadShell();
     buildReferenceExpressionMorphs();
+  }
+
+  function trimReferenceHeadShell() {
+    if (!headShell || !faceSurface) return;
+    const faceBounds = new THREE.Box3().setFromObject(faceSurface);
+    const faceSize = faceBounds.getSize(new THREE.Vector3());
+    const cutoff = faceBounds.min.y + faceSize.y * 0.265;
+    const geometry = headShell.geometry;
+    const position = geometry.attributes.position;
+    const sourceIndex = geometry.index;
+    const triangleCount = sourceIndex ? Math.floor(sourceIndex.count / 3) : Math.floor(position.count / 3);
+    const kept = [];
+    const pa = new THREE.Vector3(), pb = new THREE.Vector3(), pc = new THREE.Vector3();
+    for (let t = 0; t < triangleCount; t++) {
+      const a = sourceIndex ? sourceIndex.getX(t * 3) : t * 3;
+      const b = sourceIndex ? sourceIndex.getX(t * 3 + 1) : t * 3 + 1;
+      const d = sourceIndex ? sourceIndex.getX(t * 3 + 2) : t * 3 + 2;
+      pa.fromBufferAttribute(position, a).applyMatrix4(headShell.matrix);
+      pb.fromBufferAttribute(position, b).applyMatrix4(headShell.matrix);
+      pc.fromBufferAttribute(position, d).applyMatrix4(headShell.matrix);
+      if ((pa.y + pb.y + pc.y) / 3 >= cutoff) kept.push(a, b, d);
+    }
+    const trimmed = geometry.clone();
+    trimmed.setIndex(kept);
+    trimmed.clearGroups();
+    if (trimmed.attributes.color) trimmed.deleteAttribute("color");
+    trimmed.computeVertexNormals();
+    geometry.dispose();
+    headShell.geometry = trimmed;
+    headShell.material = new THREE.MeshStandardMaterial({ color: 0xc7958b, roughness: 0.84, metalness: 0, side: THREE.DoubleSide, vertexColors: false });
+    headShell.renderOrder = 0;
   }
 
   function buildReferenceExpressionMorphs() {
