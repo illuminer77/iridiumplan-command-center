@@ -389,15 +389,15 @@
     root.traverse(node => { if (node.isMesh) allMeshes.push(node); });
     for (const mesh of allMeshes) {
       let mode, count = 0;
-      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = compact ? 420 : 900; }
-      else if (mesh.name === "mesh_3") { mode = "teeth"; count = compact ? 180 : 360; }
-      else if (mesh.name.indexOf("cora-iris-") === 0) { mode = "iris"; count = 140; }
-      else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 90; }
-      else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 36; }
+      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = compact ? 300 : 900; }
+      else if (mesh.name === "mesh_3") { mode = "teeth"; count = compact ? 120 : 360; }
+      else if (mesh.name.indexOf("cora-iris-") === 0) { mode = "iris"; count = 100; }
+      else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 70; }
+      else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 24; }
       else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 140; }
       else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 100; }
-      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = compact ? 220 : 420; }
-      else if (mesh.name === "mesh_2") { mode = "skin"; count = compact ? 9000 : 18000; }
+      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = compact ? 140 : 420; }
+      else if (mesh.name === "mesh_2") { mode = "skin"; count = compact ? 6500 : 18000; }
       if (count > 0) createSurfaceParticles(mesh, count, mode);
     }
   }
@@ -694,7 +694,7 @@
     raf = 0;
     if (destroyed || !visible || !renderer) return;
     const compact = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth || 999, window.innerHeight || 999) < 900;
-    if (now - lastFrame < (compact ? 40 : 33)) { start(); return; }
+    if (now - lastFrame < (compact ? 33 : 33)) { start(); return; }
     draw(now);
     start();
   }
