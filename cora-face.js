@@ -395,6 +395,9 @@
 
     root.updateMatrixWorld(true);
     const fullBounds = new THREE.Box3().setFromObject(headGroup);
+    const shellBounds = new THREE.Box3().setFromObject(headShell);
+    const shellMax = root.worldToLocal(shellBounds.max.clone());
+    const shellMin = root.worldToLocal(shellBounds.min.clone());
     const min = root.worldToLocal(fullBounds.min.clone());
     const max = root.worldToLocal(fullBounds.max.clone());
     const width = Math.max(0.8, max.x - min.x);
@@ -464,6 +467,39 @@
     hairShell.frustumCulled = false;
     hairShell.renderOrder = 2;
     hairGroup.add(hairShell);
+
+    const crownCanvas = document.createElement("canvas");
+    crownCanvas.width = 256;
+    crownCanvas.height = 128;
+    const crownContext = crownCanvas.getContext("2d", { willReadFrequently: true });
+    crownContext.drawImage(image, 26, 0, Math.max(1, w - 52), Math.min(78, h), 0, 0, crownCanvas.width, crownCanvas.height);
+    const crownData = crownContext.getImageData(0, 0, crownCanvas.width, crownCanvas.height);
+    for (let i = 0; i < crownData.data.length; i += 4) {
+      const r = crownData.data[i], g = crownData.data[i + 1], b = crownData.data[i + 2];
+      const brightness = (r + g + b) / 3;
+      const skin = r > g * 1.08 && g > b * 0.92 && brightness > 68;
+      const alpha = skin ? 0 : Math.max(0, Math.min(1, (brightness - 9) / 30));
+      crownData.data[i + 3] = Math.round(crownData.data[i + 3] * alpha);
+    }
+    crownContext.putImageData(crownData, 0, 0);
+    const crownTexture = new THREE.CanvasTexture(crownCanvas);
+    crownTexture.colorSpace = THREE.SRGBColorSpace;
+    crownTexture.needsUpdate = true;
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 64, 40, 0, Math.PI * 2, 0, 1.42),
+      new THREE.MeshBasicMaterial({ map: crownTexture, transparent: true, alphaTest: 0.035, side: THREE.DoubleSide, depthWrite: false, depthTest: true, toneMapped: false })
+    );
+    crown.name = "cora-hair-crown";
+    const skullWidth = Math.max(0.7, shellMax.x - shellMin.x);
+    const skullHeight = Math.max(0.8, shellMax.y - shellMin.y);
+    const skullDepth = Math.max(0.7, shellMax.z - shellMin.z);
+    const skullCx = (shellMin.x + shellMax.x) * 0.5;
+    const skullCz = (shellMin.z + shellMax.z) * 0.5;
+    crown.scale.set(skullWidth * 0.52, skullHeight * 0.18, skullDepth * 0.52);
+    crown.position.set(skullCx, shellMax.y - skullHeight * 0.13, skullCz - skullDepth * 0.10);
+    crown.frustumCulled = false;
+    crown.renderOrder = 2;
+    hairGroup.add(crown);
   }
 
   function buildEyes() {
@@ -477,8 +513,8 @@
       canvas.height = 72;
       const ctx = canvas.getContext("2d");
       const crop = side === "left"
-        ? { x: 54, y: 121, width: 52, height: 24 }
-        : { x: 114, y: 121, width: 52, height: 24 };
+        ? { x: 62, y: 126, width: 40, height: 17 }
+        : { x: 120, y: 126, width: 40, height: 17 };
       ctx.drawImage(avatarImage, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
@@ -525,7 +561,7 @@
       });
       const eyePatch = new THREE.Mesh(new THREE.ShapeGeometry(eyeShape, 40), eyeMaterial);
       eyePatch.name = "cora-eye-texture-" + side;
-      eyePatch.scale.set(eyeWidth * 0.50, eyeHeight * 0.62, 1);
+      eyePatch.scale.set(eyeWidth * 0.50, eyeHeight * 0.82, 1);
       eyePatch.renderOrder = 2;
       eyeMotion.add(eyePatch);
 
@@ -819,6 +855,7 @@
       if (mesh === faceSurface) { mode = "skin"; count = compact ? 2600 : 3500; }
       else if (mesh === headShell) { mode = "skin"; count = compact ? 900 : 1100; }
       else if (mesh.name === "cora-hair-shell") { mode = "hair"; count = compact ? 650 : 850; }
+      else if (mesh.name === "cora-hair-crown") { mode = "hair"; count = compact ? 220 : 280; }
       else if (mesh.name.indexOf("cora-eye-texture-") === 0) { mode = "eye"; count = 90; }
       else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 90; }
       else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 70; }
