@@ -3,12 +3,14 @@ const fs = require("node:fs");
 const face = fs.readFileSync("cora-face.js", "utf8");
 const app = fs.readFileSync("app.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
+const sIncludesOpaqueHead = source => /tuned\.opacity = isHead \? 1/.test(source) && /tuned\.transparent = !isHead/.test(source);
 
 assert.ok(!face.includes("getImageData") && !face.includes("drawImage("), "Cora must not use a bitmap or Canvas2D portrait.");
 for (const part of ["GLTFLoader", "KTX2Loader", "MeshoptDecoder", "buildEyes", "buildMouth", "mouthSeal", "createSurfaceParticles", "updateParticleRig", "THREE.Points", "mouthPress_L", "jawOpenInfluence", "mouthCloseInfluence", "jawOpen", "eyeBlink_L", "eyeBlink_R", "setSpeechProgress", "setVoiceLevel", "getDebugInfo"]) {
   assert.ok(face.includes(part), "Missing real 3D facial rig component/control: " + part);
 }
 assert.ok(face.includes('new URL("./assets/facecap.glb"'), "Cora must load the local FaceCap 3D model.");
+assert.ok(face.includes("const isHead = node.name === \"mesh_2\";") && sIncludesOpaqueHead(face), "The real 3D head surface must remain opaque beneath the particle layer.");
 assert.ok(face.includes('canvas.dataset.renderer = "threejs-facecap-particles"'), "Cora must identify the real Three.js morph-target renderer.");
 assert.ok(html.includes('"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"'), "Three.js must be pinned in the import map.");
 assert.ok(fs.existsSync("assets/facecap.glb"), "The morph-target model must be bundled with the app.");
@@ -29,4 +31,4 @@ assert.ok(app.includes('new AudioContext({ latencyHint: "interactive" })'), "Aud
 assert.ok(app.includes('lastIndexOf(" ", end)'), "TTS chunks must preserve word boundaries.");
 assert.ok(app.includes("enqueueSpeech(state.answer)"), "Non-streaming chat responses must also speak.");
 assert.ok(app.includes('window.CoraFace.setSpeechText("")'), "The mouth must return to neutral after playback.");
-console.log("PASS: Cora Three.js FaceCap rig, Web Audio lip sync and Soniox voice contracts.");
+console.log("PASS: Cora opaque 3D head, FaceCap rig, Web Audio lip sync and Soniox voice contracts.");
