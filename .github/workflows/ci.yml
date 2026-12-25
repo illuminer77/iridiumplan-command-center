@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - "rebuild/**"
+      - "fix/**"
   pull_request:
     branches:
       - main
