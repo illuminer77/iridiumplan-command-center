@@ -25,7 +25,7 @@
   let voice = 0, voiceSmooth = 0, mouth = 0, mouthSmooth = 0;
   let emotion = "neutral", state = "ready", speechText = "", speechProgress = 0;
   let viseme = "neutral", gazeX = 0, gazeY = 0, targetX = 0, targetY = 0;
-  let frames = 0, errorText = "", sceneNodes = [], meshInfo = [];
+  let frames = 0, errorText = "", sceneNodes = [], meshInfo = [], touchResetTimer = 0;
 
   function loadRuntime() {
     if (runtimePromise) return runtimePromise;
@@ -718,6 +718,23 @@
   }
 
   function pointerLeave() { targetX = 0; targetY = 0; }
+  function pointerDown(event) {
+    if (!host) return;
+    const rect = host.getBoundingClientRect();
+    targetX = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
+    targetY = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
+    const previousEmotion = emotion;
+    setEmotion("surprise");
+    state = "listening";
+    blinkStart = performance.now();
+    if (touchResetTimer) window.clearTimeout(touchResetTimer);
+    touchResetTimer = window.setTimeout(() => {
+      touchResetTimer = 0;
+      if (state === "listening") state = "ready";
+      setEmotion(previousEmotion);
+    }, 850);
+    start();
+  }
   function onVisibility() {
     visible = !document.hidden;
     if (!visible && raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -734,6 +751,7 @@
       host.removeEventListener("pointermove", pointerMove);
       host.removeEventListener("pointerleave", pointerLeave);
       host.addEventListener("pointermove", pointerMove, { passive: true });
+      host.addEventListener("pointerdown", pointerDown, { passive: true });
       host.addEventListener("pointerleave", pointerLeave, { passive: true });
     }
     document.removeEventListener("visibilitychange", onVisibility);
@@ -779,7 +797,10 @@
     if (host) {
       host.removeEventListener("pointermove", pointerMove);
       host.removeEventListener("pointerleave", pointerLeave);
+      host.removeEventListener("pointerdown", pointerDown);
     }
+    if (touchResetTimer) window.clearTimeout(touchResetTimer);
+    touchResetTimer = 0;
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("resize", resize);
     voice = 0; voiceSmooth = 0; mouth = 0; mouthSmooth = 0; blink = 0; state = "ready";
