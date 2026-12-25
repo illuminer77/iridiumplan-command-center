@@ -20,7 +20,7 @@
   let faceMeshes = [], morphMaps = [], sourceMeshes = [], particleGroups = [], particleMaterial = null, particleCount = 0, aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
   let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null, mouthSeal = null, mouthLine = null, teethMesh = null;
-  let faceSurface = null, headShell = null, headGroup = null, hairGroup = null, hairTexture = null;
+  let faceSurface = null, headShell = null, headGroup = null, hairGroup = null, hairTexture = null, avatarImage = null;
   let eyeParts = [], mouthCavity = null, upperTeeth = null, lowerTeeth = null, tongue = null, mouthHeight = 0, lowerTeethBaseY = 0, mouthCavityBaseY = 0;
   const texturePixelCache = new WeakMap();
   let initialized = false, modelReady = false, destroyed = false, visible = true;
@@ -342,6 +342,7 @@
       img.onerror = () => reject(new Error("Could not load Cora reference hair texture."));
       img.src = imageUrl;
     });
+    avatarImage = image;
 
     const canvas = document.createElement("canvas");
     canvas.width = image.naturalWidth || image.width;
@@ -471,8 +472,23 @@
 
   function buildEyes() {
     eyeParts = [];
-    if (!faceSurface || !root) return;
+    if (!faceSurface || !root || !avatarImage) return;
     root.updateMatrixWorld(true);
+
+    function createEyeTexture(side) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 160;
+      canvas.height = 72;
+      const ctx = canvas.getContext("2d");
+      const crop = side === "left"
+        ? { x: 54, y: 121, width: 52, height: 24 }
+        : { x: 114, y: 121, width: 52, height: 24 };
+      ctx.drawImage(avatarImage, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.needsUpdate = true;
+      return texture;
+    }
 
     function createEye(side, cornerA, cornerB, upperIndex, lowerIndex) {
       const pA = faceLandmarkWorld(cornerA);
@@ -487,62 +503,41 @@
       const centerRoot = root.worldToLocal(centerWorld.clone());
       const normalRoot = root.worldToLocal(centerWorld.clone().add(normalWorld)).sub(centerRoot).normalize();
 
-      const eyeGroup = new THREE.Group();
-      eyeGroup.name = "cora-eye-" + side + "-group";
-      eyeGroup.position.copy(centerRoot).addScaledVector(normalRoot, -eyeWidth * 0.12);
-      eyeGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normalRoot);
-      root.add(eyeGroup);
+      const eyeAnchor = new THREE.Group();
+      eyeAnchor.name = "cora-eye-" + side + "-group";
+      eyeAnchor.position.copy(centerRoot).addScaledVector(normalRoot, -eyeWidth * 0.12);
+      eyeAnchor.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normalRoot);
+      root.add(eyeAnchor);
 
-      const sclera = new THREE.Mesh(
-        (() => {
-          const shape = new THREE.Shape();
-          shape.moveTo(-1, 0);
-          shape.bezierCurveTo(-0.58, 0.58, 0.58, 0.58, 1, 0);
-          shape.bezierCurveTo(0.58, -0.58, -0.58, -0.58, -1, 0);
-          return new THREE.ShapeGeometry(shape, 32);
-        })(),
-        new THREE.MeshBasicMaterial({ color: 0xd9cec3, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
-      );
-      sclera.name = "cora-eye-sclera-" + side;
-      sclera.scale.set(eyeWidth * 0.48, eyeHeight * 0.58, 1);
-      sclera.renderOrder = 2;
-      eyeGroup.add(sclera);
+      const eyeMotion = new THREE.Group();
+      eyeMotion.name = "cora-eye-motion-" + side;
+      eyeMotion.position.z = eyeWidth * 0.035;
+      eyeAnchor.add(eyeMotion);
 
-      const irisGroup = new THREE.Group();
-      irisGroup.name = "cora-iris-group-" + side;
-      irisGroup.position.set(0, 0, eyeWidth * 0.045);
-      const iris = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.19, 36),
-        new THREE.MeshBasicMaterial({ color: 0x68452e, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
-      );
-      iris.name = "cora-iris-" + side;
-      iris.renderOrder = 3;
-      irisGroup.add(iris);
-
-      const pupil = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.085, 28),
-        new THREE.MeshBasicMaterial({ color: 0x100b09, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
-      );
-      pupil.name = "cora-pupil-" + side;
-      pupil.position.z = eyeWidth * 0.004;
-      pupil.renderOrder = 3;
-      irisGroup.add(pupil);
-
-      const highlight = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.020, 18),
-        new THREE.MeshBasicMaterial({ color: 0xfff9ee, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
-      );
-      highlight.name = "cora-eye-highlight-" + side;
-      highlight.position.set(-eyeWidth * 0.034, eyeWidth * 0.034, eyeWidth * 0.007);
-      highlight.renderOrder = 3;
-      irisGroup.add(highlight);
-      eyeGroup.add(irisGroup);
+      const eyeShape = new THREE.Shape();
+      eyeShape.moveTo(-1, 0);
+      eyeShape.bezierCurveTo(-0.58, 0.58, 0.58, 0.58, 1, 0);
+      eyeShape.bezierCurveTo(0.58, -0.58, -0.58, -0.58, -1, 0);
+      const eyeMaterial = new THREE.MeshBasicMaterial({
+        map: createEyeTexture(side),
+        color: 0xffffff,
+        side: THREE.DoubleSide,
+        transparent: false,
+        depthWrite: false,
+        depthTest: false,
+        toneMapped: false
+      });
+      const eyePatch = new THREE.Mesh(new THREE.ShapeGeometry(eyeShape, 40), eyeMaterial);
+      eyePatch.name = "cora-eye-texture-" + side;
+      eyePatch.scale.set(eyeWidth * 0.50, eyeHeight * 0.62, 1);
+      eyePatch.renderOrder = 2;
+      eyeMotion.add(eyePatch);
 
       eyeParts.push({
-        side, group: eyeGroup, sclera, irisGroup, eyeWidth, eyeHeight,
-        baseScleraScale: sclera.scale.clone(), baseIrisScale: irisGroup.scale.clone()
+        side, group: eyeAnchor, sclera: eyePatch, irisGroup: eyeMotion,
+        eyeWidth, eyeHeight, baseScleraScale: eyePatch.scale.clone(), baseIrisScale: eyeMotion.scale.clone()
       });
-      return irisGroup;
+      return eyeMotion;
     }
 
     leftEyeGroup = createEye("left", 33, 133, 159, 145);
@@ -756,7 +751,7 @@
       p.copy(va).multiplyScalar(wa).addScaledVector(vb, wb).addScaledVector(vc, wc);
       let color;
       let transparentTextureSample = false;
-      if (textureInfo && uvAttribute && (mode === "skin" || mode === "hair" || mode === "lip")) {
+      if (textureInfo && uvAttribute && (mode === "skin" || mode === "hair" || mode === "lip" || mode === "eye")) {
         const u = uvAttribute.getX(a) * wa + uvAttribute.getX(b) * wb + uvAttribute.getX(c) * wc;
         const v = uvAttribute.getY(a) * wa + uvAttribute.getY(b) * wb + uvAttribute.getY(c) * wc;
         color = sampleTexturePixel(textureInfo, u, v) || null;
@@ -828,10 +823,7 @@
       if (mesh === faceSurface) { mode = "skin"; count = compact ? 2600 : 3500; }
       else if (mesh === headShell) { mode = "skin"; count = compact ? 900 : 1100; }
       else if (mesh.name === "cora-hair-shell") { mode = "hair"; count = compact ? 650 : 850; }
-      else if (mesh.name.indexOf("cora-eye-sclera-") === 0) { mode = "eye"; count = 36; }
-      else if (mesh.name.indexOf("cora-iris-") === 0 && mesh.name.indexOf("group") < 0) { mode = "iris"; count = 52; }
-      else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 24; }
-      else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 8; }
+      else if (mesh.name.indexOf("cora-eye-texture-") === 0) { mode = "eye"; count = 90; }
       else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 90; }
       else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 70; }
       else if (mesh.name === "cora-mouth-cavity") { mode = "lip"; count = 70; }
@@ -1018,13 +1010,13 @@
         }
         scene.add(root);
         root.updateMatrixWorld(true);
-        buildEyes();
         try {
           await buildHair();
         } catch (hairError) {
           reject(hairError);
           return;
         }
+        buildEyes();
         buildMouth();
         buildParticleRig();
 
@@ -1135,7 +1127,6 @@
 
     for (const eye of eyeParts) {
       eye.sclera.scale.y = eye.baseScleraScale.y * (1 - blink * 0.90);
-      eye.irisGroup.scale.y = eye.baseIrisScale.y * (1 - blink * 0.96);
     }
   }
 
