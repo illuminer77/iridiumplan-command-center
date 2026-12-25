@@ -1,9 +1,9 @@
-/* CoraFace — real-time 3D FaceCap head with ARKit-style morph targets. */
+/* CoraFace — reference-derived female 3D head with photo-textured face, facial rig and live particles. */
 (function (window, document) {
   "use strict";
 
   const THREE_VERSION = "0.180.0";
-  const MODEL_URL = new URL("./assets/facecap.glb", document.baseURI).href;
+  const MODEL_URL = new URL("./assets/cora-female-face.glb", document.baseURI).href;
   const CDN = "https://cdn.jsdelivr.net/npm/three@" + THREE_VERSION;
   const EMOTIONS = {
     neutral: 0xb8a3ff,
@@ -20,6 +20,9 @@
   let faceMeshes = [], morphMaps = [], sourceMeshes = [], particleGroups = [], particleMaterial = null, particleCount = 0, aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
   let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null, mouthSeal = null, mouthLine = null, teethMesh = null;
+  let faceSurface = null, headShell = null, headGroup = null, hairGroup = null, hairTexture = null;
+  let eyeParts = [], mouthCavity = null, upperTeeth = null, lowerTeeth = null, tongue = null, mouthHeight = 0, lowerTeethBaseY = 0, mouthCavityBaseY = 0;
+  const texturePixelCache = new WeakMap();
   let initialized = false, modelReady = false, destroyed = false, visible = true;
   let lastFrame = 0, lastParticleUpdate = 0, startTime = 0, blinkAt = 0, blinkStart = -1, blink = 0;
   let voice = 0, voiceSmooth = 0, mouth = 0, mouthSmooth = 0;
@@ -91,110 +94,570 @@
     scene.add(aura);
   }
 
-  function buildHair() {
-    if (!root) return;
-    root.updateWorldMatrix(true, true);
-    const head = root.getObjectByName("mesh_2");
-    if (!head) return;
+  const REFERENCE_MORPH_NAMES = [
+    "eyeBlinkLeft","eyeBlinkRight","eyeLookUpLeft","eyeLookUpRight",
+    "eyeLookDownLeft","eyeLookDownRight","eyeLookInLeft","eyeLookInRight",
+    "eyeLookOutLeft","eyeLookOutRight","eyeSquintLeft","eyeSquintRight",
+    "eyeWideLeft","eyeWideRight","browDownLeft","browDownRight",
+    "browInnerUp","browOuterUpLeft","browOuterUpRight","jawOpen",
+    "jawForward","jawLeft","jawRight","mouthClose","mouthFunnel",
+    "mouthPucker","mouthLeft","mouthRight","mouthSmileLeft","mouthSmileRight",
+    "mouthFrownLeft","mouthFrownRight","mouthUpperUpLeft","mouthUpperUpRight",
+    "mouthLowerDownLeft","mouthLowerDownRight","cheekPuff","cheekSquintLeft",
+    "cheekSquintRight","noseSneerLeft","noseSneerRight","tongueOut"
+  ];
 
-    // Derive the hairstyle from the real head bounds instead of assuming
-    // a fixed model scale. The previous hair routine was never called.
-    const worldBounds = new THREE.Box3().setFromObject(head);
-    const min = root.worldToLocal(worldBounds.min.clone());
-    const max = root.worldToLocal(worldBounds.max.clone());
-    const width = Math.max(0.5, max.x - min.x);
-    const height = Math.max(0.7, max.y - min.y);
-    const depth = Math.max(0.45, max.z - min.z);
-    const cx = (min.x + max.x) * 0.5;
-    const cy = (min.y + max.y) * 0.5;
-    const cz = (min.z + max.z) * 0.5;
+  function prepareReferenceFace(modelRoot) {
+    const face = modelRoot.getObjectByName("faceMesh");
+    const shell = modelRoot.getObjectByName("geometry_0");
+    if (!face || !shell) throw new Error("Reference-derived female head GLB is missing faceMesh or geometry_0.");
 
-    const hairMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0x211815,
-      roughness: 0.82,
-      metalness: 0,
-      sheen: 0.38,
-      sheenColor: new THREE.Color(0x6f4938),
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.72,
-      side: THREE.DoubleSide
+    modelRoot.updateMatrixWorld(true);
+    const inverseRoot = modelRoot.matrixWorld.clone().invert();
+    const faceMatrix = inverseRoot.clone().multiply(face.matrixWorld);
+    const shellMatrix = inverseRoot.clone().multiply(shell.matrixWorld);
+    if (face.parent) face.parent.remove(face);
+    if (shell.parent) shell.parent.remove(shell);
+
+    const group = new THREE.Group();
+    group.name = "mesh_2";
+    group.add(shell, face);
+    shell.matrix.copy(shellMatrix);
+    shell.matrixAutoUpdate = false;
+    face.matrix.copy(faceMatrix);
+    face.matrixAutoUpdate = false;
+    modelRoot.add(group);
+
+    headGroup = group;
+    faceSurface = face;
+    headShell = shell;
+    faceSurface.name = "cora-face-surface";
+    headShell.name = "cora-head-shell";
+    faceSurface.frustumCulled = false;
+    headShell.frustumCulled = false;
+
+    if (!faceSurface.geometry.attributes.normal) faceSurface.geometry.computeVertexNormals();
+    faceSurface.morphTargetDictionary = {};
+    REFERENCE_MORPH_NAMES.forEach((name, index) => { faceSurface.morphTargetDictionary[name] = index; });
+    faceSurface.morphTargetInfluences.fill(0);
+    faceSurface.geometry.morphTargetsRelative = true;
+
+    const faceMaterials = Array.isArray(faceSurface.material) ? faceSurface.material : [faceSurface.material];
+    faceMaterials.forEach(material => {
+      if (!material) return;
+      material.side = THREE.DoubleSide;
+      if ("roughness" in material) material.roughness = 0.82;
+      if ("metalness" in material) material.metalness = 0;
+      material.transparent = true;
+      material.depthWrite = false;
+      material.needsUpdate = true;
     });
-    const strandMaterial = new THREE.MeshStandardMaterial({
-      color: 0x30211d,
-      roughness: 0.7,
-      metalness: 0.02,
-      side: THREE.DoubleSide
+
+    const shellMaterials = Array.isArray(headShell.material) ? headShell.material : [headShell.material];
+    shellMaterials.forEach(material => {
+      if (!material) return;
+      if (material.color) material.color.setHex(0xc7958b);
+      if ("roughness" in material) material.roughness = 0.82;
+      if ("metalness" in material) material.metalness = 0;
+      material.side = THREE.DoubleSide;
+      material.transparent = false;
+      material.opacity = 1;
+      material.depthWrite = true;
+      material.needsUpdate = true;
     });
 
-    // Opaque scalp volume: visible under normal lighting, not a transparent halo.
-    const capGeometry = new THREE.SphereGeometry(1, 72, 48, 0, Math.PI * 2, 0, 1.62);
-    const cap = new THREE.Mesh(capGeometry, hairMaterial);
-    cap.name = "cora-hair-cap";
-    cap.scale.set(width * 0.53, height * 0.24, depth * 0.61);
-    cap.position.set(cx, max.y - height * 0.24, cz - depth * 0.08);
-    cap.renderOrder = 1;
-    root.add(cap);
+    modelRoot.updateMatrixWorld(true);
+    buildReferenceExpressionMorphs();
+  }
 
-    // Layered side locks give the head a readable silhouette and hair length.
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 11; i++) {
-        const t = i / 10;
-        const x = side * width * (0.39 + t * 0.10);
-        const z = cz + depth * (0.12 - t * 0.20);
-        const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(cx + side * width * 0.27, max.y - height * (0.04 + t * 0.05), cz + depth * 0.20),
-          new THREE.Vector3(cx + side * width * 0.43, cy + height * 0.23, cz + depth * 0.19),
-          new THREE.Vector3(x, cy - height * 0.03, z + depth * 0.06),
-          new THREE.Vector3(side * width * (0.43 + t * 0.05) + cx, min.y + height * (0.22 - t * 0.05), cz - depth * 0.03)
-        ]);
-        const strand = new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 32, width * (0.0032 + (i % 3) * 0.0007), 7, false),
-          i % 3 === 0 ? hairMaterial : strandMaterial
-        );
-        strand.name = "cora-hair-side-" + (side < 0 ? "left-" : "right-") + i;
-        strand.renderOrder = 1;
-        root.add(strand);
+  function buildReferenceExpressionMorphs() {
+    if (!faceSurface || !faceSurface.geometry) return;
+    const geometry = faceSurface.geometry;
+    const base = geometry.attributes.position.array;
+    const count = geometry.attributes.position.count;
+    const getPoint = index => new THREE.Vector3(base[index * 3], base[index * 3 + 1], base[index * 3 + 2]);
+    const leftCorner = getPoint(61), rightCorner = getPoint(291);
+    const upperLip = getPoint(13), lowerLip = getPoint(14);
+    const browLeft = getPoint(107), browRight = getPoint(336);
+    const centerMouth = upperLip.clone().add(lowerLip).multiplyScalar(0.5);
+
+    function install(name, deformation) {
+      const index = faceSurface.morphTargetDictionary[name];
+      if (index === undefined) return;
+      const current = geometry.morphAttributes.position[index];
+      if (current) {
+        let energy = 0;
+        for (let i = 0; i < current.array.length; i++) energy += Math.abs(current.array[i]);
+        if (energy > 0.0001) return;
       }
+      const delta = new Float32Array(base.length);
+      for (let vertex = 0; vertex < count; vertex++) {
+        const offset = vertex * 3;
+        const p = new THREE.Vector3(base[offset], base[offset + 1], base[offset + 2]);
+        const d = deformation(p);
+        delta[offset] = d.x;
+        delta[offset + 1] = d.y;
+        delta[offset + 2] = d.z;
+      }
+      geometry.morphAttributes.position[index] = new THREE.Float32BufferAttribute(delta, 3);
     }
 
-    // Fine swept strands across the crown; keep the brow and eyes unobstructed.
-    for (let i = 0; i < 17; i++) {
-      const t = i / 16;
-      const side = t * 2 - 1;
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(cx + side * width * 0.34, max.y - height * 0.12, cz + depth * 0.05),
-        new THREE.Vector3(cx + side * width * 0.22, max.y + height * 0.015, cz + depth * 0.17),
-        new THREE.Vector3(cx - side * width * 0.03, max.y + height * 0.025, cz + depth * 0.20),
-        new THREE.Vector3(cx - side * width * 0.20, max.y - height * 0.11, cz + depth * 0.18)
-      ]);
-      const strand = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 28, width * 0.0024, 6, false),
-        strandMaterial
-      );
-      strand.name = "cora-hair-crown-" + i;
-      strand.renderOrder = 2;
-      root.add(strand);
-    }
+    const gaussian = (p, center, rx, ry) => Math.exp(-1.6 * (Math.pow((p.x - center.x) / rx, 2) + Math.pow((p.y - center.y) / ry, 2)));
+    install("mouthSmileLeft", p => { const w = gaussian(p, leftCorner, 0.22, 0.16); return new THREE.Vector3(-0.022 * w, 0.042 * w, 0.010 * w); });
+    install("mouthSmileRight", p => { const w = gaussian(p, rightCorner, 0.22, 0.16); return new THREE.Vector3(0.022 * w, 0.042 * w, 0.010 * w); });
+    install("mouthFrownLeft", p => { const w = gaussian(p, leftCorner, 0.22, 0.16); return new THREE.Vector3(-0.010 * w, -0.038 * w, 0.004 * w); });
+    install("mouthFrownRight", p => { const w = gaussian(p, rightCorner, 0.22, 0.16); return new THREE.Vector3(0.010 * w, -0.038 * w, 0.004 * w); });
+    install("browInnerUp", p => {
+      const w = Math.max(gaussian(p, browLeft, 0.18, 0.12), gaussian(p, browRight, 0.18, 0.12));
+      return new THREE.Vector3(0, 0.032 * w, 0);
+    });
+    install("browDownLeft", p => { const w = gaussian(p, browLeft, 0.19, 0.11); return new THREE.Vector3(0, -0.026 * w, 0); });
+    install("browDownRight", p => { const w = gaussian(p, browRight, 0.19, 0.11); return new THREE.Vector3(0, -0.026 * w, 0); });
+    install("mouthPucker", p => {
+      const w = gaussian(p, centerMouth, 0.34, 0.22);
+      return new THREE.Vector3(-(p.x - centerMouth.x) * 0.10 * w, -(p.y - centerMouth.y) * 0.08 * w, 0.034 * w);
+    });
+    install("mouthFunnel", p => {
+      const w = gaussian(p, centerMouth, 0.34, 0.22);
+      return new THREE.Vector3(-(p.x - centerMouth.x) * 0.08 * w, 0, 0.026 * w);
+    });
+    install("mouthUpperUpLeft", p => { const w = gaussian(p, upperLip, 0.22, 0.12); return new THREE.Vector3(0, 0.020 * w, 0); });
+    install("mouthUpperUpRight", p => { const w = gaussian(p, upperLip, 0.22, 0.12); return new THREE.Vector3(0, 0.020 * w, 0); });
+    install("mouthLowerDownLeft", p => { const w = gaussian(p, lowerLip, 0.22, 0.12); return new THREE.Vector3(0, -0.020 * w, 0); });
+    install("mouthLowerDownRight", p => { const w = gaussian(p, lowerLip, 0.22, 0.12); return new THREE.Vector3(0, -0.020 * w, 0); });
+    geometry.morphAttributes.position.forEach(attribute => { if (attribute) attribute.needsUpdate = true; });
+  }
 
-    // A few tapered-looking front locks create a natural hairline, not a helmet edge.
-    for (let i = 0; i < 7; i++) {
-      const t = i / 6;
-      const x = cx + (t - 0.5) * width * 0.62;
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(x - width * 0.035, max.y - height * 0.06, cz + depth * 0.17),
-        new THREE.Vector3(x, max.y - height * 0.16, cz + depth * 0.26),
-        new THREE.Vector3(x + width * 0.025, max.y - height * 0.23, cz + depth * 0.25)
-      ]);
-      const fringe = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 20, width * 0.0042, 7, false),
-        hairMaterial
-      );
-      fringe.name = "cora-hair-fringe-" + i;
-      fringe.renderOrder = 3;
-      root.add(fringe);
+  function getTexturePixels(texture) {
+    if (!texture || !texture.image) return null;
+    const cached = texturePixelCache.get(texture);
+    if (cached) return cached;
+    const image = texture.image;
+    const width = image.width || image.videoWidth || 0;
+    const height = image.height || image.videoHeight || 0;
+    if (!width || !height) return null;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) return null;
+      context.drawImage(image, 0, 0, width, height);
+      const result = { data: context.getImageData(0, 0, width, height).data, width, height, flipY: !!texture.flipY };
+      texturePixelCache.set(texture, result);
+      return result;
+    } catch (_) {
+      return null;
     }
   }
 
+  function sampleTexturePixel(info, u, v) {
+    if (!info) return null;
+    const uu = Math.max(0, Math.min(0.99999, u));
+    const vv = Math.max(0, Math.min(0.99999, info.flipY ? 1 - v : v));
+    const x = Math.min(info.width - 1, Math.max(0, Math.floor(uu * info.width)));
+    const y = Math.min(info.height - 1, Math.max(0, Math.floor(vv * info.height)));
+    const offset = (y * info.width + x) * 4;
+    if (info.data[offset + 3] < 16) return null;
+    return new THREE.Color().setRGB(info.data[offset] / 255, info.data[offset + 1] / 255, info.data[offset + 2] / 255, THREE.SRGBColorSpace);
+  }
+
+  function faceLandmarkWorld(index) {
+    const attribute = faceSurface.geometry.attributes.position;
+    const point = new THREE.Vector3(attribute.getX(index), attribute.getY(index), attribute.getZ(index));
+    return faceSurface.localToWorld(point);
+  }
+
+  function faceNormalWorld(index) {
+    const attribute = faceSurface.geometry.attributes.normal;
+    const normal = new THREE.Vector3(attribute.getX(index), attribute.getY(index), attribute.getZ(index));
+    normal.applyMatrix3(new THREE.Matrix3().getNormalMatrix(faceSurface.matrixWorld)).normalize();
+    return normal;
+  }
+
+  function sampleFaceSkinColor() {
+    if (!faceSurface) return new THREE.Color(0xc7958b);
+    const material = Array.isArray(faceSurface.material) ? faceSurface.material[0] : faceSurface.material;
+    const info = getTexturePixels(material && material.map);
+    const uv = faceSurface.geometry.attributes.uv;
+    if (!info || !uv) return new THREE.Color(0xc7958b);
+    const indices = [50, 116, 117, 280, 345, 346];
+    const color = new THREE.Color(0, 0, 0);
+    let used = 0;
+    for (const index of indices) {
+      const sample = sampleTexturePixel(info, uv.getX(index), uv.getY(index));
+      if (sample) { color.add(sample); used++; }
+    }
+    return used ? color.multiplyScalar(1 / used) : new THREE.Color(0xc7958b);
+  }
+
+
+  function createHairTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 512;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const base = ctx.createLinearGradient(0, 0, canvas.width, 0);
+    base.addColorStop(0, "rgba(10,6,16,0)");
+    base.addColorStop(0.08, "rgba(13,8,19,0.96)");
+    base.addColorStop(0.30, "rgba(34,18,40,0.99)");
+    base.addColorStop(0.56, "rgba(24,13,32,0.99)");
+    base.addColorStop(0.84, "rgba(13,8,19,0.96)");
+    base.addColorStop(1, "rgba(9,5,14,0)");
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    let seed = 77123;
+    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    for (let i = 0; i < 76; i++) {
+      const x = 14 + random() * 228;
+      const wave = 5 + random() * 11;
+      const phase = random() * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(x, -8);
+      ctx.bezierCurveTo(x + Math.sin(phase) * wave, 150, x + Math.sin(phase + 2.1) * wave, 330, x + Math.sin(phase + 4.2) * wave * 0.55, 520);
+      const highlight = i % 9 === 0;
+      ctx.strokeStyle = highlight ? "rgba(151,101,190,0.58)" : i % 3 === 0 ? "rgba(76,45,91,0.46)" : "rgba(5,4,10,0.52)";
+      ctx.lineWidth = highlight ? 2.2 : 1 + random() * 1.4;
+      ctx.stroke();
+    }
+    for (let i = 0; i < 14; i++) {
+      const x = 28 + random() * 200;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.bezierCurveTo(x - 8, 170, x + 12, 340, x + 3, 512);
+      ctx.strokeStyle = "rgba(185,143,214,0.24)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.needsUpdate = true;
+    return texture;
+  }
+
+  function buildHairCard(name, points, width, material, phase) {
+    const curve = new THREE.CatmullRomCurve3(points);
+    const segments = 30;
+    const positions = new Float32Array((segments + 1) * 2 * 3);
+    const uvs = new Float32Array((segments + 1) * 2 * 2);
+    const indices = [];
+    const center = headGroup ? headGroup.position : new THREE.Vector3();
+    const tangent = new THREE.Vector3();
+    const radial = new THREE.Vector3();
+    const side = new THREE.Vector3();
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const point = curve.getPoint(t);
+      tangent.copy(curve.getTangent(t)).normalize();
+      radial.set(point.x - center.x, 0, point.z - center.z).normalize();
+      side.crossVectors(tangent, radial).normalize();
+      if (side.lengthSq() < 0.01) side.set(1, 0, 0);
+      const taper = 0.18 + 0.82 * Math.pow(Math.sin(Math.PI * t), 0.55);
+      const wave = Math.sin(t * 9 + phase) * width * 0.025;
+      const half = width * taper * 0.5;
+      const left = point.clone().addScaledVector(side, -half + wave);
+      const right = point.clone().addScaledVector(side, half + wave);
+      const offset = i * 6;
+      positions[offset] = left.x; positions[offset + 1] = left.y; positions[offset + 2] = left.z;
+      positions[offset + 3] = right.x; positions[offset + 4] = right.y; positions[offset + 5] = right.z;
+      const uv = i * 4;
+      uvs[uv] = 0; uvs[uv + 1] = t;
+      uvs[uv + 2] = 1; uvs[uv + 3] = t;
+      if (i < segments) {
+        const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const card = new THREE.Mesh(geometry, material);
+    card.name = name;
+    card.frustumCulled = false;
+    card.renderOrder = 1;
+    hairGroup.add(card);
+    return card;
+  }
+
+  function buildHair() {
+    if (!root || !headGroup || !headShell) return;
+    root.updateMatrixWorld(true);
+    const fullBounds = new THREE.Box3().setFromObject(headGroup);
+    const shellBounds = new THREE.Box3().setFromObject(headShell);
+    const min = root.worldToLocal(fullBounds.min.clone());
+    const max = root.worldToLocal(fullBounds.max.clone());
+    const shellMin = root.worldToLocal(shellBounds.min.clone());
+    const shellMax = root.worldToLocal(shellBounds.max.clone());
+    const width = Math.max(0.8, max.x - min.x);
+    const height = Math.max(1.0, max.y - min.y);
+    const depth = Math.max(0.8, max.z - min.z);
+    const skullWidth = Math.max(0.7, shellMax.x - shellMin.x);
+    const skullHeight = Math.max(0.8, shellMax.y - shellMin.y);
+    const skullDepth = Math.max(0.7, shellMax.z - shellMin.z);
+    const cx = (min.x + max.x) * 0.5;
+    const cy = (min.y + max.y) * 0.5;
+    const cz = (min.z + max.z) * 0.5;
+    const skullCx = (shellMin.x + shellMax.x) * 0.5;
+    const skullCz = (shellMin.z + shellMax.z) * 0.5;
+    hairGroup = new THREE.Group();
+    hairGroup.name = "cora-hair-group";
+    root.add(hairGroup);
+
+    hairTexture = createHairTexture();
+    const hairMaterial = new THREE.MeshPhysicalMaterial({
+      map: hairTexture, color: 0xffffff, roughness: 0.72, metalness: 0.01,
+      sheen: 0.44, sheenColor: new THREE.Color(0x80539e), clearcoat: 0.08,
+      clearcoatRoughness: 0.72, side: THREE.DoubleSide, transparent: true,
+      alphaTest: 0.06, depthWrite: false
+    });
+
+    const capGeometry = new THREE.SphereGeometry(1, 72, 48, 0, Math.PI * 2, 0, 1.94);
+    const cap = new THREE.Mesh(capGeometry, hairMaterial);
+    cap.name = "cora-hair-cap";
+    cap.scale.set(skullWidth * 0.60, skullHeight * 0.26, skullDepth * 0.62);
+    cap.position.set(skullCx, shellMax.y - skullHeight * 0.25, skullCz);
+    cap.frustumCulled = false;
+    cap.renderOrder = 1;
+    hairGroup.add(cap);
+
+    const frontZ = max.z - depth * 0.06;
+    let cardIndex = 0;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6;
+        const startX = cx + side * width * (0.18 + 0.045 * t);
+        const midX = cx + side * width * (0.40 + 0.045 * t);
+        const endX = cx + side * width * (0.47 + 0.055 * t);
+        const z0 = frontZ - depth * (0.08 + 0.025 * t);
+        const points = [
+          new THREE.Vector3(startX, max.y - height * (0.035 + 0.02 * t), z0),
+          new THREE.Vector3(midX, cy + height * (0.24 - 0.04 * t), z0 + depth * 0.015),
+          new THREE.Vector3(endX, cy - height * (0.08 + 0.02 * t), z0 - depth * 0.08),
+          new THREE.Vector3(cx + side * width * (0.48 + 0.04 * t), min.y + height * (0.08 + 0.07 * t), z0 - depth * (0.24 + 0.03 * t))
+        ];
+        buildHairCard("cora-hair-card-side-" + cardIndex++, points, width * (0.085 + 0.01 * t), hairMaterial, i * 0.7 + side);
+      }
+    }
+
+    for (let i = 0; i < 6; i++) {
+      const t = i / 5;
+      const x = cx + (t - 0.5) * skullWidth * 0.58;
+      const backZ = shellMin.z + skullDepth * 0.12;
+      const points = [
+        new THREE.Vector3(x, shellMax.y - skullHeight * 0.03, backZ),
+        new THREE.Vector3(x + (t - 0.5) * skullWidth * 0.16, cy + height * 0.12, backZ - skullDepth * 0.06),
+        new THREE.Vector3(x + (t - 0.5) * skullWidth * 0.22, cy - height * 0.25, backZ + skullDepth * 0.02),
+        new THREE.Vector3(x + (t - 0.5) * skullWidth * 0.20, min.y + height * 0.06, backZ + skullDepth * 0.16)
+      ];
+      buildHairCard("cora-hair-card-back-" + i, points, skullWidth * 0.15, hairMaterial, i * 0.55);
+    }
+
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const t = i / 3;
+        const points = [
+          new THREE.Vector3(cx + side * width * 0.015, max.y - height * 0.025, frontZ - depth * 0.08),
+          new THREE.Vector3(cx + side * width * (0.12 + t * 0.04), max.y - height * 0.02, frontZ - depth * 0.04),
+          new THREE.Vector3(cx + side * width * (0.27 + t * 0.05), cy + height * 0.28, frontZ - depth * 0.12),
+          new THREE.Vector3(cx + side * width * (0.40 + t * 0.05), cy + height * 0.08, frontZ - depth * 0.20)
+        ];
+        buildHairCard("cora-hair-card-crown-" + cardIndex++, points, width * 0.055, hairMaterial, i + side * 0.4);
+      }
+    }
+
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 2; i++) {
+        const t = i / 1;
+        const points = [
+          new THREE.Vector3(cx + side * width * (0.25 + 0.03 * t), cy + height * 0.34, frontZ + depth * 0.015),
+          new THREE.Vector3(cx + side * width * (0.37 + 0.02 * t), cy + height * 0.18, frontZ + depth * 0.02),
+          new THREE.Vector3(cx + side * width * (0.44 + 0.02 * t), cy - height * 0.12, frontZ - depth * 0.015),
+          new THREE.Vector3(cx + side * width * (0.48 + 0.02 * t), min.y + height * 0.20, frontZ - depth * 0.12)
+        ];
+        buildHairCard("cora-hair-card-face-frame-" + cardIndex++, points, width * 0.042, hairMaterial, i * 1.1 + side);
+      }
+    }
+  }
+
+  function buildEyes() {
+    eyeParts = [];
+    if (!faceSurface || !root) return;
+    root.updateMatrixWorld(true);
+
+    function createEye(side, cornerA, cornerB, upperIndex, lowerIndex) {
+      const pA = faceLandmarkWorld(cornerA);
+      const pB = faceLandmarkWorld(cornerB);
+      const pUpper = faceLandmarkWorld(upperIndex);
+      const pLower = faceLandmarkWorld(lowerIndex);
+      const centerWorld = pA.clone().add(pB).add(pUpper).add(pLower).multiplyScalar(0.25);
+      const eyeWidth = pA.distanceTo(pB);
+      const eyeHeight = Math.max(pUpper.distanceTo(pLower), eyeWidth * 0.18);
+      const normalWorld = faceNormalWorld(cornerA).add(faceNormalWorld(cornerB)).add(faceNormalWorld(upperIndex)).add(faceNormalWorld(lowerIndex)).normalize();
+      if (normalWorld.z < 0) normalWorld.negate();
+      const centerRoot = root.worldToLocal(centerWorld.clone());
+      const normalRoot = root.worldToLocal(centerWorld.clone().add(normalWorld)).sub(centerRoot).normalize();
+
+      const eyeGroup = new THREE.Group();
+      eyeGroup.name = "cora-eye-" + side + "-group";
+      eyeGroup.position.copy(centerRoot).addScaledVector(normalRoot, -eyeWidth * 0.055);
+      eyeGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normalRoot);
+      root.add(eyeGroup);
+
+      const sclera = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 36, 28),
+        new THREE.MeshStandardMaterial({ color: 0xf2e8df, roughness: 0.30, metalness: 0, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+      );
+      sclera.name = "cora-eye-sclera-" + side;
+      sclera.scale.set(eyeWidth * 0.52, eyeHeight * 0.70, eyeWidth * 0.23);
+      sclera.renderOrder = 3;
+      eyeGroup.add(sclera);
+
+      const irisGroup = new THREE.Group();
+      irisGroup.name = "cora-iris-group-" + side;
+      irisGroup.position.set(0, 0, eyeWidth * 0.17);
+      const iris = new THREE.Mesh(
+        new THREE.CircleGeometry(eyeWidth * 0.17, 36),
+        new THREE.MeshStandardMaterial({ color: 0x68452e, roughness: 0.34, metalness: 0.02, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+      );
+      iris.name = "cora-iris-" + side;
+      iris.renderOrder = 4;
+      irisGroup.add(iris);
+
+      const pupil = new THREE.Mesh(
+        new THREE.CircleGeometry(eyeWidth * 0.075, 28),
+        new THREE.MeshBasicMaterial({ color: 0x100b09, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+      );
+      pupil.name = "cora-pupil-" + side;
+      pupil.position.z = eyeWidth * 0.004;
+      pupil.renderOrder = 5;
+      irisGroup.add(pupil);
+
+      const highlight = new THREE.Mesh(
+        new THREE.CircleGeometry(eyeWidth * 0.026, 18),
+        new THREE.MeshBasicMaterial({ color: 0xfff9ee, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+      );
+      highlight.name = "cora-eye-highlight-" + side;
+      highlight.position.set(-eyeWidth * 0.045, eyeWidth * 0.045, eyeWidth * 0.007);
+      highlight.renderOrder = 6;
+      irisGroup.add(highlight);
+      eyeGroup.add(irisGroup);
+
+      eyeParts.push({
+        side, group: eyeGroup, sclera, irisGroup, eyeWidth, eyeHeight,
+        baseScleraScale: sclera.scale.clone(), baseIrisScale: irisGroup.scale.clone()
+      });
+      return irisGroup;
+    }
+
+    leftEyeGroup = createEye("left", 33, 133, 159, 145);
+    rightEyeGroup = createEye("right", 362, 263, 386, 374);
+    leftEyeBase = leftEyeGroup ? leftEyeGroup.rotation.clone() : null;
+    rightEyeBase = rightEyeGroup ? rightEyeGroup.rotation.clone() : null;
+  }
+
+  function buildMouth() {
+    if (!faceSurface || !root) return;
+    root.updateMatrixWorld(true);
+    const upper = faceLandmarkWorld(13);
+    const lower = faceLandmarkWorld(14);
+    const left = faceLandmarkWorld(61);
+    const right = faceLandmarkWorld(291);
+    const centerWorld = upper.clone().add(lower).add(left).add(right).multiplyScalar(0.25);
+    const normalWorld = faceNormalWorld(13).add(faceNormalWorld(14)).add(faceNormalWorld(61)).add(faceNormalWorld(291)).normalize();
+    if (normalWorld.z < 0) normalWorld.negate();
+    const centerRoot = root.worldToLocal(centerWorld.clone());
+    const normalRoot = root.worldToLocal(centerWorld.clone().add(normalWorld)).sub(centerRoot).normalize();
+    const width = left.distanceTo(right);
+    mouthHeight = Math.max(upper.distanceTo(lower), width * 0.10);
+
+    const mouthGroup = new THREE.Group();
+    mouthGroup.name = "cora-mouth-group";
+    mouthGroup.position.copy(centerRoot);
+    mouthGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normalRoot);
+    root.add(mouthGroup);
+
+    mouthCavity = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 32, 24),
+      new THREE.MeshBasicMaterial({ color: 0x26090f, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+    );
+    mouthCavity.name = "cora-mouth-cavity";
+    mouthCavity.scale.set(width * 0.50, mouthHeight * 0.78, width * 0.12);
+    mouthCavity.position.z = -width * 0.10;
+    mouthCavity.renderOrder = 3;
+    mouthGroup.add(mouthCavity);
+    mouthCavityBaseY = mouthCavity.scale.y;
+
+    const skinColor = sampleFaceSkinColor();
+    mouthSeal = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 32, 20),
+      new THREE.MeshBasicMaterial({ color: skinColor, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+    );
+    mouthSeal.name = "cora-mouth-seal";
+    mouthSeal.scale.set(width * 0.49, mouthHeight * 0.30, width * 0.055);
+    mouthSeal.position.z = -width * 0.055;
+    mouthSeal.renderOrder = 4;
+    mouthGroup.add(mouthSeal);
+
+    const lipPoints = [61, 13, 291].map(index => mouthGroup.worldToLocal(faceLandmarkWorld(index)));
+    const lipCurve = new THREE.CatmullRomCurve3(lipPoints);
+    mouthLine = new THREE.Mesh(
+      new THREE.TubeGeometry(lipCurve, 28, Math.max(0.0025, width * 0.006), 7, false),
+      new THREE.MeshBasicMaterial({ color: 0x8b4e59, transparent: true, opacity: 0.86, depthWrite: false, depthTest: false })
+    );
+    mouthLine.name = "cora-mouth-line";
+    mouthLine.renderOrder = 5;
+    mouthGroup.add(mouthLine);
+
+    teethMesh = new THREE.Group();
+    teethMesh.name = "cora-teeth-group";
+    upperTeeth = new THREE.Group();
+    upperTeeth.name = "cora-upper-teeth";
+    lowerTeeth = new THREE.Group();
+    lowerTeeth.name = "cora-lower-teeth";
+    const toothGeometry = new THREE.SphereGeometry(1, 18, 12);
+    const toothMaterial = new THREE.MeshStandardMaterial({ color: 0xf2eee3, roughness: 0.26, metalness: 0 });
+    for (let i = 0; i < 8; i++) {
+      const x = (i - 3.5) * width * 0.075;
+      const scaleX = width * (i === 0 || i === 7 ? 0.030 : 0.036);
+      const upperTooth = new THREE.Mesh(toothGeometry, toothMaterial);
+      upperTooth.name = "cora-tooth-upper-" + i;
+      upperTooth.scale.set(scaleX, mouthHeight * 0.22, width * 0.018);
+      upperTooth.position.set(x, mouthHeight * 0.15, -width * 0.025);
+      upperTooth.renderOrder = 4;
+      upperTeeth.add(upperTooth);
+
+      const lowerTooth = new THREE.Mesh(toothGeometry, toothMaterial);
+      lowerTooth.name = "cora-tooth-lower-" + i;
+      lowerTooth.scale.set(scaleX, mouthHeight * 0.18, width * 0.016);
+      lowerTooth.position.set(x, -mouthHeight * 0.15, -width * 0.020);
+      lowerTooth.renderOrder = 4;
+      lowerTeeth.add(lowerTooth);
+    }
+    teethMesh.add(upperTeeth, lowerTeeth);
+    mouthGroup.add(teethMesh);
+    lowerTeethBaseY = lowerTeeth.position.y;
+
+    tongue = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 24, 16),
+      new THREE.MeshStandardMaterial({ color: 0x9d4655, roughness: 0.52, metalness: 0 })
+    );
+    tongue.name = "cora-tongue";
+    tongue.scale.set(width * 0.20, mouthHeight * 0.10, width * 0.035);
+    tongue.position.set(0, -mouthHeight * 0.25, -width * 0.015);
+    tongue.renderOrder = 3;
+    mouthGroup.add(tongue);
+
+    mouthCavity.visible = false;
+    teethMesh.visible = false;
+    tongue.visible = false;
+    mouthSeal.visible = true;
+    mouthLine.visible = true;
+  }
   function buildEyes() {
     for (const side of ["Left", "Right"]) {
       const eyeMesh = root.getObjectByName(side === "Left" ? "mesh_0" : "mesh_1");
@@ -342,6 +805,9 @@
     const position = geometry.attributes.position;
     const normal = geometry.attributes.normal;
     const index = geometry.index;
+    const uvAttribute = geometry.attributes.uv;
+    const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const textureInfo = uvAttribute && material && material.map ? getTexturePixels(material.map) : null;
     const triangleCount = index ? Math.floor(index.count / 3) : Math.floor(position.count / 3);
     const cumulative = new Float32Array(triangleCount);
     const triangleIndices = new Uint32Array(triangleCount * 3);
@@ -397,14 +863,19 @@
       va.fromBufferAttribute(position, a); vb.fromBufferAttribute(position, b); vc.fromBufferAttribute(position, c);
       p.copy(va).multiplyScalar(wa).addScaledVector(vb, wb).addScaledVector(vc, wc);
       let color;
-      if (mode === "eye") color = eye.clone();
-      else if (mode === "teeth") color = teeth.clone();
-      else if (mode === "hair") color = hair.clone();
-      else if (mode === "iris") color = irisColor.clone();
-      else if (mode === "pupil") color = pupilColor.clone();
-      else if (mode === "highlight") color = highlightColor.clone();
-      else if (mode === "lip") color = lipColor.clone();
-      else {
+      if (textureInfo && uvAttribute && (mode === "skin" || mode === "hair" || mode === "lip")) {
+        const u = uvAttribute.getX(a) * wa + uvAttribute.getX(b) * wb + uvAttribute.getX(c) * wc;
+        const v = uvAttribute.getY(a) * wa + uvAttribute.getY(b) * wb + uvAttribute.getY(c) * wc;
+        color = sampleTexturePixel(textureInfo, u, v) || null;
+      }
+      if (!color && mode === "eye") color = eye.clone();
+      else if (!color && mode === "teeth") color = teeth.clone();
+      else if (!color && mode === "hair") color = hair.clone();
+      else if (!color && mode === "iris") color = irisColor.clone();
+      else if (!color && mode === "pupil") color = pupilColor.clone();
+      else if (!color && mode === "highlight") color = highlightColor.clone();
+      else if (!color && mode === "lip") color = lipColor.clone();
+      else if (!color) {
         color = skin.clone();
         const x = Math.abs(p.x), y = p.y, z = p.z;
         const cheekAmount = Math.exp(-Math.pow((x - 0.48) / 0.18, 2)) * Math.exp(-Math.pow((y + 0.18) / 0.25, 2));
@@ -457,21 +928,21 @@
     const compact = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth || 999, window.innerHeight || 999) < 900;
     const allMeshes = [];
     root.traverse(node => { if (node.isMesh) allMeshes.push(node); });
-    const headNode = root.getObjectByName("mesh_2");
-    const headMeshes = new Set();
-    if (headNode) headNode.traverse(node => { if (node.isMesh) headMeshes.add(node); });
     for (const mesh of allMeshes) {
       let mode, count = 0;
-      if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = compact ? 180 : 420; }
-      else if (mesh.name === "mesh_3") { mode = "teeth"; count = compact ? 80 : 180; }
-      else if (mesh.name.indexOf("cora-iris-") === 0) { mode = "iris"; count = 100; }
-      else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 70; }
-      else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 24; }
-      else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 140; }
-      else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 100; }
-      else if (mesh.name === "cora-hair-cap") { mode = "hair"; count = compact ? 420 : 900; }
-      else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = 0; }
-      else if (headMeshes.has(mesh)) { mode = "skin"; count = compact ? 3200 : 9000; }
+      if (mesh === faceSurface) { mode = "skin"; count = compact ? 2600 : 3500; }
+      else if (mesh === headShell) { mode = "skin"; count = compact ? 900 : 1100; }
+      else if (mesh.name === "cora-hair-cap") { mode = "hair"; count = compact ? 300 : 400; }
+      else if (mesh.name.indexOf("cora-hair-card-") === 0) { mode = "hair"; count = compact ? 18 : 20; }
+      else if (mesh.name.indexOf("cora-eye-sclera-") === 0) { mode = "eye"; count = 36; }
+      else if (mesh.name.indexOf("cora-iris-") === 0 && mesh.name.indexOf("group") < 0) { mode = "iris"; count = 52; }
+      else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 24; }
+      else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 8; }
+      else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 90; }
+      else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 70; }
+      else if (mesh.name === "cora-mouth-cavity") { mode = "lip"; count = 70; }
+      else if (mesh.name.indexOf("cora-tooth-") === 0) { mode = "teeth"; count = 8; }
+      else if (mesh.name === "cora-tongue") { mode = "lip"; count = 28; }
       if (count > 0) createSurfaceParticles(mesh, count, mode);
     }
   }
@@ -568,7 +1039,7 @@
     rimLight.position.set(0.5, 2.3, -3.2);
     scene.add(rimLight);
 
-    camera = new THREE.PerspectiveCamera(37, 1, 0.1, 30);
+    camera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
     camera.position.set(0, 0.05, 3.9);
     camera.lookAt(0, 0.05, 0);
 
@@ -587,15 +1058,35 @@
     return new Promise((resolve, reject) => {
       loader.load(MODEL_URL, gltf => {
         root = gltf.scene;
+        faceMeshes = [];
+        morphMaps = [];
+        sourceMeshes = [];
+        particleGroups = [];
+        particleCount = 0;
+        sceneNodes = [];
+        meshInfo = [];
+        try {
+          prepareReferenceFace(root);
+        } catch (error) {
+          reject(error);
+          return;
+        }
+
         const bounds = new THREE.Box3().setFromObject(root);
         const center = bounds.getCenter(new THREE.Vector3());
         const size = bounds.getSize(new THREE.Vector3());
         root.position.sub(center);
+        root.updateMatrixWorld(true);
+
         root.traverse(node => {
           if (node.name) sceneNodes.push(node.name);
           if (!node.isMesh) return;
-          meshInfo.push({ name: node.name, material: (Array.isArray(node.material) ? node.material : [node.material]).map(m => m && m.name).filter(Boolean) });
-          if (node.morphTargetDictionary && node.morphTargetInfluences) {
+          meshInfo.push({
+            name: node.name,
+            material: (Array.isArray(node.material) ? node.material : [node.material]).map(m => m && m.name).filter(Boolean),
+            vertices: node.geometry && node.geometry.attributes.position ? node.geometry.attributes.position.count : 0
+          });
+          if (node === faceSurface && node.morphTargetDictionary && node.morphTargetInfluences) {
             faceMeshes.push(node);
             morphMaps.push({ mesh: node, keys: Object.keys(node.morphTargetDictionary) });
             node.morphTargetInfluences.fill(0);
@@ -605,20 +1096,21 @@
           const tunedMaterials = materials.map(material => {
             if (!material) return material;
             const tuned = material.clone();
-            if ("roughness" in tuned) tuned.roughness = node.name === "mesh_0" || node.name === "mesh_1" ? 0.32 : 0.66;
+            if ("roughness" in tuned) tuned.roughness = node === faceSurface ? 0.84 : 0.78;
             if ("metalness" in tuned) tuned.metalness = 0;
-            if ("envMapIntensity" in tuned) tuned.envMapIntensity = 0.82;
-            if (tuned.color) {
-              if (node.name === "mesh_0" || node.name === "mesh_1") tuned.color.multiply(new THREE.Color(0xfff4ec));
-              else if (node.name === "mesh_2") tuned.color.multiply(new THREE.Color(0xffe0cf));
-              else if (node.name === "mesh_3") tuned.color.multiply(new THREE.Color(0xffe9ce));
+            if ("envMapIntensity" in tuned) tuned.envMapIntensity = 0.74;
+            if (node === headShell && tuned.color) tuned.color.setHex(0xc7958b);
+            if (node === faceSurface) {
+              tuned.side = THREE.DoubleSide;
+              tuned.transparent = true;
+              tuned.depthWrite = false;
+              tuned.opacity = 1;
+            } else {
+              tuned.side = THREE.DoubleSide;
+              tuned.transparent = false;
+              tuned.opacity = 1;
+              tuned.depthWrite = true;
             }
-            // Keep the actual FaceCap head opaque. The particle layer is an accent,
-            // not a substitute for the facial surface; 8% opacity made the face vanish.
-            const isHead = node.name === "mesh_2";
-            tuned.transparent = !isHead;
-            tuned.opacity = isHead ? 1 : node.name === "mesh_0" || node.name === "mesh_1" ? 0.88 : node.name === "mesh_3" ? 0.62 : node.name.indexOf("cora-iris-") === 0 || node.name.indexOf("cora-pupil-") === 0 || node.name.indexOf("cora-eye-highlight-") === 0 ? 0.9 : node.name === "cora-mouth-seal" || node.name === "cora-mouth-line" ? 0.96 : 0.08;
-            tuned.depthWrite = true;
             tuned.depthTest = true;
             tuned.needsUpdate = true;
             return tuned;
@@ -626,22 +1118,25 @@
           node.material = Array.isArray(node.material) ? tunedMaterials : tunedMaterials[0];
         });
         if (!faceMeshes.length) {
-          reject(new Error("FaceCap model loaded without facial morph targets."));
+          reject(new Error("Reference-derived female face loaded without facial morph targets."));
           return;
         }
         scene.add(root);
+        root.updateMatrixWorld(true);
         buildEyes();
         buildHair();
         buildMouth();
         buildParticleRig();
-        const distance = Math.max(size.y * 1.82, size.z * 1.70, 3.9);
-        camera.position.set(0, size.y * 0.015, distance);
+
+        const distance = Math.max(size.y * 2.25, size.z * 2.0, 4.7);
+        camera.fov = 34;
+        camera.position.set(0, size.y * 0.025, distance);
         camera.lookAt(0, 0, 0);
         camera.near = 0.05;
         camera.far = 30;
         camera.updateProjectionMatrix();
         modelReady = true;
-        canvas.dataset.renderer = "threejs-facecap-particles";
+        canvas.dataset.renderer = "threejs-reference-female-particles";
         canvas.dataset.ready = "1";
         canvas.setAttribute("aria-label", "چهره سه‌بعدی زنده Cora");
         applyEmotion();
@@ -710,33 +1205,38 @@
   function updateMorphs() {
     if (!modelReady) return;
     const open = Math.max(mouthSmooth, voiceSmooth * 0.88);
-    setMorph("jawOpen", open < 0.12 ? -1.0 : open);
-    setMorph("mouthFunnel", viseme === "round" ? Math.max(0.35, open * 0.55) : 0);
-    setMorph("mouthPucker", viseme === "pucker" ? Math.max(0.32, open * 0.5) : 0);
-    setMorph("mouthClose", open < 0.12 ? 1.0 : 0);
-    setMorph("mouthPress_L", open < 0.12 ? 1.0 : 0);
-    setMorph("mouthPress_R", open < 0.12 ? 1.0 : 0);
-    setMorph("mouthRollLower", open < 0.12 ? 0.18 : 0);
-    if (mouthSeal) mouthSeal.visible = open < 0.16;
-    if (mouthLine) mouthLine.visible = open < 0.16;
+    setMorph("jawOpen", open);
+    setMorph("mouthFunnel", viseme === "round" ? Math.max(0.25, open * 0.50) : 0);
+    setMorph("mouthPucker", viseme === "pucker" ? Math.max(0.25, open * 0.45) : 0);
+    setMorph("mouthClose", open < 0.12 ? 0.18 : 0);
+    setMorph("eyeBlinkLeft", blink);
+    setMorph("eyeBlinkRight", blink);
+    setMorph("mouthSmileLeft", emotion === "joy" ? 0.42 : 0);
+    setMorph("mouthSmileRight", emotion === "joy" ? 0.42 : 0);
+    setMorph("mouthFrownLeft", emotion === "sad" || emotion === "empathy" ? 0.30 : 0);
+    setMorph("mouthFrownRight", emotion === "sad" || emotion === "empathy" ? 0.30 : 0);
+    setMorph("browInnerUp", emotion === "surprise" || emotion === "empathy" ? 0.34 : 0);
+    setMorph("browDownLeft", emotion === "anger" ? 0.30 : 0);
+    setMorph("browDownRight", emotion === "anger" ? 0.30 : 0);
+
+    if (mouthSeal) mouthSeal.visible = open < 0.14;
+    if (mouthLine) mouthLine.visible = open < 0.14;
+    if (mouthCavity) {
+      mouthCavity.visible = open >= 0.10;
+      mouthCavity.scale.y = mouthCavityBaseY * (0.25 + open * 1.35);
+    }
     if (teethMesh) teethMesh.visible = open >= 0.16;
-    setMorph("eyeBlink_L", blink);
-    setMorph("eyeBlink_R", blink);
-    setMorph("eyeLookOut_L", Math.max(0, gazeX) * 0.32);
-    setMorph("eyeLookIn_L", Math.max(0, -gazeX) * 0.32);
-    setMorph("eyeLookIn_R", Math.max(0, gazeX) * 0.32);
-    setMorph("eyeLookOut_R", Math.max(0, -gazeX) * 0.32);
-    setMorph("eyeLookUp_L", Math.max(0, -gazeY) * 0.25);
-    setMorph("eyeLookUp_R", Math.max(0, -gazeY) * 0.25);
-    setMorph("eyeLookDown_L", Math.max(0, gazeY) * 0.25);
-    setMorph("eyeLookDown_R", Math.max(0, gazeY) * 0.25);
-    setMorph("mouthSmile_L", emotion === "joy" ? 0.32 : 0);
-    setMorph("mouthSmile_R", emotion === "joy" ? 0.32 : 0);
-    setMorph("mouthFrown_L", emotion === "sad" || emotion === "empathy" ? 0.18 : 0);
-    setMorph("mouthFrown_R", emotion === "sad" || emotion === "empathy" ? 0.18 : 0);
-    setMorph("browInnerUp", emotion === "surprise" || emotion === "empathy" ? 0.24 : 0);
-    setMorph("browDown_L", emotion === "anger" ? 0.2 : 0);
-    setMorph("browDown_R", emotion === "anger" ? 0.2 : 0);
+    if (upperTeeth) upperTeeth.visible = open >= 0.16;
+    if (lowerTeeth) {
+      lowerTeeth.visible = open >= 0.16;
+      lowerTeeth.position.y = lowerTeethBaseY - open * mouthHeight * 0.58;
+    }
+    if (tongue) tongue.visible = open >= 0.30;
+
+    for (const eye of eyeParts) {
+      eye.sclera.scale.y = eye.baseScleraScale.y * (1 - blink * 0.90);
+      eye.irisGroup.scale.y = eye.baseIrisScale.y * (1 - blink * 0.96);
+    }
   }
 
   function draw(now) {
@@ -882,6 +1382,9 @@
     if (modelReady) updateMorphs();
   }
   function getDebugInfo() {
+    const jawKey = faceSurface && faceSurface.morphTargetDictionary ? Object.keys(faceSurface.morphTargetDictionary).find(k => normalizedMorph(k) === "jawopen") : null;
+    const closeKey = faceSurface && faceSurface.morphTargetDictionary ? Object.keys(faceSurface.morphTargetDictionary).find(k => normalizedMorph(k) === "mouthclose") : null;
+    const faceMaterial = faceSurface ? (Array.isArray(faceSurface.material) ? faceSurface.material[0] : faceSurface.material) : null;
     return {
       ready: modelReady,
       renderer: canvas ? canvas.dataset.renderer : "unmounted",
@@ -892,16 +1395,20 @@
       nodes: sceneNodes.slice(),
       meshes: meshInfo.slice(),
       jawOpen: Math.max(mouthSmooth, voiceSmooth * 0.88),
-      jawOpenInfluence: morphMaps[0] ? morphMaps[0].mesh.morphTargetInfluences[morphMaps[0].mesh.morphTargetDictionary[Object.keys(morphMaps[0].mesh.morphTargetDictionary).find(k => normalizedMorph(k) === "jawopen")]] : null,
-      mouthCloseInfluence: morphMaps[0] ? morphMaps[0].mesh.morphTargetInfluences[morphMaps[0].mesh.morphTargetDictionary[Object.keys(morphMaps[0].mesh.morphTargetDictionary).find(k => normalizedMorph(k) === "mouthclose")]] : null,
+      jawOpenInfluence: jawKey && faceSurface ? faceSurface.morphTargetInfluences[faceSurface.morphTargetDictionary[jawKey]] : null,
+      mouthCloseInfluence: closeKey && faceSurface ? faceSurface.morphTargetInfluences[faceSurface.morphTargetDictionary[closeKey]] : null,
       mouthSealVisible: !!(mouthSeal && mouthSeal.visible),
       mouthLineVisible: !!(mouthLine && mouthLine.visible),
+      mouthCavityVisible: !!(mouthCavity && mouthCavity.visible),
       teethVisible: !!(teethMesh && teethMesh.visible),
       mouthSealWorld: mouthSeal ? mouthSeal.getWorldPosition(new THREE.Vector3()).toArray() : null,
       teethBounds: teethMesh ? (() => { const b = new THREE.Box3().setFromObject(teethMesh); return { min: b.min.toArray(), max: b.max.toArray(), center: b.getCenter(new THREE.Vector3()).toArray() }; })() : null,
-      headBounds: root ? (() => { const h = root.getObjectByName("mesh_2"); if (!h) return null; const b = new THREE.Box3().setFromObject(h); return { min: b.min.toArray(), max: b.max.toArray(), center: b.getCenter(new THREE.Vector3()).toArray() }; })() : null,
-      eyeCenters: root ? ["grp_eyeLeft", "grp_eyeRight"].map(n => { const e = root.getObjectByName(n); return e ? { name: n, position: e.getWorldPosition(new THREE.Vector3()).toArray(), scale: e.getWorldScale(new THREE.Vector3()).toArray() } : null; }) : [] ,
-      hairMeshes: root ? root.children.filter(node => node.name && node.name.indexOf("cora-hair-") === 0).map(node => node.name) : [],
+      headBounds: headGroup ? (() => { const b = new THREE.Box3().setFromObject(headGroup); return { min: b.min.toArray(), max: b.max.toArray(), center: b.getCenter(new THREE.Vector3()).toArray() }; })() : null,
+      faceMeshName: faceSurface ? faceSurface.name : null,
+      textureMapped: !!(faceMaterial && faceMaterial.map),
+      headShellVertices: headShell && headShell.geometry.attributes.position ? headShell.geometry.attributes.position.count : 0,
+      eyeCenters: eyeParts.map(eye => ({ side: eye.side, position: eye.group.getWorldPosition(new THREE.Vector3()).toArray(), iris: eye.irisGroup.getWorldPosition(new THREE.Vector3()).toArray() })),
+      hairMeshes: hairGroup ? hairGroup.children.map(node => node.name) : [],
       error: errorText
     };
   }
