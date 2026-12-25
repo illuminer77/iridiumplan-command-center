@@ -478,32 +478,32 @@
 
       const eyeGroup = new THREE.Group();
       eyeGroup.name = "cora-eye-" + side + "-group";
-      eyeGroup.position.copy(centerRoot).addScaledVector(normalRoot, -eyeWidth * 0.14);
+      eyeGroup.position.copy(centerRoot).addScaledVector(normalRoot, -eyeWidth * 0.12);
       eyeGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normalRoot);
       root.add(eyeGroup);
 
       const sclera = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 36, 28),
-        new THREE.MeshStandardMaterial({ color: 0xf2e8df, roughness: 0.30, metalness: 0, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+        new THREE.CircleGeometry(1, 48),
+        new THREE.MeshBasicMaterial({ color: 0xe7dcd1, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       sclera.name = "cora-eye-sclera-" + side;
-      sclera.scale.set(eyeWidth * 0.43, eyeHeight * 0.54, eyeWidth * 0.15);
+      sclera.scale.set(eyeWidth * 0.48, eyeHeight * 0.58, 1);
       sclera.renderOrder = 2;
       eyeGroup.add(sclera);
 
       const irisGroup = new THREE.Group();
       irisGroup.name = "cora-iris-group-" + side;
-      irisGroup.position.set(0, 0, eyeWidth * 0.11);
+      irisGroup.position.set(0, 0, eyeWidth * 0.045);
       const iris = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.13, 36),
-        new THREE.MeshStandardMaterial({ color: 0x68452e, roughness: 0.34, metalness: 0.02, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+        new THREE.CircleGeometry(eyeWidth * 0.17, 36),
+        new THREE.MeshBasicMaterial({ color: 0x68452e, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       iris.name = "cora-iris-" + side;
       iris.renderOrder = 3;
       irisGroup.add(iris);
 
       const pupil = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.058, 28),
+        new THREE.CircleGeometry(eyeWidth * 0.078, 28),
         new THREE.MeshBasicMaterial({ color: 0x100b09, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       pupil.name = "cora-pupil-" + side;
