@@ -351,6 +351,10 @@
     const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
     const pixels = imageData.data;
     const w = canvas.width, h = canvas.height;
+    const faceProfile = [
+      [0.12, 0.015], [0.16, 0.14], [0.22, 0.24], [0.32, 0.30],
+      [0.45, 0.32], [0.58, 0.31], [0.70, 0.26], [0.80, 0.16], [0.86, 0.025]
+    ];
 
     for (let y = 0; y < h; y++) {
       const ny = y / h;
@@ -360,10 +364,6 @@
         const r = pixels[offset], g = pixels[offset + 1], b = pixels[offset + 2];
         const brightness = (r + g + b) / 3;
         const purpleBias = (r + b) * 0.5 - g;
-        const faceProfile = [
-          [0.12, 0.015], [0.16, 0.14], [0.22, 0.24], [0.32, 0.30],
-          [0.45, 0.32], [0.58, 0.31], [0.70, 0.26], [0.80, 0.16], [0.86, 0.025]
-        ];
         let halfFace = 0;
         for (let p = 0; p < faceProfile.length - 1; p++) {
           const a = faceProfile[p], b = faceProfile[p + 1];
