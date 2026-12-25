@@ -130,8 +130,8 @@
     const capGeometry = new THREE.SphereGeometry(1, 72, 48, 0, Math.PI * 2, 0, 1.62);
     const cap = new THREE.Mesh(capGeometry, hairMaterial);
     cap.name = "cora-hair-cap";
-    cap.scale.set(width * 0.56, height * 0.34, depth * 0.66);
-    cap.position.set(cx, max.y - height * 0.13, cz - depth * 0.10);
+    cap.scale.set(width * 0.53, height * 0.24, depth * 0.61);
+    cap.position.set(cx, max.y - height * 0.24, cz - depth * 0.08);
     cap.renderOrder = 1;
     root.add(cap);
 
@@ -148,7 +148,7 @@
           new THREE.Vector3(side * width * (0.43 + t * 0.05) + cx, min.y + height * (0.22 - t * 0.05), cz - depth * 0.03)
         ]);
         const strand = new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 28, width * (0.009 + (i % 3) * 0.0015), 8, false),
+          new THREE.TubeGeometry(curve, 32, width * (0.0032 + (i % 3) * 0.0007), 7, false),
           i % 3 === 0 ? hairMaterial : strandMaterial
         );
         strand.name = "cora-hair-side-" + (side < 0 ? "left-" : "right-") + i;
@@ -168,7 +168,7 @@
         new THREE.Vector3(cx - side * width * 0.20, max.y - height * 0.11, cz + depth * 0.18)
       ]);
       const strand = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 24, width * 0.0065, 7, false),
+        new THREE.TubeGeometry(curve, 28, width * 0.0024, 6, false),
         strandMaterial
       );
       strand.name = "cora-hair-crown-" + i;
@@ -186,7 +186,7 @@
         new THREE.Vector3(x + width * 0.025, max.y - height * 0.23, cz + depth * 0.25)
       ]);
       const fringe = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 16, width * 0.012, 8, false),
+        new THREE.TubeGeometry(curve, 20, width * 0.0042, 7, false),
         hairMaterial
       );
       fringe.name = "cora-hair-fringe-" + i;
@@ -457,6 +457,9 @@
     const compact = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth || 999, window.innerHeight || 999) < 900;
     const allMeshes = [];
     root.traverse(node => { if (node.isMesh) allMeshes.push(node); });
+    const headNode = root.getObjectByName("mesh_2");
+    const headMeshes = new Set();
+    if (headNode) headNode.traverse(node => { if (node.isMesh) headMeshes.add(node); });
     for (const mesh of allMeshes) {
       let mode, count = 0;
       if (mesh.name === "mesh_0" || mesh.name === "mesh_1") { mode = "eye"; count = compact ? 180 : 420; }
@@ -468,6 +471,7 @@
       else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 100; }
       else if (mesh.name === "cora-hair-cap") { mode = "hair"; count = compact ? 420 : 900; }
       else if (mesh.name.indexOf("cora-hair") === 0) { mode = "hair"; count = 0; }
+      else if (headMeshes.has(mesh)) { mode = "skin"; count = compact ? 3200 : 9000; }
       if (count > 0) createSurfaceParticles(mesh, count, mode);
     }
   }
