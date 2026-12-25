@@ -135,11 +135,12 @@
       eyeGroup.scale.multiplyScalar(0.62);
       eyeGroup.updateWorldMatrix(true, false);
       eyeMesh.updateWorldMatrix(true, false);
-      eyeGroup.updateWorldMatrix(true, false);
       const bounds = new THREE.Box3().setFromObject(eyeMesh);
       const centerWorld = bounds.getCenter(new THREE.Vector3());
       const sizeWorld = bounds.getSize(new THREE.Vector3());
-      const radius = Math.max(sizeWorld.x, sizeWorld.y) * 0.5;
+      const radiusWorld = Math.max(sizeWorld.x, sizeWorld.y) * 0.5;
+      const groupScale = eyeGroup.getWorldScale(new THREE.Vector3());
+      const localRadius = radiusWorld / Math.max(0.0001, Math.min(groupScale.x, groupScale.y));
       const frontWorld = bounds.max.z;
       const eyeMaterials = Array.isArray(eyeMesh.material) ? eyeMesh.material : [eyeMesh.material];
       for (const material of eyeMaterials) { if (material) { material.depthTest = false; material.depthWrite = false; material.opacity = 0.98; material.needsUpdate = true; } }
@@ -147,33 +148,30 @@
       const toGroup = point => eyeGroup.worldToLocal(point.clone());
 
       const iris = new THREE.Mesh(
-        new THREE.SphereGeometry(radius * 0.36, 24, 16),
-        new THREE.MeshStandardMaterial({ color: 0x604332, roughness: 0.42, metalness: 0.02, transparent: true, opacity: 0.9, depthWrite: false })
+        new THREE.SphereGeometry(localRadius * 0.40, 24, 16),
+        new THREE.MeshStandardMaterial({ color: 0x604332, roughness: 0.42, metalness: 0.02, transparent: true, opacity: 0.98, depthWrite: false, depthTest: false })
       );
       iris.name = "cora-iris-" + side.toLowerCase();
       iris.renderOrder = 4;
-      iris.material.depthTest = false;
-      iris.position.copy(toGroup(new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld - radius * 0.13)));
+      iris.position.copy(toGroup(new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld + radiusWorld * 0.01)));
       eyeGroup.add(iris);
 
       const pupil = new THREE.Mesh(
-        new THREE.SphereGeometry(radius * 0.18, 20, 14),
-        new THREE.MeshStandardMaterial({ color: 0x100c0b, roughness: 0.22, metalness: 0.0, transparent: true, opacity: 0.96, depthWrite: false })
+        new THREE.SphereGeometry(localRadius * 0.20, 20, 14),
+        new THREE.MeshStandardMaterial({ color: 0x100c0b, roughness: 0.22, metalness: 0.0, transparent: true, opacity: 1, depthWrite: false, depthTest: false })
       );
       pupil.name = "cora-pupil-" + side.toLowerCase();
       pupil.renderOrder = 5;
-      pupil.material.depthTest = false;
-      pupil.position.copy(toGroup(new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld + radius * 0.055)));
+      pupil.position.copy(toGroup(new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld + radiusWorld * 0.15)));
       eyeGroup.add(pupil);
 
       const highlight = new THREE.Mesh(
-        new THREE.SphereGeometry(radius * 0.055, 12, 8),
-        new THREE.MeshBasicMaterial({ color: 0xfff7e8, transparent: true, opacity: 0.96, depthWrite: false })
+        new THREE.SphereGeometry(localRadius * 0.065, 12, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfff7e8, transparent: true, opacity: 1, depthWrite: false, depthTest: false })
       );
       highlight.name = "cora-eye-highlight-" + side.toLowerCase();
       highlight.renderOrder = 6;
-      highlight.material.depthTest = false;
-      highlight.position.copy(toGroup(new THREE.Vector3(centerWorld.x - radius * 0.12, centerWorld.y + radius * 0.13, frontWorld + radius * 0.18)));
+      highlight.position.copy(toGroup(new THREE.Vector3(centerWorld.x - radiusWorld * 0.12, centerWorld.y + radiusWorld * 0.13, frontWorld + radiusWorld * 0.22)));
       eyeGroup.add(highlight);
     }
     leftEyeGroup = root.getObjectByName("grp_eyeLeft");
@@ -192,13 +190,11 @@
     const teethBounds = new THREE.Box3().setFromObject(teeth);
     const teethSize = teethBounds.getSize(new THREE.Vector3());
     const centerWorld = teethBounds.getCenter(new THREE.Vector3());
-    const localCenter = head.worldToLocal(centerWorld.clone());
-    const frontWorld = new THREE.Vector3(centerWorld.x, centerWorld.y, teethBounds.max.z + 0.018);
-    const localFront = head.worldToLocal(frontWorld);
-    localCenter.y -= 0.58;
-    localFront.z += 0.28;
-    const width = Math.max(0.12, teethSize.x * 0.68);
-    const height = Math.max(0.035, teethSize.y * 0.72);
+    const scaleWorld = head.getWorldScale(new THREE.Vector3());
+    const frontWorld = teethBounds.max.z + 0.025;
+    const localFront = head.worldToLocal(new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld));
+    const widthWorld = Math.max(0.16, teethSize.x * 0.76);
+    const heightWorld = Math.max(0.045, teethSize.y * 0.72);
 
     mouthSeal = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 20),
@@ -206,20 +202,21 @@
     );
     mouthSeal.name = "cora-mouth-seal";
     mouthSeal.renderOrder = 4;
-    mouthSeal.scale.set(width * 0.5, height * 0.5, 0.006);
-    mouthSeal.position.copy(localCenter);
-    mouthSeal.position.z = localFront.z;
+    mouthSeal.scale.set(widthWorld / (2 * scaleWorld.x), heightWorld / (2 * scaleWorld.y), 0.008 / scaleWorld.z);
+    mouthSeal.position.copy(localFront);
     head.add(mouthSeal);
 
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(localCenter.x - width * 0.48, localCenter.y, localFront.z + 0.016),
-      new THREE.Vector3(localCenter.x - width * 0.24, localCenter.y - height * 0.08, localFront.z + 0.018),
-      new THREE.Vector3(localCenter.x, localCenter.y, localFront.z + 0.019),
-      new THREE.Vector3(localCenter.x + width * 0.24, localCenter.y - height * 0.08, localFront.z + 0.018),
-      new THREE.Vector3(localCenter.x + width * 0.48, localCenter.y, localFront.z + 0.016)
-    ]);
+    const half = widthWorld * 0.43;
+    const curveWorld = [
+      new THREE.Vector3(centerWorld.x - half, centerWorld.y, frontWorld + 0.012),
+      new THREE.Vector3(centerWorld.x - half * 0.5, centerWorld.y - heightWorld * 0.08, frontWorld + 0.014),
+      new THREE.Vector3(centerWorld.x, centerWorld.y, frontWorld + 0.015),
+      new THREE.Vector3(centerWorld.x + half * 0.5, centerWorld.y - heightWorld * 0.08, frontWorld + 0.014),
+      new THREE.Vector3(centerWorld.x + half, centerWorld.y, frontWorld + 0.012)
+    ];
+    const curveLocal = curveWorld.map(point => head.worldToLocal(point));
     mouthLine = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 24, 0.0045, 6, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curveLocal), 24, 0.004 / scaleWorld.x, 6, false),
       new THREE.MeshBasicMaterial({ color: 0x8e5158, transparent: true, opacity: 0.92, depthWrite: false, depthTest: false })
     );
     mouthLine.name = "cora-mouth-line";
