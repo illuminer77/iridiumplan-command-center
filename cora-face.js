@@ -115,6 +115,13 @@
     modelRoot.updateMatrixWorld(true);
     const inverseRoot = modelRoot.matrixWorld.clone().invert();
     const faceMatrix = inverseRoot.clone().multiply(face.matrixWorld);
+    const facePosition = new THREE.Vector3();
+    const faceQuaternion = new THREE.Quaternion();
+    const faceScale = new THREE.Vector3();
+    faceMatrix.decompose(facePosition, faceQuaternion, faceScale);
+    faceScale.x *= 0.88;
+    faceScale.y *= 1.02;
+    faceMatrix.compose(facePosition, faceQuaternion, faceScale);
     const shellMatrix = inverseRoot.clone().multiply(shell.matrixWorld);
     if (face.parent) face.parent.remove(face);
     if (shell.parent) shell.parent.remove(shell);
@@ -157,6 +164,7 @@
     shellMaterials.forEach(material => {
       if (!material) return;
       if (material.color) material.color.setHex(0xc7958b);
+      material.vertexColors = false;
       if ("roughness" in material) material.roughness = 0.82;
       if ("metalness" in material) material.metalness = 0;
       material.side = THREE.DoubleSide;
@@ -351,7 +359,14 @@
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
       const point = curve.getPoint(t);
-      tangent.copy(curve.getTangent(t)).normalize();
+      const waveX = Math.sin(t * 8 + phase) * width * 0.045;
+      const waveZ = Math.cos(t * 7 + phase * 0.8) * width * 0.035;
+      point.x += waveX;
+      point.z += waveZ;
+      tangent.copy(curve.getTangent(t));
+      tangent.x += Math.cos(t * 8 + phase) * width * 0.34;
+      tangent.z -= Math.sin(t * 7 + phase * 0.8) * width * 0.24;
+      tangent.normalize();
       radial.set(point.x - center.x, 0, point.z - center.z).normalize();
       side.crossVectors(tangent, radial).normalize();
       if (side.lengthSq() < 0.01) side.set(1, 0, 0);
@@ -379,7 +394,7 @@
     const card = new THREE.Mesh(geometry, material);
     card.name = name;
     card.frustumCulled = false;
-    card.renderOrder = 1;
+    card.renderOrder = 5;
     hairGroup.add(card);
     return card;
   }
@@ -416,11 +431,11 @@
       alphaTest: 0.06, depthWrite: false
     });
 
-    const capGeometry = new THREE.SphereGeometry(1, 72, 48, 0, Math.PI * 2, 0, 1.94);
+    const capGeometry = new THREE.SphereGeometry(1, 72, 48, 0, Math.PI * 2, 0, 1.48);
     const cap = new THREE.Mesh(capGeometry, hairMaterial);
     cap.name = "cora-hair-cap";
-    cap.scale.set(skullWidth * 0.60, skullHeight * 0.26, skullDepth * 0.62);
-    cap.position.set(skullCx, shellMax.y - skullHeight * 0.25, skullCz);
+    cap.scale.set(skullWidth * 0.54, skullHeight * 0.19, skullDepth * 0.54);
+    cap.position.set(skullCx, shellMax.y - skullHeight * 0.15, skullCz - skullDepth * 0.10);
     cap.frustumCulled = false;
     cap.renderOrder = 1;
     hairGroup.add(cap);
@@ -430,17 +445,17 @@
     for (const side of [-1, 1]) {
       for (let i = 0; i < 7; i++) {
         const t = i / 6;
-        const startX = cx + side * width * (0.18 + 0.045 * t);
-        const midX = cx + side * width * (0.40 + 0.045 * t);
-        const endX = cx + side * width * (0.47 + 0.055 * t);
-        const z0 = frontZ - depth * (0.08 + 0.025 * t);
+        const startX = cx + side * width * (0.30 + 0.035 * t);
+        const midX = cx + side * width * (0.48 + 0.035 * t);
+        const endX = cx + side * width * (0.55 + 0.045 * t);
+        const z0 = frontZ - depth * (0.17 + 0.025 * t);
         const points = [
           new THREE.Vector3(startX, max.y - height * (0.035 + 0.02 * t), z0),
           new THREE.Vector3(midX, cy + height * (0.24 - 0.04 * t), z0 + depth * 0.015),
           new THREE.Vector3(endX, cy - height * (0.08 + 0.02 * t), z0 - depth * 0.08),
-          new THREE.Vector3(cx + side * width * (0.48 + 0.04 * t), min.y + height * (0.08 + 0.07 * t), z0 - depth * (0.24 + 0.03 * t))
+          new THREE.Vector3(cx + side * width * (0.55 + 0.045 * t), min.y + height * (0.08 + 0.07 * t), z0 - depth * (0.20 + 0.03 * t))
         ];
-        buildHairCard("cora-hair-card-side-" + cardIndex++, points, width * (0.085 + 0.01 * t), hairMaterial, i * 0.7 + side);
+        buildHairCard("cora-hair-card-side-" + cardIndex++, points, width * (0.060 + 0.008 * t), hairMaterial, i * 0.7 + side);
       }
     }
 
@@ -454,7 +469,7 @@
         new THREE.Vector3(x + (t - 0.5) * skullWidth * 0.22, cy - height * 0.25, backZ + skullDepth * 0.02),
         new THREE.Vector3(x + (t - 0.5) * skullWidth * 0.20, min.y + height * 0.06, backZ + skullDepth * 0.16)
       ];
-      buildHairCard("cora-hair-card-back-" + i, points, skullWidth * 0.15, hairMaterial, i * 0.55);
+      buildHairCard("cora-hair-card-back-" + i, points, skullWidth * 0.12, hairMaterial, i * 0.55);
     }
 
     for (const side of [-1, 1]) {
@@ -466,7 +481,7 @@
           new THREE.Vector3(cx + side * width * (0.27 + t * 0.05), cy + height * 0.28, frontZ - depth * 0.12),
           new THREE.Vector3(cx + side * width * (0.40 + t * 0.05), cy + height * 0.08, frontZ - depth * 0.20)
         ];
-        buildHairCard("cora-hair-card-crown-" + cardIndex++, points, width * 0.055, hairMaterial, i + side * 0.4);
+        buildHairCard("cora-hair-card-crown-" + cardIndex++, points, width * 0.030, hairMaterial, i + side * 0.4);
       }
     }
 
@@ -504,7 +519,7 @@
 
       const eyeGroup = new THREE.Group();
       eyeGroup.name = "cora-eye-" + side + "-group";
-      eyeGroup.position.copy(centerRoot).addScaledVector(normalRoot, -eyeWidth * 0.055);
+      eyeGroup.position.copy(centerRoot).addScaledVector(normalRoot, -eyeWidth * 0.14);
       eyeGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normalRoot);
       root.add(eyeGroup);
 
@@ -513,37 +528,37 @@
         new THREE.MeshStandardMaterial({ color: 0xf2e8df, roughness: 0.30, metalness: 0, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       sclera.name = "cora-eye-sclera-" + side;
-      sclera.scale.set(eyeWidth * 0.52, eyeHeight * 0.70, eyeWidth * 0.23);
-      sclera.renderOrder = 3;
+      sclera.scale.set(eyeWidth * 0.43, eyeHeight * 0.54, eyeWidth * 0.15);
+      sclera.renderOrder = 2;
       eyeGroup.add(sclera);
 
       const irisGroup = new THREE.Group();
       irisGroup.name = "cora-iris-group-" + side;
-      irisGroup.position.set(0, 0, eyeWidth * 0.17);
+      irisGroup.position.set(0, 0, eyeWidth * 0.11);
       const iris = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.17, 36),
+        new THREE.CircleGeometry(eyeWidth * 0.13, 36),
         new THREE.MeshStandardMaterial({ color: 0x68452e, roughness: 0.34, metalness: 0.02, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       iris.name = "cora-iris-" + side;
-      iris.renderOrder = 4;
+      iris.renderOrder = 3;
       irisGroup.add(iris);
 
       const pupil = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.075, 28),
+        new THREE.CircleGeometry(eyeWidth * 0.058, 28),
         new THREE.MeshBasicMaterial({ color: 0x100b09, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       pupil.name = "cora-pupil-" + side;
       pupil.position.z = eyeWidth * 0.004;
-      pupil.renderOrder = 5;
+      pupil.renderOrder = 3;
       irisGroup.add(pupil);
 
       const highlight = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.026, 18),
+        new THREE.CircleGeometry(eyeWidth * 0.020, 18),
         new THREE.MeshBasicMaterial({ color: 0xfff9ee, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       highlight.name = "cora-eye-highlight-" + side;
-      highlight.position.set(-eyeWidth * 0.045, eyeWidth * 0.045, eyeWidth * 0.007);
-      highlight.renderOrder = 6;
+      highlight.position.set(-eyeWidth * 0.034, eyeWidth * 0.034, eyeWidth * 0.007);
+      highlight.renderOrder = 3;
       irisGroup.add(highlight);
       eyeGroup.add(irisGroup);
 
@@ -588,7 +603,7 @@
     mouthCavity.name = "cora-mouth-cavity";
     mouthCavity.scale.set(width * 0.50, mouthHeight * 0.78, width * 0.12);
     mouthCavity.position.z = -width * 0.10;
-    mouthCavity.renderOrder = 3;
+    mouthCavity.renderOrder = 2;
     mouthGroup.add(mouthCavity);
     mouthCavityBaseY = mouthCavity.scale.y;
 
@@ -600,7 +615,7 @@
     mouthSeal.name = "cora-mouth-seal";
     mouthSeal.scale.set(width * 0.49, mouthHeight * 0.30, width * 0.055);
     mouthSeal.position.z = -width * 0.055;
-    mouthSeal.renderOrder = 4;
+    mouthSeal.renderOrder = 1;
     mouthGroup.add(mouthSeal);
 
     const lipPoints = [61, 13, 291].map(index => mouthGroup.worldToLocal(faceLandmarkWorld(index)));
@@ -628,14 +643,14 @@
       upperTooth.name = "cora-tooth-upper-" + i;
       upperTooth.scale.set(scaleX, mouthHeight * 0.22, width * 0.018);
       upperTooth.position.set(x, mouthHeight * 0.15, -width * 0.025);
-      upperTooth.renderOrder = 4;
+      upperTooth.renderOrder = 3;
       upperTeeth.add(upperTooth);
 
       const lowerTooth = new THREE.Mesh(toothGeometry, toothMaterial);
       lowerTooth.name = "cora-tooth-lower-" + i;
       lowerTooth.scale.set(scaleX, mouthHeight * 0.18, width * 0.016);
       lowerTooth.position.set(x, -mouthHeight * 0.15, -width * 0.020);
-      lowerTooth.renderOrder = 4;
+      lowerTooth.renderOrder = 3;
       lowerTeeth.add(lowerTooth);
     }
     teethMesh.add(upperTeeth, lowerTeeth);
@@ -1002,6 +1017,7 @@
             if ("envMapIntensity" in tuned) tuned.envMapIntensity = 0.74;
             if (node === headShell && tuned.color) tuned.color.setHex(0xc7958b);
             if (node === faceSurface) {
+              node.renderOrder = 4;
               tuned.side = THREE.DoubleSide;
               tuned.transparent = true;
               tuned.depthWrite = false;
