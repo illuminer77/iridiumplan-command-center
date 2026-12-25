@@ -1,0 +1,108 @@
+name: Cora female face asset experiment
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/cora-female-face-experiment.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout Iridiumplan reference assets
+        uses: actions/checkout@v4
+
+      - name: Checkout single-photo ARKit face generator
+        uses: actions/checkout@v4
+        with:
+          repository: arturwyroslak/face-to-blendshape-3d
+          ref: main
+          path: /tmp/face-to-blendshape-3d
+
+      - name: Prepare portrait input
+        run: |
+          python -m pip install --quiet Pillow
+          mkdir -p /tmp/face-to-blendshape-3d/public
+          python - <<'PY'
+          from PIL import Image
+          image = Image.open("assets/iridium-avatar.jpg").convert("RGB")
+          image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+          # MediaPipe works more reliably above 640x480; preserve the portrait ratio.
+          if image.width < 640:
+              height = round(image.height * 640 / image.width)
+              image = image.resize((640, height), Image.Resampling.LANCZOS)
+          image.save("/tmp/face-to-blendshape-3d/public/cora-reference.jpg", "JPEG", quality=92, optimize=True)
+          print("Reference image:", image.size)
+          PY
+
+      - name: Install app and browser test dependencies
+        working-directory: /tmp/face-to-blendshape-3d
+        run: |
+          npm install
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Build and generate face GLB
+        working-directory: /tmp/face-to-blendshape-3d
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/cora-face-vite.log 2>&1 &
+          echo $! > /tmp/cora-face-vite.pid
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
+            sleep 2
+          done
+          cat > generate-cora.cjs <<'JS'
+          const { chromium } = require('playwright');
+          const fs = require('fs');
+          (async () => {
+            const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-webgl'] });
+            const page = await browser.newPage({ viewport: { width: 900, height: 1000 }, deviceScaleFactor: 1 });
+            page.on('console', message => console.log('[browser]', message.type(), message.text()));
+            page.on('pageerror', error => console.error('[pageerror]', error.message));
+            await page.goto('http://127.0.0.1:5173/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+            await page.waitForFunction(() => document.querySelector('#fileInput') && document.querySelector('#processBtn') && document.querySelector('#exportBtn'), { timeout: 30000 });
+            await page.waitForFunction(() => (document.querySelector('#status')?.textContent || '').includes('MediaPipe initialized successfully'), { timeout: 120000 });
+            await page.waitForTimeout(5000); // allow the bundled head GLB to finish loading
+            await page.locator('#fileInput').setInputFiles('public/cora-reference.jpg');
+            await page.waitForFunction(() => !document.querySelector('#processBtn').disabled, { timeout: 30000 });
+            await page.locator('#processBtn').click();
+            await page.waitForFunction(() => {
+              const button = document.querySelector('#exportBtn');
+              const status = document.querySelector('#status')?.textContent || '';
+              return button && !button.disabled && status.includes('generated');
+            }, { timeout: 120000 });
+            await page.locator('#canvas3d').screenshot({ path: 'cora-female-face-preview.png' });
+            const [download] = await Promise.all([
+              page.waitForEvent('download', { timeout: 30000 }),
+              page.locator('#exportBtn').click()
+            ]);
+            await download.saveAs('cora-female-face.glb');
+            const buffer = fs.readFileSync('cora-female-face.glb');
+            const jsonLength = buffer.readUInt32LE(12);
+            const gltf = JSON.parse(buffer.subarray(20, 20 + jsonLength).toString().trim());
+            const targets = (gltf.meshes || []).reduce((n, mesh) => n + (mesh.primitives || []).reduce((m, primitive) => m + (primitive.targets?.length || 0), 0), 0);
+            const summary = { bytes: buffer.length, meshes: gltf.meshes?.length || 0, morphTargets: targets, textures: gltf.textures?.length || 0, materials: gltf.materials?.length || 0 };
+            fs.writeFileSync('cora-female-face-inspection.json', JSON.stringify(summary, null, 2));
+            console.log('GLB_SUMMARY', JSON.stringify(summary));
+            if (summary.meshes < 2 || summary.morphTargets < 35 || summary.textures < 1) throw new Error('Generated GLB did not meet minimum face/rig/texture criteria');
+            await browser.close();
+          })().catch(error => { console.error(error); process.exit(1); });
+          JS
+          node generate-cora.cjs
+
+      - name: Upload generated face and visual proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-female-face-experiment
+          path: |
+            /tmp/face-to-blendshape-3d/cora-female-face.glb
+            /tmp/face-to-blendshape-3d/cora-female-face-preview.png
+            /tmp/face-to-blendshape-3d/cora-female-face-inspection.json
+            /tmp/cora-face-vite.log
+          if-no-files-found: warn
