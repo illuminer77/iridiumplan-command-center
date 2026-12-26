@@ -57,12 +57,7 @@ window.supabase={
  }
 };
 </script>
-  <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
-  </script>
-  <script src="./cora-face.js" defer></script>
-  <script src="./cora-particles.js" defer></script>
-  <script src="./cora-avatar-fbx.js" defer></script>
+  <script src="./cora-equalizer.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -91,10 +86,10 @@ window.supabase={
     </header>
 
     <section class="workspace">
-      <section class="portrait-stage" aria-label="چهره هوشمند Cora">
-        <div class="portrait-aura" aria-hidden="true"></div>
-        <img class="cora-portrait-photo" src="./assets/iridium-avatar.jpg" alt="CORA" fetchpriority="high" decoding="async">
-        <canvas id="entityCgi" class="cora-canvas" role="img" aria-label="چهره زنده و متحرک Cora"></canvas>
+      <section class="portrait-stage equalizer-stage" aria-label="اکولایزر صوتی Cora">
+        <div class="equalizer-orbit equalizer-orbit-one" aria-hidden="true"></div>
+        <div class="equalizer-orbit equalizer-orbit-two" aria-hidden="true"></div>
+        <canvas id="coraEqualizer" class="cora-equalizer" role="img" aria-label="اکولایزر صوتی زنده Cora"></canvas>
         <div class="portrait-voice-controls" aria-label="کنترل گفتگوی صوتی">
           <button id="coraListenButton" class="portrait-voice-button listen" type="button" aria-label="صحبت با Cora" title="برای صحبت با Cora بزن">🎙 <span>صحبت با Cora</span></button>
           <button id="coraAudioButton" class="portrait-voice-button audio" type="button" aria-label="صدای Cora" title="روشن یا خاموش کردن صدای Cora">♫ <span>صدا روشن</span></button>
