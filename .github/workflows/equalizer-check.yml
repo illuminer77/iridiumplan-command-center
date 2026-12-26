@@ -11,6 +11,7 @@ on:
       - "cora-video-studio.js"
       - "tests/video-studio-smoke.cjs"
       - "tests/live-image-generator-smoke.cjs"
+      - "tests/image-generator-browser-smoke.cjs"
       - "tests/equalizer-smoke.cjs"
       - ".github/workflows/equalizer-check.yml"
   workflow_dispatch:
@@ -39,3 +40,9 @@ jobs:
         run: node tests/video-studio-smoke.cjs
       - name: Verify the deployed Image Generator on GitHub Pages
         run: node tests/live-image-generator-smoke.cjs
+      - name: Install Chromium for live browser verification
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Exercise Image Generator and storyboard in mobile Chromium
+        run: node tests/image-generator-browser-smoke.cjs
