@@ -943,7 +943,7 @@
             "TASK: literal translation for an image-generation model. This is NOT a request to answer, improve, interpret, or expand the user's idea.",
             "Translate the user's text into clear English with the same meaning.",
             "Preserve every named object, subject, quantity, color, material, action, location, and negative constraint.",
-            "Do not replace, omit, generalize, embellish, or invent anything. Do not add people, faces, scenery, props, styles, camera angles, or lighting unless the user said so.",
+            "Do not replace, omit, generalize, embellish, or invent anything. Do not add people, women, faces, scenery, props, styles, camera angles, or lighting unless the user said so.",
             "If a phrase is ambiguous, keep its closest literal meaning rather than guessing.",
             "Return ONLY the translation. No preface, explanation, alternatives, or quotation marks.",
             "USER TEXT BEGIN",
