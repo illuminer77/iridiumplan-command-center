@@ -20,7 +20,7 @@
   let faceMeshes = [], morphMaps = [], sourceMeshes = [], particleGroups = [], particleMaterial = null, particleCount = 0, aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
   let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null, mouthSeal = null, mouthLine = null, teethMesh = null;
-  let faceSurface = null, headShell = null, headGroup = null, hairGroup = null, hairTexture = null, avatarImage = null;
+  let faceSurface = null, headShell = null, headGroup = null, hairGroup = null, hairTexture = null, avatarImage = null, eyeTextureSources = [];
   let eyeParts = [], mouthCavity = null, upperTeeth = null, lowerTeeth = null, tongue = null, mouthHeight = 0, lowerTeethBaseY = 0, mouthCavityBaseY = 0;
   const texturePixelCache = new WeakMap();
   let initialized = false, modelReady = false, destroyed = false, visible = true;
@@ -180,7 +180,7 @@
     const faceBounds = new THREE.Box3().setFromObject(faceSurface);
     const faceSize = faceBounds.getSize(new THREE.Vector3());
     const cutoff = faceBounds.min.y + faceSize.y * 0.265;
-    const cutoffZ = faceBounds.min.z - faceSize.z * 0.035;
+    const cutoffZ = faceBounds.min.z - faceSize.z * 0.22;
     const geometry = headShell.geometry;
     const position = geometry.attributes.position;
     const sourceIndex = geometry.index;
@@ -507,18 +507,63 @@
 
   function buildEyes() {
     eyeParts = [];
+    eyeTextureSources = [];
     if (!faceSurface || !root || !avatarImage) return;
     root.updateMatrixWorld(true);
 
-    function createEyeTexture(side) {
+    function createEyeTexture(side, landmarkIndices) {
       const canvas = document.createElement("canvas");
       canvas.width = 160;
       canvas.height = 72;
       const ctx = canvas.getContext("2d");
-      const crop = side === "left"
-        ? { x: 58, y: 95, width: 50, height: 24 }
-        : { x: 116, y: 95, width: 50, height: 24 };
-      ctx.drawImage(avatarImage, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+      let source = "portrait-fallback";
+      const material = Array.isArray(faceSurface.material) ? faceSurface.material[0] : faceSurface.material;
+      const sourceTexture = material && material.map;
+      const sourceImage = sourceTexture && (sourceTexture.image || (sourceTexture.source && sourceTexture.source.data));
+      const uv = faceSurface.geometry && faceSurface.geometry.attributes && faceSurface.geometry.attributes.uv;
+      let usedUV = null;
+
+      if (sourceImage && uv && uv.count > Math.max(...landmarkIndices)) {
+        const points = landmarkIndices.map(index => ({ u: uv.getX(index), v: uv.getY(index) }));
+        const minU0 = Math.min(...points.map(point => point.u));
+        const maxU0 = Math.max(...points.map(point => point.u));
+        const minV0 = Math.min(...points.map(point => point.v));
+        const maxV0 = Math.max(...points.map(point => point.v));
+        const padU = Math.max(0.012, (maxU0 - minU0) * 0.30);
+        const padV = Math.max(0.012, (maxV0 - minV0) * 0.65);
+        const minU = Math.max(0, minU0 - padU), maxU = Math.min(1, maxU0 + padU);
+        const minV = Math.max(0, minV0 - padV), maxV = Math.min(1, maxV0 + padV);
+        const sourceWidth = sourceImage.width || sourceImage.naturalWidth || 0;
+        const sourceHeight = sourceImage.height || sourceImage.naturalHeight || 0;
+        if (sourceWidth > 0 && sourceHeight > 0) {
+          try {
+            ctx.drawImage(sourceImage, minU * sourceWidth, (1 - maxV) * sourceHeight,
+              (maxU - minU) * sourceWidth, (maxV - minV) * sourceHeight,
+              0, 0, canvas.width, canvas.height);
+            const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            let darkPixels = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+              if ((pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3 < 92 && pixels[i + 3] > 100) darkPixels++;
+            }
+            if (darkPixels > canvas.width * canvas.height * 0.025) {
+              source = "face-mesh-uv";
+              usedUV = { minU, maxU, minV, maxV };
+            } else {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+          } catch (_) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+          }
+        }
+      }
+
+      if (source === "portrait-fallback") {
+        const crop = side === "left"
+          ? { x: 58, y: 95, width: 50, height: 24 }
+          : { x: 116, y: 95, width: 50, height: 24 };
+        ctx.drawImage(avatarImage, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+      }
+      eyeTextureSources.push({ side, source, uv: usedUV });
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.needsUpdate = true;
@@ -554,7 +599,7 @@
       eyeShape.bezierCurveTo(-0.58, 0.58, 0.58, 0.58, 1, 0);
       eyeShape.bezierCurveTo(0.58, -0.58, -0.58, -0.58, -1, 0);
       const eyeMaterial = new THREE.MeshBasicMaterial({
-        map: createEyeTexture(side),
+        map: createEyeTexture(side, side === "left" ? [33, 133, 159, 145] : [362, 263, 386, 374]),
         color: 0xffffff,
         side: THREE.DoubleSide,
         transparent: false,
@@ -1198,7 +1243,7 @@
     raf = 0;
     if (destroyed || !visible || !renderer) return;
     const compact = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth || 999, window.innerHeight || 999) < 900;
-    if (now - lastFrame < (compact ? 41.7 : 33.3)) { start(); return; }
+    if (now - lastFrame < (compact ? 33.3 : 16.7)) { start(); return; }
     draw(now);
     start();
   }
@@ -1301,7 +1346,36 @@
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("resize", resize);
     voice = 0; voiceSmooth = 0; mouth = 0; mouthSmooth = 0; blink = 0; state = "ready";
-    if (modelReady) updateMorphs();
+
+    if (scene) {
+      const geometries = new Set(), materials = new Set(), textures = new Set();
+      scene.traverse(node => {
+        if (node.geometry) geometries.add(node.geometry);
+        const list = Array.isArray(node.material) ? node.material : (node.material ? [node.material] : []);
+        for (const material of list) {
+          materials.add(material);
+          for (const key of Object.keys(material)) {
+            const value = material[key];
+            if (value && value.isTexture) textures.add(value);
+          }
+        }
+      });
+      if (scene.environment && scene.environment.isTexture) textures.add(scene.environment);
+      if (scene.background && scene.background.isTexture) textures.add(scene.background);
+      textures.forEach(texture => texture.dispose());
+      materials.forEach(material => material.dispose());
+      geometries.forEach(geometry => geometry.dispose());
+      scene.clear();
+    }
+    if (pmremGenerator) { pmremGenerator.dispose(); pmremGenerator = null; }
+    if (renderer) {
+      if (renderer.renderLists) renderer.renderLists.dispose();
+      renderer.dispose();
+      if (renderer.forceContextLoss) renderer.forceContextLoss();
+    }
+    renderer = null; scene = null; camera = null; root = null; faceSurface = null;
+    headShell = null; headGroup = null; hairGroup = null; hairTexture = null; avatarImage = null;
+    eyeParts = []; eyeTextureSources = []; particleGroups = []; particleCount = 0; modelReady = false;
   }
   function getDebugInfo() {
     const jawKey = faceSurface && faceSurface.morphTargetDictionary ? Object.keys(faceSurface.morphTargetDictionary).find(k => normalizedMorph(k) === "jawopen") : null;
