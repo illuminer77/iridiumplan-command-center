@@ -35,7 +35,11 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
 
     await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/functions/v1/cora-image-generator", async route => {
       const body = route.request().postDataJSON() || {};
-      if (body.action === "submit") {
+      if (body.action === "upscale_submit") {
+        await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ ok: true, id: "browser-upscale-job", upscaler: "RealESRGAN_x4plus" }) });
+      } else if (body.action === "upscale_status") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, done: true, url: "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/enhanced-smoke.png", faulted: false }) });
+      } else if (body.action === "submit") {
         jobs += 1;
         if (jobs <= 2) {
           await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
@@ -86,6 +90,16 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     await page.locator('[data-act="generate-image"]').click();
     await page.waitForFunction(() => { const a=document.querySelector("#cvs .vprev a.v-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 30000 });
     await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
+    const sourceImage = await page.locator("#cvs .vprev a.v-image-open").getAttribute("href");
+    await page.locator('[data-act="enhance-image"]').click();
+    await page.waitForFunction(source => {
+      const a=document.querySelector("#cvs .vprev a.v-image-open");
+      return a && a.href.includes("enhanced-smoke.png") && a.href!==source && document.querySelector('[data-act="restore-original"]');
+    }, sourceImage, { timeout: 15000 });
+    await page.locator('[data-act="restore-original"]').click();
+    await page.waitForFunction(source => document.querySelector("#cvs .vprev a.v-image-open")?.href===source, sourceImage, { timeout: 10000 });
+    await page.locator('[data-act="restore-original"]').click();
+    await page.waitForFunction(() => document.querySelector("#cvs .vprev a.v-image-open")?.href.includes("enhanced-smoke.png"), { timeout: 10000 });
 
     await page.locator('[data-act="add"]').click();
     await page.locator("#sdesc").fill("Second storyboard shot.");
@@ -108,7 +122,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     assert.equal(jobs, 3, "one main image, one per-shot image, and one batch image should be requested");
     assert.equal(asyncJobs, 1, "AI Horde fallback must remain available when Pollinations is rate-limited");
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
-    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", jobs, pollinationsImages: 2, aiHordeFallbacks: asyncJobs, storyboardImages: 2, persistence: true }));
+    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", jobs, pollinationsImages: 2, aiHordeFallbacks: asyncJobs, storyboardImages: 2, enhancement: true, originalComparison: true, persistence: true }));
   } finally {
     await browser.close();
   }
