@@ -472,7 +472,7 @@
     crownCanvas.width = 256;
     crownCanvas.height = 128;
     const crownContext = crownCanvas.getContext("2d", { willReadFrequently: true });
-    crownContext.drawImage(image, 26, 0, Math.max(1, w - 52), Math.min(78, h), 0, 0, crownCanvas.width, crownCanvas.height);
+    crownContext.drawImage(image, 26, 0, Math.max(1, w - 52), Math.min(55, h), 0, 0, crownCanvas.width, crownCanvas.height);
     const crownData = crownContext.getImageData(0, 0, crownCanvas.width, crownCanvas.height);
     for (let i = 0; i < crownData.data.length; i += 4) {
       const r = crownData.data[i], g = crownData.data[i + 1], b = crownData.data[i + 2];
@@ -486,7 +486,7 @@
     crownTexture.colorSpace = THREE.SRGBColorSpace;
     crownTexture.needsUpdate = true;
     const crown = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 64, 40, 0, Math.PI * 2, 0, 1.42),
+      new THREE.SphereGeometry(1, 64, 40, 0, Math.PI * 2, 0, 1.10),
       new THREE.MeshBasicMaterial({ map: crownTexture, transparent: true, alphaTest: 0.035, side: THREE.DoubleSide, depthWrite: false, depthTest: true, toneMapped: false })
     );
     crown.name = "cora-hair-crown";
@@ -495,8 +495,8 @@
     const skullDepth = Math.max(0.7, shellMax.z - shellMin.z);
     const skullCx = (shellMin.x + shellMax.x) * 0.5;
     const skullCz = (shellMin.z + shellMax.z) * 0.5;
-    crown.scale.set(skullWidth * 0.52, skullHeight * 0.18, skullDepth * 0.52);
-    crown.position.set(skullCx, shellMax.y - skullHeight * 0.13, skullCz - skullDepth * 0.10);
+    crown.scale.set(skullWidth * 0.50, skullHeight * 0.13, skullDepth * 0.50);
+    crown.position.set(skullCx, shellMax.y - skullHeight * 0.09, skullCz - skullDepth * 0.10);
     crown.frustumCulled = false;
     crown.renderOrder = 2;
     hairGroup.add(crown);
@@ -513,8 +513,8 @@
       canvas.height = 72;
       const ctx = canvas.getContext("2d");
       const crop = side === "left"
-        ? { x: 62, y: 126, width: 40, height: 17 }
-        : { x: 120, y: 126, width: 40, height: 17 };
+        ? { x: 58, y: 85, width: 50, height: 24 }
+        : { x: 116, y: 85, width: 50, height: 24 };
       ctx.drawImage(avatarImage, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
