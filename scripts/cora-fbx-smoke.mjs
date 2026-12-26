@@ -1,11 +1,15 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 
 const modelUrl = "https://raw.githubusercontent.com/s0ck3t/VideoIntoBlenderModel/c1f1fa8f01524d60197c4d65306349e266d339cb/assets/rigs/renderpeople_sophia.fbx";
-const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+const browser = await chromium.launch({
+  headless: true,
+  args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-webgl", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=swiftshader"]
+});
 try {
-  const page = await browser.newPage();
-  await page.setContent(`<!doctype html>
+  const parsePage = await browser.newPage();
+  await parsePage.setContent(`<!doctype html>
     <script type="importmap">
       {"imports":{
         "three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
@@ -18,12 +22,11 @@ try {
       try {
         const model = await new FBXLoader().loadAsync(${JSON.stringify(modelUrl)});
         let bones = 0, morphCount = 0, morphMeshes = 0, hasHead = false;
-        const morphNames = [];
         model.traverse(node => {
           if (node.isBone) { bones++; if (/head/i.test(node.name)) hasHead = true; }
           if (node.isMesh && node.morphTargetDictionary) {
             const names = Object.keys(node.morphTargetDictionary);
-            if (names.length) { morphMeshes++; morphCount = Math.max(morphCount, names.length); morphNames.push(...names); }
+            if (names.length) { morphMeshes++; morphCount = Math.max(morphCount, names.length); }
           }
         });
         window.__coraResult = {
@@ -33,16 +36,50 @@ try {
         };
       } catch (error) { window.__coraError = error.stack || error.message; }
     </script>`);
-  await page.waitForFunction(() => window.__coraResult || window.__coraError, null, { timeout: 90000 });
-  const result = await page.evaluate(() => ({ result: window.__coraResult || null, error: window.__coraError || null }));
-  if (result.error) throw new Error(result.error);
-  assert.ok(result.result, "FBXLoader returned no result");
-  assert.ok(result.result.bones >= 61, `Expected at least 61 bones, got ${result.result.bones}`);
-  assert.ok(result.result.morphCount >= 52, `Expected 52 ARKit morphs, got ${result.result.morphCount}`);
-  assert.ok(result.result.morphMeshes > 0, "No facial morph mesh was found");
-  assert.ok(result.result.hasHead, "No head bone was found");
-  assert.ok(result.result.height > 100, `Unexpected source model height: ${result.result.height}`);
-  console.log(JSON.stringify(result.result, null, 2));
+  await parsePage.waitForFunction(() => window.__coraResult || window.__coraError, null, { timeout: 90000 });
+  const parsed = await parsePage.evaluate(() => ({ result: window.__coraResult || null, error: window.__coraError || null }));
+  if (parsed.error) throw new Error(parsed.error);
+  assert.ok(parsed.result, "FBXLoader returned no result");
+  assert.ok(parsed.result.bones >= 61, `Expected at least 61 bones, got ${parsed.result.bones}`);
+  assert.ok(parsed.result.morphCount >= 52, `Expected 52 ARKit morphs, got ${parsed.result.morphCount}`);
+  assert.ok(parsed.result.morphMeshes > 0, "No facial morph mesh was found");
+  assert.ok(parsed.result.hasHead, "No head bone was found");
+  assert.ok(parsed.result.height > 100, `Unexpected source model height: ${parsed.result.height}`);
+
+  const renderPage = await browser.newPage({ viewport: { width: 800, height: 900 } });
+  await renderPage.setContent(`<!doctype html><style>
+    html,body{margin:0;background:#080912}
+    .portrait-stage{position:relative;width:600px;height:700px;overflow:hidden}
+    .cora-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  </style>
+  <section class="portrait-stage" id="stage">
+    <canvas id="entityCgi" class="cora-canvas"></canvas><span id="coraState"></span>
+  </section>
+  <script type="importmap">
+    {"imports":{
+      "three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+    }}
+  </script>`);
+  await renderPage.addScriptTag({ path: resolve("cora-face.js") });
+  await renderPage.addScriptTag({ path: resolve("cora-avatar-fbx.js") });
+  await renderPage.evaluate(() => window.CoraFace.mount(document.getElementById("stage")));
+  await renderPage.waitForFunction(() => {
+    const c = document.getElementById("entityCgi");
+    return c && (c.dataset.renderer === "renderpeople-sophia-photogrammetry" || c.dataset.renderer === "fallback");
+  }, null, { timeout: 90000 });
+  const rendered = await renderPage.evaluate(() => ({
+    debug: window.CoraFace.getDebugInfo(),
+    renderer: document.getElementById("entityCgi").dataset.renderer,
+    frames: Number(document.getElementById("entityCgi").dataset.frames || 0)
+  }));
+  assert.equal(rendered.renderer, "renderpeople-sophia-photogrammetry", `Renderer fell back instead of loading Sophia: ${JSON.stringify(rendered.debug)}`);
+  assert.equal(rendered.debug.ready, true, "Cora avatar renderer did not become ready");
+  assert.ok(rendered.debug.meshCount > 0, "Cora renderer found no facial morph meshes");
+  assert.match(rendered.debug.headBone, /head/i, "Cora renderer did not locate the head bone");
+  assert.ok(rendered.frames > 0, "Cora renderer did not draw any frames");
+
+  console.log(JSON.stringify({ asset: parsed.result, renderer: rendered }, null, 2));
 } finally {
   await browser.close();
 }
