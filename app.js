@@ -1030,7 +1030,7 @@
         const upscale = selected === "4k";
         const requestedSize = selected === "3k" ? 3072 : selected === "2k" ? 2048 : 1024;
         const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize });
-        controlNotice = upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.";
+        controlNotice = (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.") + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
         renderControl();
         await pollImageJob(result.id, promptText, upscale);
       } else if (type === "provider") {
