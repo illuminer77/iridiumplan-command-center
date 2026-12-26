@@ -1,4 +1,4 @@
-/* IRIDIUMPLAN Cora application controller. */
+/* IRIDIUMPLAN Cora application controller — radial equalizer edition. */
 (function () {
   "use strict";
 
@@ -10,6 +10,8 @@
   const $ = (id) => document.getElementById(id);
   const auth = $("auth"), app = $("app"), login = $("login");
   const messages = $("messages"), prompt = $("prompt");
+  // The inline radial renderer starts while the app shell is hidden; pause it until login.
+  if (window.CoraFace && typeof window.CoraFace.destroy === "function") window.CoraFace.destroy();
   let activeSession = null, conversationId = null, voiceEnabled = localStorage.getItem("cora.voice") !== "false";
   let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voicePrefetch = null, voiceAudio = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0, nativeSpeech = null, nativeSpeechRaf = 0;
   let controlData = null, activeControlTab = "overview", controlNotice = "", controlError = "";
@@ -583,7 +585,7 @@
     $("connectionStatus").textContent = "در حال اتصال به Core";
     $("connectionStatus").className = "connection-status";
     requestAnimationFrame(function () {
-      if (window.CoraFace) window.CoraFace.mount(document.querySelector(".portrait-stage"));
+      if (window.CoraFace && typeof window.CoraFace.mount === "function") window.CoraFace.mount(document.querySelector(".portrait-stage"));
     });
     try {
       controlData = await coreCall("dashboard");
@@ -606,7 +608,7 @@
     app.hidden = true;
     auth.hidden = false;
     stopSpeech();
-    if (window.CoraFace) window.CoraFace.destroy();
+    if (window.CoraFace && typeof window.CoraFace.destroy === "function") window.CoraFace.destroy();
   }
 
   login.addEventListener("submit", async function (event) {
