@@ -932,6 +932,19 @@
     return data;
   }
 
+  async function prepareImagePrompt(originalPrompt) {
+    if (!/[\\u0600-\\u06FF]/.test(originalPrompt)) return originalPrompt;
+    try {
+      const result = await coreCall("chat", {
+        prompt: "Translate this image request into precise, natural English for a text-to-image model. Preserve the exact requested subject, objects, action, setting, and constraints. Do not add people, women, faces, characters, decorative subjects, or details that were not requested. If a word is ambiguous, translate it literally and do not invent a subject. Return only the English prompt, no explanation. User prompt: " + originalPrompt,
+        stream: false
+      });
+      const translated = String(result.answer || result.reply || result.response || "").trim();
+      if (translated && /[a-z]{3}/i.test(translated) && translated.length < 3000) return translated;
+    } catch (_) {}
+    return originalPrompt;
+  }
+
   async function waitForImageJob(id) {
     const started = Date.now();
     while (Date.now() - started < 300000) {
@@ -977,7 +990,7 @@
     return { data: btoa(binary), width: width, height: height };
   }
 
-  async function runImagePipeline(baseUrl, promptText, upscale, passes) {
+  async function runImagePipeline(baseUrl, promptText, upscale, passes, originalPrompt) {
     const status = $("coraImageStatus");
     let currentUrl = baseUrl;
     let completed = 0;
@@ -1024,7 +1037,7 @@
     const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
     const added = [{
       url: finalUrl,
-      prompt: promptText,
+      prompt: originalPrompt || promptText,
       resolution: (finalUpscaled ? "Nomos 8K ×4" : "بازسازی چندلایه") + " · " + completed + "/" + total + " layers",
       provider: "FLUX + AI Horde",
       models: modelsUsed,
@@ -1086,8 +1099,9 @@
       if (type === "image") {
         if (imageGenerationBusy) throw new Error("درخواست تصویر قبلی هنوز در حال اجراست.");
         imageGenerationBusy = true;
-        const promptText = String(data.prompt || "").trim();
-        if (!promptText) throw new Error("توصیف تصویر را وارد کن.");
+        const originalPrompt = String(data.prompt || "").trim();
+        if (!originalPrompt) throw new Error("توصیف تصویر را وارد کن.");
+        const promptText = await prepareImagePrompt(originalPrompt);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
         const requestedSize = selected === "3k" ? 3072 : selected === "2k" ? 2048 : 1024;
@@ -1104,14 +1118,14 @@
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
           controlNotice = "تصویر پایه آماده شد؛ زنجیرهٔ بازسازی " + passes + " لایه‌ای شروع می‌شود.";
           renderControl();
-          await runImagePipeline(result.image.url, promptText, upscale, passes);
+          await runImagePipeline(result.image.url, promptText, upscale, passes, originalPrompt);
           return;
         }
         controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
         renderControl();
         const passes = Math.max(4, Math.min(7, Number(data.passes) || 4));
         const baseImage = await waitForImageJob(result.id);
-        await runImagePipeline(baseImage.url, promptText, upscale, passes);
+        await runImagePipeline(baseImage.url, promptText, upscale, passes, originalPrompt);
       } else if (type === "provider") {
         data.priority = Number(data.priority || 100);
         data.query_params = parseJsonInput(data.query_params, "Query parameters");
