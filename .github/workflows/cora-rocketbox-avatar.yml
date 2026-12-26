@@ -1,48 +1,14 @@
-name: Download and validate CORA realistic avatar
+name: Legacy CORA avatar download (manual only)
+
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/cora-rocketbox-avatar.yml"
+
 permissions:
-  contents: write
+  contents: read
+
 jobs:
-  install-avatar:
+  retired:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Download MIT Rocketbox avatar
-        run: |
-          curl -fL --retry 3 "https://raw.githubusercontent.com/memoriesrohit/avatar-studio/main/models/aisha_formal.glb" -o assets/cora-aisha-realistic.glb
-          test "$(stat -c%s assets/cora-aisha-realistic.glb)" -gt 10000000
-          python - <<'PY'
-          import json, struct
-          p='assets/cora-aisha-realistic.glb'
-          b=open(p,'rb').read()
-          assert b[:4] == b'glTF'
-          n=struct.unpack_from('<I',b,12)[0]
-          g=json.loads(b[20:20+n].decode('utf-8').rstrip())
-          meshes=g.get('meshes',[])
-          targets=sum(len(x.get('targets',[])) for m in meshes for x in m.get('primitives',[]))
-          assert targets >= 150, f'Expected multi-mesh ARKit blendshapes, got {targets}'
-          assert len(g.get('skins',[])) >= 1, 'Humanoid rig missing'
-          assert len(g.get('animations',[])) >= 1, 'Animations missing'
-          print({'bytes':len(b),'meshes':len(meshes),'blendshape_targets':targets,'skins':len(g.get('skins',[])),'animations':[a['name'] for a in g.get('animations',[])]})
-          PY
-      - name: Add upstream notices
-        run: |
-          cat > assets/third-party/rocketbox-mit.txt <<'EOF'
-          Microsoft Rocketbox Avatar Library — MIT License
-          Copyright (c) 2020 Microsoft.
-          Redistributed from memoriesrohit/avatar-studio/models/aisha_formal.glb.
-          The source repository THIRD_PARTY_NOTICES.md attributes its models and animations to Microsoft Rocketbox under MIT.
-          Permission is granted to use, copy, modify, publish, distribute, sublicense, and sell copies, subject to retaining this notice.
-          THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
-          EOF
-      - name: Commit asset
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/cora-aisha-realistic.glb assets/third-party/rocketbox-mit.txt
-          git commit -m "Add realistic rigged CORA Rocketbox avatar"
-          git push
+      - name: Explain retired avatar workflow
+        run: echo "CORA now uses the inline radial equalizer; no avatar assets are downloaded."
