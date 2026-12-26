@@ -905,8 +905,8 @@
       "<p>موتور اصلی: FLUX با بهبود خودکار پرامپت و ذخیرهٔ تصویر در فضای ابری. اگر ظرفیت FLUX در دسترس نباشد، AI Horde به‌عنوان مسیر جایگزین استفاده می‌شود.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      controlSelect("خروجی", "size", [{value:"1k",label:"پایه رایگان · Sana"},{value:"4k",label:"کیفیت حداکثری · ارتقای نهایی ×4"}], false, "4k") +
-      controlSelect("تعداد لایه‌های بازسازی", "passes", [{value:"4",label:"۴ لایه"},{value:"5",label:"۵ لایه"},{value:"6",label:"۶ لایه"},{value:"7",label:"۷ لایه"}], false, "4") +
+      controlSelect("سرعت و وضوح", "size", [{value:"1k",label:"سریع · بدون ارتقای ×4"},{value:"4k",label:"وضوح بیشتر · ارتقای ×4"}], false, "1k") +
+      controlSelect("تعداد لایه‌های بازسازی", "passes", [{value:"1",label:"۱ لایه · سریع‌ترین"},{value:"2",label:"۲ لایه · سریع"},{value:"4",label:"۴ لایه · دقیق"},{value:"7",label:"۷ لایه · حداکثر جزئیات"}], false, "1") +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
@@ -945,12 +945,45 @@
     return originalPrompt;
   }
 
-  async function waitForImageJob(id) {
+  let imageProgressTimer = null;
+  let imageProgressStarted = 0;
+  function imageProgress(title, percent, detail, etaSeconds, resetClock) {
+    const node = $("coraImageStatus");
+    if (!node) return;
+    if (resetClock || !imageProgressStarted) imageProgressStarted = Date.now();
+    const safe = escapeText(detail || "");
+    const pct = Math.max(2, Math.min(99, Math.round(percent || 2)));
+    node.innerHTML = "<section class='cora-image-progress' role='status' aria-live='polite'>" +
+      "<div class='cora-image-progress-head'><strong>" + escapeText(title) + "</strong><b id='coraImagePercent'>" + pct + "%</b></div>" +
+      "<div class='cora-image-progress-track'><i id='coraImageProgressFill' style='width:" + pct + "%'></i></div>" +
+      "<p class='cora-image-progress-detail'>" + safe + "</p>" +
+      "<div class='cora-image-progress-foot'><span id='coraImageElapsed'>زمان سپری‌شده: ۰ ثانیه</span><span id='coraImageEta'>" + (etaSeconds > 0 ? "زمان تقریبی باقی‌مانده: " + Math.ceil(etaSeconds) + " ثانیه" : "زمان باقی‌مانده: در حال محاسبه") + "</span></div></section>";
+    if (imageProgressTimer) clearInterval(imageProgressTimer);
+    const etaEnd = etaSeconds > 0 ? Date.now() + etaSeconds * 1000 : 0;
+    imageProgressTimer = setInterval(function () {
+      const elapsed = Math.floor((Date.now() - imageProgressStarted) / 1000);
+      const e = $("coraImageElapsed"), left = $("coraImageEta");
+      if (e) e.textContent = "زمان سپری‌شده: " + elapsed + " ثانیه";
+      if (left && etaEnd) {
+        const remaining = Math.max(0, Math.ceil((etaEnd - Date.now()) / 1000));
+        left.textContent = remaining ? "زمان تقریبی باقی‌مانده: " + remaining + " ثانیه" : "زمان باقی‌مانده: پاسخ موتور در انتظار است";
+      }
+    }, 1000);
+  }
+  function finishImageProgress(message, failed) {
+    if (imageProgressTimer) clearInterval(imageProgressTimer);
+    imageProgressTimer = null;
+    const node = $("coraImageStatus");
+    if (node) node.innerHTML = "<div class='cora-image-progress-result " + (failed ? "is-error" : "is-done") + "'>" + escapeText(message) + "</div>";
+    imageProgressStarted = 0;
+  }
+
+  async function waitForImageJob(id, progressBase, progressSpan, label) {
     const started = Date.now();
+    let lastEta = 0;
     while (Date.now() - started < 300000) {
-      await new Promise(function (resolve) { setTimeout(resolve, 5000); });
+      await new Promise(function (resolve) { setTimeout(resolve, 2000); });
       const check = await imageApi("check", { id: id });
-      const status = $("coraImageStatus");
       if (check.faulted) throw new Error("درخواست توسط سرویس متوقف شد؛ تصویر قبلی حفظ شد.");
       if (check.done || Number(check.finished || 0) > 0) {
         const result = await imageApi("status", { id: id });
@@ -958,7 +991,11 @@
         if (result.faulted) throw new Error("درخواست توسط سرویس متوقف شد.");
         throw new Error("سرویس تولید را کامل کرد اما تصویری برنگرداند.");
       }
-      if (status) status.textContent = "در صف GPUهای رایگان… " + (check.wait_time != null ? "تخمین صف: " + check.wait_time + " ثانیه" : "");
+      const eta = Number(check.wait_time);
+      if (Number.isFinite(eta) && eta > 0) lastEta = eta;
+      const elapsed = (Date.now() - started) / 1000;
+      const queueProgress = lastEta > 0 ? Math.min(progressSpan * 0.82, progressSpan * 0.12 + progressSpan * 0.7 * Math.min(1, elapsed / lastEta)) : Math.min(progressSpan * 0.55, elapsed / 12);
+      imageProgress(label || "در صف پردازشگرهای تصویر", (progressBase || 5) + queueProgress, lastEta > 0 ? "زمان صف اعلام‌شده از موتور: حدود " + Math.ceil(lastEta) + " ثانیه" : "در حال بررسی صف و تخصیص GPU", lastEta > 0 ? lastEta : 0);
     }
     throw new Error("درخواست بیش از پنج دقیقه در صف ماند.");
   }
@@ -999,7 +1036,7 @@
     const total = Math.max(4, Math.min(7, Number(passes) || 4));
     for (let stage = 1; stage <= total; stage++) {
       try {
-        if (status) status.textContent = "لایهٔ بازسازی " + stage + " از " + total + " · حفظ موضوع و ترکیب تصویر…";
+        imageProgress("بازسازی تصویر · مرحله " + stage + " از " + total, 20 + ((stage - 1) / total) * 68, "ارسال تصویر قبلی و پرامپت اصلی به مدل بازسازی", 0);
         const source = await imageToWebpBase64(currentUrl);
         const job = await imageApi("refine_submit", {
           source_image: source.data,
@@ -1009,12 +1046,12 @@
           stage: stage
         });
         if (Array.isArray(job.models)) job.models.forEach(function (name) { if (name) candidateModels.add(String(name)); });
-        const result = await waitForImageJob(job.id);
+        const result = await waitForImageJob(job.id, 20 + ((stage - 1) / total) * 68, 68 / total, "بازسازی · مرحله " + stage + " از " + total);
         currentUrl = result.url;
         completed++;
         if (result.model) modelsUsed.push(result.model);
       } catch (error) {
-        if (status) status.textContent = "بازسازی در لایهٔ " + stage + " متوقف شد؛ بهترین نسخهٔ موجود حفظ شد. " + error.message;
+        finishImageProgress("بازسازی در مرحله " + stage + " متوقف شد؛ بهترین نسخه حفظ شد. " + error.message, true);
         break;
       }
     }
@@ -1022,15 +1059,15 @@
     let finalUpscaled = false;
     if (upscale) {
       try {
-        if (status) status.textContent = "لایهٔ نهایی · افزایش وضوح ×4…";
+        imageProgress("افزایش وضوح نهایی ×4", 92, "ارسال تصویر نهایی به موتور ارتقای وضوح", 0);
         const up = await imageApi("upscale_submit", { image_url: currentUrl, upscaler: "4xNomos8kSC" });
         const upStarted = Date.now();
         while (Date.now() - upStarted < 300000) {
-          await new Promise(function (resolve) { setTimeout(resolve, 8000); });
+          await new Promise(function (resolve) { setTimeout(resolve, 2500); });
           const state = await imageApi("upscale_status", { id: up.id });
           if (state.done && state.url) { finalUrl = state.url; finalUpscaled = true; break; }
           if (state.faulted) break;
-          if (status) status.textContent = "لایهٔ نهایی ×4 در صف GPU…";
+          imageProgress("افزایش وضوح نهایی ×4", 94, "در انتظار پردازشگر ارتقای تصویر", 0);
         }
       } catch (error) {
         if (status) status.textContent = "ارتقای ×4 در دسترس نبود؛ نسخهٔ بازسازی‌شده حفظ شد. " + error.message;
@@ -1047,7 +1084,7 @@
     }];
     localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
     controlNotice = "خروجی آماده شد · " + completed + " لایه از " + total + " لایه تکمیل شد." + (completed < total ? "؛ بهترین نسخهٔ موجود حفظ شد." : "") + (candidateModels.size ? " مدل‌های فعال در صف انتخاب: " + Array.from(candidateModels).slice(0, 10).join("، ") : "");
-    if (status) status.textContent = controlNotice;
+    finishImageProgress(controlNotice, false);
     renderControl();
   }
 
@@ -1107,8 +1144,8 @@
         const promptText = await prepareImagePrompt(originalPrompt);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
-        const passes = Math.max(4, Math.min(7, Number(data.passes) || 4));
-        const requestedSize = selected === "3k" ? 3072 : selected === "2k" ? 2048 : 1024;
+        const passes = Math.max(1, Math.min(7, Number(data.passes) || 1));
+        const requestedSize = 768;
         const lastImageAt = Number(localStorage.getItem("cora.pollinations.last") || 0);
         const cooldown = Math.max(0, 46000 - (Date.now() - lastImageAt));
         if (cooldown > 0) {
@@ -1136,7 +1173,7 @@
         localStorage.setItem("cora.image.providerPriority", "horde");
         controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
         renderControl();
-        const baseImage = await waitForImageJob(result.id);
+        const baseImage = await waitForImageJob(result.id, 5, 15, "تولید تصویر پایه");
         await runImagePipeline(baseImage.url, promptText, upscale, passes, originalPrompt);
       } else if (type === "provider") {
         data.priority = Number(data.priority || 100);
@@ -1170,7 +1207,7 @@
       controlError = error.message || "ثبت اطلاعات ناموفق بود.";
       renderControl();
     } finally {
-      if (type === "image") imageGenerationBusy = false;
+      if (type === "image") { imageGenerationBusy = false; if (imageProgressTimer) { clearInterval(imageProgressTimer); imageProgressTimer = null; } }
       if (submit) submit.disabled = false;
     }
   }
