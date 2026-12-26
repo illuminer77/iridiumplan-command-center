@@ -877,6 +877,8 @@
     } else if (activeControlTab === "tasks") {
       content += controlCard("وظایف عامل‌ها", taskRows());
       content += controlCard("ساخت وظیفه", taskForm());
+    } else if (activeControlTab === "images") {
+      content += renderImageGenerator();
     } else if (activeControlTab === "connectors") {
       content += controlCard("اتصال‌های API", connectorRows());
       content += controlCard("ثبت API عمومی", "<form class='control-form' data-form='connector'>" +
@@ -889,6 +891,62 @@
         "<p class='control-note'>تست اتصال یک درخواست واقعی به سرویس خارجی می‌فرستد؛ قبل از اجرای آن تأیید جداگانه نمایش داده می‌شود.</p>");
     }
     root.innerHTML = content;
+  }
+
+
+  function renderImageGenerator() {
+    const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
+    const cards = history.slice(0, 8).map(function (item) {
+      return "<article class='cora-image-result'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'><p>" + escapeText(item.prompt) + "</p></article>";
+    }).join("");
+    return controlCard("CORA Image Generator · AI Horde",
+      "<p>تولید تصویر با GPUهای داوطلبانهٔ AI Horde؛ بدون کلید API و ثبت‌نام. درخواست ناشناس اولویت پایین‌تری دارد و زمان صف تضمین‌شده نیست.</p>" +
+      "<form class='control-form cora-image-form' data-form='image'>" +
+      controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
+      controlSelect("نسبت تصویر", "size", [{value:"square",label:"مربع 512×512"},{value:"landscape",label:"افقی 640×512"},{value:"portrait",label:"عمودی 512×640"}]) +
+      "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
+      "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
+      "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
+      "<p class='control-note'>سرویس رایگان و جامعه‌محور است؛ سرعت و دسترس‌پذیری به GPUهای آنلاین بستگی دارد. خروجی‌ها در همین مرورگر ذخیره می‌شوند.</p>"
+    );
+  }
+
+  async function imageApi(action, extra) {
+    const result = await sb.auth.getSession();
+    const session = result && result.data && result.data.session;
+    if (!session || !session.access_token) throw new Error("نشست ورود معتبر نیست.");
+    const response = await fetch(SUPABASE_URL + "/functions/v1/cora-image-generator", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": KEY, "Authorization": "Bearer " + session.access_token },
+      body: JSON.stringify(Object.assign({ action: action }, extra || {})),
+      cache: "no-store",
+      signal: AbortSignal.timeout(25000)
+    });
+    const raw = await response.text();
+    let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
+    if (!response.ok) throw new Error(data.message || data.error || "خطای سرویس تصویر (" + response.status + ").");
+    return data;
+  }
+
+  async function pollImageJob(id, promptText) {
+    const started = Date.now();
+    while (Date.now() - started < 300000) {
+      await new Promise(function (resolve) { setTimeout(resolve, 5000); });
+      const result = await imageApi("status", { id: id });
+      const status = $("coraImageStatus");
+      if (result.done && result.images && result.images.length) {
+        const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
+        const added = result.images.map(function (item) { return { url: item.url, prompt: promptText, created_at: new Date().toISOString() }; });
+        localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
+        if (status) status.textContent = "تصویر آماده شد.";
+        renderControl();
+        return;
+      }
+      if (status) status.textContent = "در صف و پردازش GPU… " + (result.wait_time != null ? "تخمین صف: " + result.wait_time + " ثانیه" : "");
+      if (result.faulted) throw new Error("درخواست توسط سرویس متوقف شد؛ دوباره تلاش کن.");
+    }
+    throw new Error("درخواست بیش از ۵ دقیقه در صف ماند.");
   }
 
   async function loadControlDashboard() {
@@ -939,7 +997,15 @@
     controlError = "";
     controlNotice = "";
     try {
-      if (type === "provider") {
+      if (type === "image") {
+        const promptText = String(data.prompt || "").trim();
+        if (!promptText) throw new Error("توصیف تصویر را وارد کن.");
+        const dimensions = data.size === "landscape" ? { width: 640, height: 512 } : data.size === "portrait" ? { width: 512, height: 640 } : { width: 512, height: 512 };
+        const result = await imageApi("submit", { prompt: promptText, width: dimensions.width, height: dimensions.height });
+        controlNotice = "درخواست ثبت شد؛ در صف GPU قرار گرفت.";
+        renderControl();
+        await pollImageJob(result.id, promptText);
+      } else if (type === "provider") {
         data.priority = Number(data.priority || 100);
         data.query_params = parseJsonInput(data.query_params, "Query parameters");
         data.body_overrides = parseJsonInput(data.body_overrides, "Body overrides");
