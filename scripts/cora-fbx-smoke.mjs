@@ -1,8 +1,11 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
+import { createServer } from "node:http";
+import { createReadStream } from "node:fs";
 
 const modelUrl = "https://raw.githubusercontent.com/s0ck3t/VideoIntoBlenderModel/c1f1fa8f01524d60197c4d65306349e266d339cb/assets/rigs/renderpeople_sophia.fbx";
+let server;
 const browser = await chromium.launch({
   headless: true,
   args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-webgl", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=swiftshader"]
@@ -46,8 +49,17 @@ try {
   assert.ok(parsed.result.hasHead, "No head bone was found");
   assert.ok(parsed.result.height > 100, `Unexpected source model height: ${parsed.result.height}`);
 
+  server = createServer((req, res) => {
+    if (req.url === "/assets/cora-renderpeople-sophia.fbx") {
+      res.writeHead(200, { "Content-Type": "application/octet-stream", "Access-Control-Allow-Origin": "*" });
+      createReadStream(resolve("assets/cora-renderpeople-sophia.fbx")).pipe(res);
+    } else { res.writeHead(404); res.end("Not found"); }
+  });
+  await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
+  const port = server.address().port;
+
   const renderPage = await browser.newPage({ viewport: { width: 800, height: 900 } });
-  await renderPage.setContent(`<!doctype html><style>
+  await renderPage.setContent(`<!doctype html><head><base href="http://127.0.0.1:${port}/"></head><style>
     html,body{margin:0;background:#080912}
     .portrait-stage{position:relative;width:600px;height:700px;overflow:hidden}
     .cora-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -81,5 +93,6 @@ try {
 
   console.log(JSON.stringify({ asset: parsed.result, renderer: rendered }, null, 2));
 } finally {
+  if (server) await new Promise(resolveClose => server.close(resolveClose));
   await browser.close();
 }
