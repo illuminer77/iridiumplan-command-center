@@ -71,4 +71,4 @@ assert.match(app,/prefer_horde:\s*preferHorde/);
 assert.match(edge,/body\.prefer_horde!==true/);
 
 assert.match(app,/const candidateModels = new Set\(\)/);
-assert.match(app,/candidateModels\.size/);\n
+assert.match(app,/candidateModels\.size/);
