@@ -1,0 +1,10 @@
+const fs=require("node:fs");
+const assert=require("node:assert/strict");
+const html=fs.readFileSync("index.html","utf8");
+const js=fs.readFileSync("cora-video-studio.js","utf8");
+assert.match(html,/cora-video-studio\.js/,"studio script must load in main app");
+for(const feature of ["generate-board","export-webm","captureStream","MediaRecorder","localStorage","image\/","data-shot"])assert.ok(js.includes(feature),"missing studio feature: "+feature);
+assert.match(js,/action:"chat"/,"storyboard generation must use authenticated CORA chat");
+assert.match(js,/Authorization/,"CORA request must be authenticated");
+new Function(js);
+console.log("CORA Video Studio smoke checks passed");
