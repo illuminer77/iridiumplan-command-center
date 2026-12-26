@@ -616,8 +616,8 @@
       new THREE.MeshBasicMaterial({ color: skinColor, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
     );
     mouthSeal.name = "cora-mouth-seal";
-    mouthSeal.scale.set(width * 0.49, mouthHeight * 0.30, width * 0.055);
-    mouthSeal.position.z = -width * 0.055;
+    mouthSeal.scale.set(width * 0.68, mouthHeight * 0.62, width * 0.11);
+    mouthSeal.position.z = -width * 0.025;
     mouthSeal.renderOrder = 1;
     mouthGroup.add(mouthSeal);
 
