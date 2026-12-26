@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
    const width=Number(body.width)||512,height=Number(body.height)||512;
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
-   if(body.upscale!==true){
+   if(body.upscale!==true&&body.prefer_horde!==true){
     const scale=Math.min(1,768/Math.max(width,height));const pollWidth=Math.max(1,Math.round(width*scale));const pollHeight=Math.max(1,Math.round(height*scale));const seed=Math.floor(Math.random()*2147483647);
     const explicitPeople=/((person|people|woman|women|man|men|girl|boy|human|portrait|face|character|crowd|actor|actress)|زن|مرد|انسان|آدم|دختر|پسر|چهره|پرتره|بازیگر|جمعیت)/i.test(prompt);
     const negativePrompt=explicitPeople?"":"woman, female, girl, person, people, human, face, portrait, beauty shot";
