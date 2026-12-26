@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 (async () => {
   const modelResponse = await fetch("https://aihorde.net/api/v2/status/models", { headers: { "Client-Agent": "Iridiumplan-CORA:1.1:anonymous-free-image-dry-run" } });
   const liveModels = modelResponse.ok ? await modelResponse.json().catch(() => []) : [];
-  const preferred = ["Realistic Vision", "Deliberate 3.0", "Juggernaut XL"];
+  const preferred = ["Realistic Vision", "Deliberate 3.0"];
   let selectedModels = preferred.map(name => liveModels.find(model => model.name === name && Number(model.count || 0) > 0)).filter(Boolean).sort((a,b) => Number(a.eta || 0) - Number(b.eta || 0)).map(model => model.name);
   if (!selectedModels.length) selectedModels = liveModels.filter(model => Number(model.count || 0) > 0 && !/(nsfw|hentai|pony|uncensored|adult)/i.test(String(model.name || ""))).sort((a,b) => Number(a.eta || 999999) - Number(b.eta || 999999)).slice(0,5).map(model => model.name);
   const payload = {
