@@ -21,7 +21,7 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
         htmlResponse.text(), appResponse.text(), studioResponse.text()
       ]);
       assert.ok(html.includes('id="imageGeneratorButton"'), "Live UI must expose Image Generator");
-      assert.ok(app.includes('پایهٔ رایگان · FLUX'), "Live app must include the free base tier");
+      assert.ok(app.includes("حالت پیش‌فرض فقط یک تولید مستقیم است") && app.includes('value:"0",label:"بدون بازسازی · سریع‌ترین"'), "Live app must expose the fast single-pass default");
       assert.ok(app.includes('activeControlTab = "images"'), "Image Generator button must open its tab");
       assert.ok(app.includes("FLUX") && app.includes("cora-image-open"), "Live Image Generator must expose the no-key provider");
       assert.ok(studio.includes('data-act="enhance-image"') && studio.includes("async function enhanceShotImage(index=n)") && studio.includes("upscale_submit") && studio.includes("upscale_status"), "Storyboard must expose AI ×4 enhancement");
