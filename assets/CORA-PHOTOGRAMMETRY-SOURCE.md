@@ -20,4 +20,4 @@ https://github.com/s0ck3t/VideoIntoBlenderModel/blob/main/assets/LICENCES.md
 ## Integration
 cora-avatar-fbx.js loads this FBX through Three.js FBXLoader, frames the head bone for a portrait close-up, maps ARKit jaw/blink/emotion shapes, and retains the existing CoraFace API used by app.js. The original cora-face.js renderer remains loaded as a fallback if the external model cannot be fetched or parsed.
 
-The model binary is served from the pinned public source revision; it has not been copied into this repository because GitHub's binary upload endpoint rejected the multi-megabyte payload. No claim is made that the binary is self-hosted here.
+The verified FBX binary is now stored in this repository at `assets/cora-renderpeople-sophia.fbx`. The app loads this local asset first; a pinned raw-source URL remains as a network fallback. The model was fetched from the pinned source revision and validated before it was committed.
