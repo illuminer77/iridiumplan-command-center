@@ -11,7 +11,7 @@ async function api(action,payload={}){const s=session();if(!s?.access_token)thro
 function toast(msg,bad=false){const el=$("#ecoToast");if(!el)return;el.textContent=msg;el.dataset.bad=bad?"1":"0";el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),3400)}
 function shell(){if($("#iridiumEcosystem"))return;
  const css=document.createElement("style");css.textContent=`
- #ecoLaunch{position:fixed;z-index:9990;left:18px;bottom:18px;border:1px solid #b99a58;background:linear-gradient(135deg,#171a22,#282219);color:#f6e4b6;border-radius:14px;padding:12px 16px;font:600 13px system-ui;box-shadow:0 8px 30px #0008}
+ #ecoLaunch{position:fixed;z-index:9990;left:18px;bottom:calc(18px + env(safe-area-inset-bottom));border:1px solid #b99a58;background:linear-gradient(135deg,#171a22,#282219);color:#f6e4b6;border-radius:14px;padding:12px 16px;font:600 13px system-ui;box-shadow:0 8px 30px #0008}
  #iridiumEcosystem{position:fixed;inset:0;z-index:9999;background:radial-gradient(ellipse at 80% 0,#263b4d 0,transparent 45%),#080b12;color:#edf2fb;display:none;direction:rtl;font:14px system-ui;overflow:auto}
  #iridiumEcosystem.open{display:block}#ecoWrap{max-width:1180px;margin:auto;padding:22px}
  .ecoHead{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #273348;padding:8px 0 18px}
@@ -27,7 +27,7 @@ function shell(){if($("#iridiumEcosystem"))return;
  #ecoToast{position:fixed;bottom:20px;right:50%;transform:translate(50%,20px);opacity:0;pointer-events:none;background:#1c2b3c;border:1px solid #516782;color:white;border-radius:12px;padding:11px 16px;transition:.2s;max-width:90vw}
  #ecoToast.show{opacity:1;transform:translate(50%,0)}#ecoToast[data-bad="1"]{border-color:#a64b5b;background:#3a1b25}
  .ecoEmpty{padding:24px;text-align:center;color:#94a7bf;border:1px dashed #34445a;border-radius:12px}
- @media(max-width:700px){#ecoWrap{padding:14px}.ecoGrid{grid-template-columns:1fr}.ecoHead{align-items:flex-start}.ecoBrand{font-size:16px}.ecoCard{padding:13px}#ecoLaunch{left:10px;bottom:10px;padding:10px 12px}}
+ @media(max-width:700px){#ecoWrap{padding:14px}.ecoGrid{grid-template-columns:1fr}.ecoHead{align-items:flex-start}.ecoBrand{font-size:16px}.ecoCard{padding:13px}#ecoLaunch{left:10px;bottom:calc(86px + env(safe-area-inset-bottom));padding:10px 12px}}
  `;document.head.appendChild(css);
  const b=document.createElement("button");b.id="ecoLaunch";b.type="button";b.textContent="✦ IRIDIUMPLAN";b.addEventListener("click",open);document.body.appendChild(b);
  const panel=document.createElement("section");panel.id="iridiumEcosystem";panel.innerHTML=`<div id="ecoWrap">
