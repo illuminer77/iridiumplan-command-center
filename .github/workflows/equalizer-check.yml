@@ -34,3 +34,5 @@ jobs:
           node --check tests/equalizer-smoke.cjs
       - name: Check equalizer and app integration
         run: node tests/equalizer-smoke.cjs
+      - name: Check CORA Video Studio regressions
+        run: node tests/video-studio-smoke.cjs
