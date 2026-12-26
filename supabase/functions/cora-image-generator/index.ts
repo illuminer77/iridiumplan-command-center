@@ -19,16 +19,9 @@ Deno.serve(async(req:Request)=>{
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
    if(body.upscale!==true&&body.prefer_horde!==true){
     const scale=Math.min(1,1024/Math.max(width,height));const pollWidth=Math.max(1,Math.round(width*scale));const pollHeight=Math.max(1,Math.round(height*scale));const seed=Math.floor(Math.random()*2147483647);
-    const pollUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?model=flux&width="+pollWidth+"&height="+pollHeight+"&seed="+seed+"&enhance=false&nologo=true&negative_prompt="+encodeURIComponent(negativePrompt);
+    const pollUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?model=flux&width="+pollWidth+"&height="+pollHeight+"&seed="+seed+"&enhance=false&nologo=true";
     try{
-     let poll:Response|null=null;
-     for(let attempt=0;attempt<3;attempt++){
-      poll=await fetch(pollUrl,{signal:AbortSignal.timeout(30000)});
-      if(poll.ok||![429,502,503,504].includes(poll.status)||attempt===2)break;
-      const retryAfter=Number(poll.headers.get("retry-after")||0);
-      await new Promise(resolve=>setTimeout(resolve,Math.min(8000,retryAfter>0?retryAfter*1000:2000*(attempt+1))));
-     }
-     if(!poll)throw new Error("Pollinations Sana did not respond");
+     const poll=await fetch(pollUrl,{signal:AbortSignal.timeout(12000)});
      const contentType=(poll.headers.get("content-type")||"").split(";")[0].toLowerCase();
      if(poll.ok&&contentType.startsWith("image/")){
       const bytes=new Uint8Array(await poll.arrayBuffer());
@@ -39,7 +32,7 @@ Deno.serve(async(req:Request)=>{
        if(uploaded.error)return json({error:"IMAGE_STORAGE_FAILED",message:"تصویر ساخته شد اما ذخیره‌سازی آن ناموفق بود: "+uploaded.error.message},502);
        const publicUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
        if(!publicUrl)return json({error:"IMAGE_PUBLIC_URL_FAILED",message:"تصویر ذخیره شد اما نشانی نمایش آن ساخته نشد."},502);
-       return json({ok:true,provider:"Pollinations · Sana",image:{url:publicUrl,provider:"Pollinations · Sana",width:pollWidth,height:pollHeight,seed},message:"تصویر با مدل FLUX ساخته و در فضای ابری ذخیره شد."});
+       return json({ok:true,provider:"Pollinations · FLUX Schnell",image:{url:publicUrl,provider:"Pollinations · Sana",width:pollWidth,height:pollHeight,seed},message:"تصویر با مدل FLUX ساخته و در فضای ابری ذخیره شد."});
       }
      }
     }catch{}
