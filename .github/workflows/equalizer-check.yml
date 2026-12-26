@@ -10,6 +10,7 @@ on:
       - "iridium-ecosystem.js"
       - "cora-video-studio.js"
       - "tests/video-studio-smoke.cjs"
+      - "tests/live-image-generator-smoke.cjs"
       - "tests/equalizer-smoke.cjs"
       - ".github/workflows/equalizer-check.yml"
   workflow_dispatch:
@@ -36,3 +37,5 @@ jobs:
         run: node tests/equalizer-smoke.cjs
       - name: Check CORA Video Studio regressions
         run: node tests/video-studio-smoke.cjs
+      - name: Verify the deployed Image Generator on GitHub Pages
+        run: node tests/live-image-generator-smoke.cjs
