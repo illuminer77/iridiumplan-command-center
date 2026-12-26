@@ -86,7 +86,9 @@ try {
   const rendered = await renderPage.evaluate(() => ({
     debug: window.CoraFace.getDebugInfo(),
     renderer: document.getElementById("entityCgi").dataset.renderer,
-    frames: Number(document.getElementById("entityCgi").dataset.frames || 0),\n    canvas: { width: document.getElementById("entityCgi").width, height: document.getElementById("entityCgi").height },\n    stage: (() => { const r = document.getElementById("stage").getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; })()
+    frames: Number(document.getElementById("entityCgi").dataset.frames || 0),
+    canvas: { width: document.getElementById("entityCgi").width, height: document.getElementById("entityCgi").height },
+    stage: (() => { const r = document.getElementById("stage").getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; })()
   }));
   assert.equal(rendered.renderer, "renderpeople-sophia-photogrammetry", `Renderer fell back instead of loading Sophia: ${JSON.stringify(rendered.debug)}`);
   assert.equal(rendered.debug.ready, true, "Cora avatar renderer did not become ready");
