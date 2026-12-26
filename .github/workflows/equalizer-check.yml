@@ -62,3 +62,10 @@ jobs:
         run: node tests/aihorde-anonymous-image-dry-run.cjs
       - name: Verify no-key Pollinations image generation
         run: node tests/pollinations-classic-image-smoke.cjs
+      - name: Preserve generated FLUX sample for visual quality inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-flux-quality-sample
+          path: pollinations-flux-smoke.jpg
+          if-no-files-found: error
+          retention-days: 1
