@@ -80,7 +80,10 @@ try {
     const c = document.getElementById("entityCgi");
     return c && (c.dataset.renderer === "renderpeople-sophia-photogrammetry" || c.dataset.renderer === "fallback");
   }, null, { timeout: 90000 });
-  await renderPage.waitForTimeout(1200);\n  mkdirSync("artifacts", { recursive: true });\n  await renderPage.screenshot({ path: "artifacts/cora-tablet-viewport.png", fullPage: true });\n  const rendered = await renderPage.evaluate(() => ({
+  await renderPage.waitForTimeout(1200);
+  mkdirSync("artifacts", { recursive: true });
+  await renderPage.screenshot({ path: "artifacts/cora-tablet-viewport.png", fullPage: true });
+  const rendered = await renderPage.evaluate(() => ({
     debug: window.CoraFace.getDebugInfo(),
     renderer: document.getElementById("entityCgi").dataset.renderer,
     frames: Number(document.getElementById("entityCgi").dataset.frames || 0),\n    canvas: { width: document.getElementById("entityCgi").width, height: document.getElementById("entityCgi").height },\n    stage: (() => { const r = document.getElementById("stage").getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; })()
