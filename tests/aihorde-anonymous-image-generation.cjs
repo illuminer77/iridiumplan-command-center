@@ -9,12 +9,17 @@ const headers = {
 };
 
 (async () => {
+  const modelResponse = await fetch(api + "/status/models", { headers: { "Client-Agent": headers["Client-Agent"] } });
+  const liveModels = modelResponse.ok ? await modelResponse.json().catch(() => []) : [];
+  const preferred = ["Realistic Vision", "Deliberate 3.0", "Juggernaut XL"];
+  const selectedModels = preferred.map(name => liveModels.find(model => model.name === name && Number(model.count || 0) > 0)).filter(Boolean).sort((a,b) => Number(a.eta || 0) - Number(b.eta || 0)).map(model => model.name);
   const submitted = await fetch(api + "/generate/async", {
     method: "POST",
     headers,
     body: JSON.stringify({
       prompt: "Cinematic storyboard test frame, a quiet futuristic film set at dawn, realistic lighting, no text.",
       params: { width: 1024, height: 576, steps: 20, cfg_scale: 7, n: 1, sampler_name: "k_euler", karras: true },
+      models: selectedModels,
       nsfw: false,
       censor_nsfw: true,
       trusted_workers: false,
@@ -30,7 +35,7 @@ const headers = {
   assert.equal(submitted.status, 202, "Anonymous free image request must be accepted: " + JSON.stringify(job));
   assert.ok(job.id, "AI Horde must return a generation job id");
 
-  console.log("AI_HORDE_JOB_ACCEPTED", job.id);
+  console.log("AI_HORDE_JOB_ACCEPTED", JSON.stringify({ id: job.id, models: selectedModels }));
   const deadline = Date.now() + 300000;
   let generation = null;
   while (Date.now() < deadline) {
