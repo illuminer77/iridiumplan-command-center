@@ -15,6 +15,7 @@
   let activeSession = null, conversationId = null, voiceEnabled = localStorage.getItem("cora.voice") !== "false";
   let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voicePrefetch = null, voiceAudio = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0, nativeSpeech = null, nativeSpeechRaf = 0;
   let controlData = null, activeControlTab = "overview", controlNotice = "", controlError = "";
+  let imageGenerationBusy = false;
 
   const escapeText = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -1024,6 +1025,8 @@
     controlNotice = "";
     try {
       if (type === "image") {
+        if (imageGenerationBusy) throw new Error("درخواست تصویر قبلی هنوز در حال اجراست.");
+        imageGenerationBusy = true;
         const promptText = String(data.prompt || "").trim();
         if (!promptText) throw new Error("توصیف تصویر را وارد کن.");
         const selected = String(data.size || "1k");
@@ -1081,6 +1084,7 @@
       controlError = error.message || "ثبت اطلاعات ناموفق بود.";
       renderControl();
     } finally {
+      if (type === "image") imageGenerationBusy = false;
       if (submit) submit.disabled = false;
     }
   }
