@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { createServer } from "node:http";
-import { createReadStream } from "node:fs";
+import { createReadStream, mkdirSync } from "node:fs";
 
 const modelUrl = "https://raw.githubusercontent.com/s0ck3t/VideoIntoBlenderModel/c1f1fa8f01524d60197c4d65306349e266d339cb/assets/rigs/renderpeople_sophia.fbx";
 let server;
@@ -58,7 +58,7 @@ try {
   await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
   const port = server.address().port;
 
-  const renderPage = await browser.newPage({ viewport: { width: 800, height: 900 } });
+  const renderPage = await browser.newPage({ viewport: { width: 800, height: 1333 }, deviceScaleFactor: 1 });
   await renderPage.setContent(`<!doctype html><head><base href="http://127.0.0.1:${port}/"></head><style>
     html,body{margin:0;background:#080912}
     .portrait-stage{position:relative;width:600px;height:700px;overflow:hidden}
@@ -80,10 +80,10 @@ try {
     const c = document.getElementById("entityCgi");
     return c && (c.dataset.renderer === "renderpeople-sophia-photogrammetry" || c.dataset.renderer === "fallback");
   }, null, { timeout: 90000 });
-  const rendered = await renderPage.evaluate(() => ({
+  await renderPage.waitForTimeout(1200);\n  mkdirSync("artifacts", { recursive: true });\n  await renderPage.screenshot({ path: "artifacts/cora-tablet-viewport.png", fullPage: true });\n  const rendered = await renderPage.evaluate(() => ({
     debug: window.CoraFace.getDebugInfo(),
     renderer: document.getElementById("entityCgi").dataset.renderer,
-    frames: Number(document.getElementById("entityCgi").dataset.frames || 0)
+    frames: Number(document.getElementById("entityCgi").dataset.frames || 0),\n    canvas: { width: document.getElementById("entityCgi").width, height: document.getElementById("entityCgi").height },\n    stage: (() => { const r = document.getElementById("stage").getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; })()
   }));
   assert.equal(rendered.renderer, "renderpeople-sophia-photogrammetry", `Renderer fell back instead of loading Sophia: ${JSON.stringify(rendered.debug)}`);
   assert.equal(rendered.debug.ready, true, "Cora avatar renderer did not become ready");
