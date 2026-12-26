@@ -21,8 +21,11 @@ jobs:
         run: |
           node --check app.js
           node --check cora-face.js
+          node --check cora-video-studio.js
       - name: Run static smoke test
         run: node tests/smoke.cjs
+      - name: Run CORA Video Studio and image detail tests
+        run: node tests/video-studio-smoke.cjs
       - name: Run Cora face and voice contract tests
         run: node tests/cora-voice-contract.cjs
       - name: Install Chromium for WebGL validation
