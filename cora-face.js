@@ -180,6 +180,7 @@
     const faceBounds = new THREE.Box3().setFromObject(faceSurface);
     const faceSize = faceBounds.getSize(new THREE.Vector3());
     const cutoff = faceBounds.min.y + faceSize.y * 0.265;
+    const cutoffZ = faceBounds.min.z - faceSize.z * 0.035;
     const geometry = headShell.geometry;
     const position = geometry.attributes.position;
     const sourceIndex = geometry.index;
@@ -193,7 +194,9 @@
       pa.fromBufferAttribute(position, a).applyMatrix4(headShell.matrix);
       pb.fromBufferAttribute(position, b).applyMatrix4(headShell.matrix);
       pc.fromBufferAttribute(position, d).applyMatrix4(headShell.matrix);
-      if ((pa.y + pb.y + pc.y) / 3 >= cutoff) kept.push(a, b, d);
+      const centerY = (pa.y + pb.y + pc.y) / 3;
+      const centerZ = (pa.z + pb.z + pc.z) / 3;
+      if (centerY >= cutoff && centerZ <= cutoffZ) kept.push(a, b, d);
     }
     const trimmed = geometry.clone();
     trimmed.setIndex(kept);
@@ -513,8 +516,8 @@
       canvas.height = 72;
       const ctx = canvas.getContext("2d");
       const crop = side === "left"
-        ? { x: 58, y: 85, width: 50, height: 24 }
-        : { x: 116, y: 85, width: 50, height: 24 };
+        ? { x: 58, y: 95, width: 50, height: 24 }
+        : { x: 116, y: 95, width: 50, height: 24 };
       ctx.drawImage(avatarImage, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
