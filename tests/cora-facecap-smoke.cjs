@@ -60,6 +60,7 @@ const { chromium } = require("playwright");
     assert.ok(initial.particleCount <= 6500, "The mobile-sized face must stay within its GPU particle budget.");
     assert.ok(initial.hairMeshes.includes("cora-hair-shell"), "The reference-textured curved 3D hair shell must be present.");
     assert.ok(initial.hairMotionEnabled === true, "The hairstyle must have a live idle motion driver.");
+    assert.match(fs.readFileSync(path.join(root, "cora-face.js"), "utf8"), /hairGroup\.rotation\.z\s*=\s*Math\.sin/, "Hair motion must be driven by a time-based sway.");
     assert.equal(initial.hairTextureMapped, true, "The hairstyle must use the actual reference portrait texture.");
 assert.equal(initial.faceMeshName, "cora-face-surface");
     assert.equal(initial.textureMapped, true, "The reference portrait texture must be mapped onto the 3D face.");
