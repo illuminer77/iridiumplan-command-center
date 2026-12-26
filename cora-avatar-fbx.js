@@ -19,7 +19,7 @@
   let ready = false, loading = false, failed = false, destroyed = false;
   let emotion = "neutral", state = "ready", voice = 0, mouth = 0, blink = 0;
   let speechText = "", speechProgress = 0, targetX = 0, targetY = 0, gazeX = 0, gazeY = 0;
-  let blinkAt = 0, blinkStart = -1, startAt = 0, lastFrame = 0, frameCount = 0;
+  let blinkAt = 0, blinkStart = -1, startAt = 0, lastFrame = 0, lastAnimTime = 0, frameCount = 0;
   let debugError = "", animationMixer = null, activeAction = null;
 
   function loadThree() {
@@ -127,8 +127,8 @@
       particles.rotation.z = Math.sin((now - startAt) * 0.00013) * 0.035;
     }
     if (headBone && headBaseRotation) {
-      headBone.rotation.y = headBaseRotation.y + gazeX * 0.11 + Math.sin((now - startAt) * 0.00045) * 0.012;
-      headBone.rotation.x = headBaseRotation.x - gazeY * 0.065 + Math.sin((now - startAt) * 0.00034) * 0.008;
+      headBone.rotation.y = headBaseRotation.y;
+      headBone.rotation.x = headBaseRotation.x;
     }
   }
 
@@ -163,6 +163,12 @@
     gazeX += (targetX - gazeX) * 0.07;
     gazeY += (targetY - gazeY) * 0.07;
     updateBlink(now);
+    if (animationMixer) {
+      const delta = lastAnimTime ? Math.min(0.05, (now - lastAnimTime) / 1000) : 0;
+      animationMixer.update(delta);
+    }
+    lastAnimTime = now;
+    if (model) { model.rotation.y = gazeX * 0.035; model.rotation.x = -gazeY * 0.018; }
     applyMorphs(now);
     renderer.render(scene, camera);
     lastFrame = now;
@@ -201,9 +207,11 @@
     loading = true;
     try {
       await loadThree();
+      if (destroyed) return;
       const loader = new FBXLoader();
       loader.setCrossOrigin("anonymous");
       model = await loader.loadAsync(MODEL_URL);
+      if (destroyed) return;
       model.name = "CoraRenderpeopleSophia";
       const initialBounds = new THREE.Box3().setFromObject(model);
       const initialSize = initialBounds.getSize(new THREE.Vector3());
@@ -267,6 +275,7 @@
       ready = true;
       startAt = performance.now();
       blinkAt = startAt + 1100;
+      lastAnimTime = startAt;
       canvas.dataset.ready = "1";
       canvas.dataset.renderer = "renderpeople-sophia-photogrammetry";
       raf = requestAnimationFrame(draw);
