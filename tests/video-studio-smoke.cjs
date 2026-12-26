@@ -72,3 +72,9 @@ assert.match(edge,/body\.prefer_horde!==true/);
 
 assert.match(app,/const candidateModels = new Set\(\)/);
 assert.match(app,/candidateModels\.size/);
+assert.match(app,/function imageProgress\(title, percent, detail, etaSeconds, resetClock\)/);
+assert.match(app,/coraImageProgressFill/);
+assert.match(app,/setTimeout\(resolve, 2000\)/);
+assert.match(app,/value:"1",label:"۱ لایه · سریع‌ترین"/);
+assert.match(app,/value:"7",label:"۷ لایه · حداکثر جزئیات"/);
+assert.match(app,/const requestedSize = 768/);
