@@ -12,6 +12,9 @@ on:
       - ".github/workflows/cora-avatar-check.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -25,6 +28,28 @@ jobs:
           node --check cora-avatar-fbx.js
           node --check cora-face.js
           node --check app.js
+      - name: Download and self-host the Sophia photogrammetry model
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          if [ ! -s assets/cora-renderpeople-sophia.fbx ]; then
+            URL="https://raw.githubusercontent.com/s0ck3t/VideoIntoBlenderModel/c1f1fa8f01524d60197c4d65306349e266d339cb/assets/rigs/renderpeople_sophia.fbx"
+            curl --fail --location --retry 2 --silent --show-error "$URL" --output assets/cora-renderpeople-sophia.fbx
+            python - <<'PY'
+          from pathlib import Path
+          p = Path("assets/cora-renderpeople-sophia.fbx")
+          data = p.read_bytes()
+          assert data.startswith(b"Kaydara FBX Binary"), "Not a binary FBX"
+          assert len(data) > 1_000_000, f"Unexpectedly small FBX: {len(data)} bytes"
+          print(f"Validated Sophia FBX: {len(data):,} bytes")
+          PY
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add assets/cora-renderpeople-sophia.fbx
+            git commit -m "Add Renderpeople Sophia photogrammetry avatar asset"
+            git push origin HEAD:main
+          fi
       - name: Install headless browser for FBX validation
         run: |
           npm install --no-save --no-package-lock playwright@1.57.0
