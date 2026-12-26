@@ -901,7 +901,7 @@
     const cards = history.slice(0, 8).map(function (item) {
       return "<article class='cora-image-result'><a class='cora-image-open' href='" + escapeText(item.url) + "' target='_blank' rel='noopener' aria-label='باز کردن تصویر در اندازه اصلی'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'></a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a href='" + escapeText(item.url) + "' target='_blank' rel='noopener'>باز کردن تصویر</a></small></article>";
     }).join("");
-    return controlCard("CORA Image Generator · Sana + AI Horde",
+    return controlCard("CORA Image Generator · FLUX Schnell + AI Horde",
       "<p>حالت سریع به‌صورت پیش‌فرض با یک مرحله اجرا می‌شود. برای جزئیات بیشتر می‌توانی ۲، ۴ یا ۷ مرحله را انتخاب کنی؛ سرعت صف GPU رایگان به ظرفیت لحظه‌ای شبکه وابسته است.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
@@ -1078,7 +1078,7 @@
       url: finalUrl,
       prompt: originalPrompt || promptText,
       resolution: (finalUpscaled ? "Nomos 8K ×4" : "بازسازی چندلایه") + " · " + completed + "/" + total + " layers",
-      provider: "Pollinations Sana + AI Horde",
+      provider: "Pollinations FLUX Schnell + AI Horde",
       models: modelsUsed,
       created_at: new Date().toISOString()
     }];
