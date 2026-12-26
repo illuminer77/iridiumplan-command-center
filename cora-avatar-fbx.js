@@ -229,9 +229,11 @@
       const stageWidth = host.clientWidth || 600, stageHeight = host.clientHeight || 700;
       camera = new THREE.PerspectiveCamera(29, stageWidth / stageHeight, 0.01, 100);
       const head = findHead();
-      const distance = 0.78;
-      camera.position.copy(head.position).add(head.forward.clone().multiplyScalar(distance)).add(new THREE.Vector3(0, 0.015, 0));
-      camera.lookAt(head.position.clone().add(new THREE.Vector3(0, 0.025, 0)));
+      const distance = 1.28;
+      const faceTarget = head.position.clone().add(new THREE.Vector3(0, 0.105, 0));
+      camera.position.copy(faceTarget).add(head.forward.clone().multiplyScalar(distance));
+      camera.position.y += 0.015;
+      camera.lookAt(faceTarget);
 
       const ambient = new THREE.HemisphereLight(0xcbd5ff, 0x211c2b, 2.0);
       scene.add(ambient);
