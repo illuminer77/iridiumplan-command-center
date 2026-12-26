@@ -18,7 +18,7 @@
   let particles = null, particleMaterial = null, rimLight = null;
   let host = null, canvas = null, observer = null, raf = 0;
   let ready = false, loading = false, failed = false, destroyed = false;
-  let emotion = "neutral", state = "ready", voice = 0, mouth = 0, blink = 0;
+  let emotion = "neutral", state = "ready", voice = 0, mouth = 0, blink = 0, viseme = "neutral";
   let speechText = "", speechProgress = 0, targetX = 0, targetY = 0, gazeX = 0, gazeY = 0;
   let blinkAt = 0, blinkStart = -1, startAt = 0, lastFrame = 0, lastAnimTime = 0, frameCount = 0;
   let debugError = "", animationMixer = null, activeAction = null;
@@ -114,6 +114,9 @@
   function applyMorphs(now) {
     const open = Math.max(voice * 0.88, mouth);
     setMorph("jawOpen", open);
+    setMorph("mouthFunnel", viseme === "round" ? Math.max(0.22, open * 0.55) : 0);
+    setMorph("mouthPucker", viseme === "pucker" ? Math.max(0.18, open * 0.42) : 0);
+    setMorph("mouthClose", open < 0.10 ? 0.16 : 0);
     setMorph("mouthSmileLeft", emotion === "joy" ? 0.34 : 0);
     setMorph("mouthSmileRight", emotion === "joy" ? 0.34 : 0);
     setMorph("mouthFrownLeft", emotion === "sad" || emotion === "empathy" ? 0.24 : 0);
@@ -313,10 +316,11 @@
 
   function setState(value) { state = String(value || "ready"); if (canvas) canvas.dataset.state = state; }
   function setVoiceLevel(value) { voice = Math.max(0, Math.min(1, Number(value) || 0)); if (voice > 0.025) state = "speaking"; }
-  function setSpeechText(value) { speechText = String(value || ""); speechProgress = 0; mouth = 0; }
+  function setSpeechText(value) { speechText = String(value || ""); speechProgress = 0; mouth = 0; viseme = "neutral"; }
   function setSpeechProgress(value) {
     speechProgress = Math.max(0, Math.min(1, Number(value) || 0));
     const ch = speechText[Math.min(speechText.length - 1, Math.floor(speechProgress * Math.max(1, speechText.length)))] || "";
+    viseme = /[وؤ]/.test(ch) ? "round" : /[یيئ]/.test(ch) ? "pucker" : "neutral";
     mouth = /[اآأإعحخ]/.test(ch) ? 0.56 : /[وؤ]/.test(ch) ? 0.34 : /[بم]/.test(ch) ? 0.02 : 0.22;
   }
 
