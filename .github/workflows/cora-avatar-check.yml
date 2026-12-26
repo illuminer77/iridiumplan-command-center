@@ -62,7 +62,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cora-tablet-render-proof
-          path: artifacts/*.png
+          path: artifacts/cora-tablet-viewport.png
           if-no-files-found: error
       - name: Verify deployed app, login UI, and live avatar asset
         run: node scripts/cora-live-smoke.mjs
