@@ -1,87 +1,14 @@
-name: Cora avatar asset verification
+name: Legacy Cora avatar verification (manual only)
 
 on:
-  push:
-    paths:
-      - "cora-avatar-fbx.js"
-      - "cora-face.js"
-      - "app.js"
-      - "index.html"
-      - "assets/CORA-PHOTOGRAMMETRY-SOURCE.md"
-      - "scripts/cora-fbx-smoke.mjs"
-      - "scripts/cora-live-smoke.mjs"
-      - ".github/workflows/cora-avatar-check.yml"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  verify:
-    runs-on: ubuntu-24.04
+  legacy:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Check JavaScript syntax
-        run: |
-          node --check cora-avatar-fbx.js
-          node --check cora-face.js
-          node --check app.js
-          node --check scripts/cora-fbx-smoke.mjs
-          node --check scripts/cora-live-smoke.mjs
-      - name: Download and self-host the Sophia photogrammetry model
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p assets
-          if [ ! -s assets/cora-renderpeople-sophia.fbx ]; then
-            URL="https://raw.githubusercontent.com/s0ck3t/VideoIntoBlenderModel/c1f1fa8f01524d60197c4d65306349e266d339cb/assets/rigs/renderpeople_sophia.fbx"
-            curl --fail --location --retry 2 --silent --show-error "$URL" --output assets/cora-renderpeople-sophia.fbx
-            python - <<'PY'
-          from pathlib import Path
-          p = Path("assets/cora-renderpeople-sophia.fbx")
-          data = p.read_bytes()
-          assert data.startswith(b"Kaydara FBX Binary"), "Not a binary FBX"
-          assert len(data) > 1_000_000, f"Unexpectedly small FBX: {len(data)} bytes"
-          print(f"Validated Sophia FBX: {len(data):,} bytes")
-          PY
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add assets/cora-renderpeople-sophia.fbx
-            git commit -m "Add Renderpeople Sophia photogrammetry avatar asset"
-            git push origin HEAD:main
-          fi
-      - name: Install headless browser for FBX validation
-        run: |
-          npm install --no-save --no-package-lock playwright@1.57.0
-          npx playwright install --with-deps chromium
-      - name: Load Sophia FBX and verify rig plus ARKit shapes
-        run: node scripts/cora-fbx-smoke.mjs
-      - name: Upload real rendered avatar screenshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: cora-tablet-render-proof
-          path: artifacts/cora-tablet-viewport.png
-          if-no-files-found: error
-      - name: Verify deployed app, login UI, and live avatar asset
-        run: node scripts/cora-live-smoke.mjs
-      - name: Verify pinned photogrammetry asset is downloadable
-        shell: bash
-        run: |
-          set -euo pipefail
-          URL="https://raw.githubusercontent.com/s0ck3t/VideoIntoBlenderModel/c1f1fa8f01524d60197c4d65306349e266d339cb/assets/rigs/renderpeople_sophia.fbx"
-          curl --fail --location --retry 2 --silent --show-error "$URL" --output /tmp/renderpeople_sophia.fbx
-          python - <<'PY'
-          from pathlib import Path
-          p = Path("/tmp/renderpeople_sophia.fbx")
-          data = p.read_bytes()
-          assert data.startswith(b"Kaydara FBX Binary"), "Downloaded file is not a binary FBX"
-          assert len(data) > 1_000_000, f"Unexpectedly small FBX: {len(data)} bytes"
-          print(f"Verified Renderpeople Sophia FBX: {len(data):,} bytes")
-          PY
-      - name: Check integration wiring
-        run: |
-          grep -q 'cora-avatar-fbx.js' index.html
-          grep -q 'renderpeople-sophia-photogrammetry' cora-avatar-fbx.js
+      - name: Explain retired avatar workflow
+        run: echo "Cora now uses the inline radial equalizer. Avatar/FBX verification is retired."
