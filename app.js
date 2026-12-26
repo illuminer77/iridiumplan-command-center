@@ -940,7 +940,7 @@
         stream: false
       });
       const translated = String(result.answer || result.reply || result.response || "").trim();
-      if (translated && /[a-z]{3}/i.test(translated) && translated.length < 3000) return translated;
+      if (translated && /[a-z]{3}/i.test(translated) && translated.length < 3000) return translated + ", high visual fidelity, precise object geometry, coherent composition, realistic material textures, fine details, natural lighting, crisp focus, professional image quality; include only the subjects and objects explicitly requested";
     } catch (_) {}
     return originalPrompt;
   }
