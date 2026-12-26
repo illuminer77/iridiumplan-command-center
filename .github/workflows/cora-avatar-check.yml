@@ -29,6 +29,7 @@ jobs:
           node --check cora-face.js
           node --check app.js
           node --check scripts/cora-fbx-smoke.mjs
+          node --check scripts/cora-live-smoke.mjs
       - name: Download and self-host the Sophia photogrammetry model
         shell: bash
         run: |
@@ -63,6 +64,8 @@ jobs:
           name: cora-tablet-render-proof
           path: artifacts/*.png
           if-no-files-found: error
+      - name: Verify deployed app, login UI, and live avatar asset
+        run: node scripts/cora-live-smoke.mjs
       - name: Verify pinned photogrammetry asset is downloadable
         shell: bash
         run: |
