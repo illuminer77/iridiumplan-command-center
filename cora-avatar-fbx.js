@@ -83,7 +83,7 @@
   }
 
   function buildParticles(center) {
-    const count = 760, positions = new Float32Array(count * 3), sizes = new Float32Array(count);
+    const count = 360, positions = new Float32Array(count * 3), sizes = new Float32Array(count);
     for (let i = 0; i < count; i++) {
       const t = Math.random() * Math.PI * 2;
       const y = (Math.random() - 0.5) * 0.46;
@@ -97,12 +97,12 @@
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
     particleMaterial = new THREE.PointsMaterial({
-      color: COLORS[emotion], size: 0.007, transparent: true,
-      opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending,
+      color: COLORS[emotion], size: 0.005, transparent: true,
+      opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending,
       sizeAttenuation: true
     });
     particles = new THREE.Points(geometry, particleMaterial);
-    particles.position.copy(center);
+    particles.position.copy(center).add(new THREE.Vector3(0, 0, -0.24));
     scene.add(particles);
   }
 
@@ -240,22 +240,22 @@
       const stageWidth = host.clientWidth || 600, stageHeight = host.clientHeight || 700;
       camera = new THREE.PerspectiveCamera(29, stageWidth / stageHeight, 0.01, 100);
       const head = findHead();
-      cameraDistance = 0.95;
-      cameraTarget = head.position.clone().add(new THREE.Vector3(0, 0.105, 0));
+      cameraDistance = 0.80;
+      cameraTarget = head.position.clone().add(new THREE.Vector3(0, 0.065, 0));
       const faceTarget = cameraTarget;
       camera.position.copy(faceTarget).add(head.forward.clone().multiplyScalar(cameraDistance));
       camera.position.y += 0.015;
       camera.lookAt(faceTarget);
 
-      const ambient = new THREE.HemisphereLight(0xcbd5ff, 0x211c2b, 2.0);
+      const ambient = new THREE.HemisphereLight(0xcbd5ff, 0x211c2b, 1.25);
       scene.add(ambient);
-      const key = new THREE.DirectionalLight(0xffe4d1, 2.4);
+      const key = new THREE.DirectionalLight(0xffe4d1, 1.8);
       key.position.copy(head.position).add(new THREE.Vector3(-1.8, 2.0, 2.4));
       scene.add(key);
-      const fill = new THREE.DirectionalLight(0x9ba9e8, 1.0);
+      const fill = new THREE.DirectionalLight(0x9ba9e8, 0.7);
       fill.position.copy(head.position).add(new THREE.Vector3(2.0, 0.4, 1.8));
       scene.add(fill);
-      rimLight = new THREE.DirectionalLight(COLORS.neutral, 1.35);
+      rimLight = new THREE.DirectionalLight(COLORS.neutral, 0.85);
       rimLight.position.copy(head.position).add(new THREE.Vector3(0.5, 1.5, -1.8));
       scene.add(rimLight);
 
@@ -285,7 +285,7 @@
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 1.0;
       renderer.setClearColor(0x000000, 0);
       resize();
       const status = document.getElementById("coraState");
