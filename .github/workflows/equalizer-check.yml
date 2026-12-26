@@ -48,7 +48,7 @@ jobs:
           node --check tests/pollinations-classic-image-smoke.cjs
       - name: Check equalizer and app integration
         run: node tests/equalizer-smoke.cjs
-      - name: Check CORA Video Studio regressions
+      - name: Check CORA Video Studio and AI enhancement regressions
         run: node tests/video-studio-smoke.cjs
       - name: Verify the deployed Image Generator on GitHub Pages
         run: node tests/live-image-generator-smoke.cjs
