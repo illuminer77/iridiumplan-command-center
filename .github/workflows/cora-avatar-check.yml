@@ -9,6 +9,7 @@ on:
       - "index.html"
       - "assets/CORA-PHOTOGRAMMETRY-SOURCE.md"
       - "scripts/cora-fbx-smoke.mjs"
+      - "scripts/cora-live-smoke.mjs"
       - ".github/workflows/cora-avatar-check.yml"
   workflow_dispatch:
 
