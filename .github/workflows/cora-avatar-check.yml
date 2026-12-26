@@ -61,7 +61,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cora-tablet-render-proof
-          path: artifacts/cora-tablet-viewport.png
+          path: artifacts/*.png
           if-no-files-found: error
       - name: Verify pinned photogrammetry asset is downloadable
         shell: bash
