@@ -901,10 +901,10 @@
       return "<article class='cora-image-result'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.resolution || "خروجی") + "</small></article>";
     }).join("");
     return controlCard("CORA Image Generator · AI Horde",
-      "<p>حالت پیش‌فرض: تولید پایهٔ رایگان با وضوح 1024 پیکسل. ارتقای ×4 اختیاری است و ممکن است به Kudos یا ظرفیت جداگانه نیاز داشته باشد.</p>" +
+      "<p>حالت پایه رایگان است؛ درخواست تا 1024 پیکسل است و با توجه به ظرفیت رایگان ممکن است وضوح کاهش یابد. ارتقای ×4 اختیاری است و ممکن است به Kudos نیاز داشته باشد.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      controlSelect("خروجی", "size", [{value:"1k",label:"پایهٔ رایگان · 1024px"},{value:"4k",label:"ارتقای اختیاری ×4 · ممکن است به Kudos نیاز داشته باشد"}]) +
+      controlSelect("خروجی", "size", [{value:"1k",label:"پایهٔ رایگان · تا 1024px"},{value:"4k",label:"ارتقای اختیاری ×4 · ممکن است به Kudos نیاز داشته باشد"}]) +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
