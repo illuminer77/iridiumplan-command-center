@@ -13,22 +13,23 @@ const headers = {
   const liveModels = modelResponse.ok ? await modelResponse.json().catch(() => []) : [];
   const preferred = ["Realistic Vision", "Deliberate 3.0", "Juggernaut XL"];
   const selectedModels = preferred.map(name => liveModels.find(model => model.name === name && Number(model.count || 0) > 0)).filter(Boolean).sort((a,b) => Number(a.eta || 0) - Number(b.eta || 0)).map(model => model.name);
+  const payload = {
+    prompt: "Cinematic storyboard test frame, a quiet futuristic film set at dawn, realistic lighting, no text.",
+    params: { width: 1024, height: 576, steps: 20, cfg_scale: 7, n: 1, sampler_name: "k_euler", karras: true },
+    nsfw: false,
+    censor_nsfw: true,
+    trusted_workers: false,
+    r2: true,
+    replacement_filter: true,
+    slow_workers: true,
+    allow_downgrade: true,
+    dry_run: false
+  };
+  if (selectedModels.length) payload.models = selectedModels;
   const submitted = await fetch(api + "/generate/async", {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      prompt: "Cinematic storyboard test frame, a quiet futuristic film set at dawn, realistic lighting, no text.",
-      params: { width: 1024, height: 576, steps: 20, cfg_scale: 7, n: 1, sampler_name: "k_euler", karras: true },
-      models: selectedModels,
-      nsfw: false,
-      censor_nsfw: true,
-      trusted_workers: false,
-      r2: true,
-      replacement_filter: true,
-      slow_workers: true,
-      allow_downgrade: true,
-      dry_run: false
-    }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(45000)
   });
   const job = await submitted.json().catch(() => ({}));
