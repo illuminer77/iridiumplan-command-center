@@ -58,7 +58,7 @@
       },
       body: JSON.stringify(Object.assign({ action: action }, extra || {})),
       cache: "no-store",
-      signal: AbortSignal.timeout(25000)
+      signal: AbortSignal.timeout(125000)
     });
     const raw = await response.text();
     let payload = {};
@@ -899,13 +899,13 @@
   function renderImageGenerator() {
     const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
     const cards = history.slice(0, 8).map(function (item) {
-      return "<article class='cora-image-result'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.resolution || "خروجی") + "</small></article>";
+      return "<article class='cora-image-result'><a class='cora-image-open' href='" + escapeText(item.url) + "' target='_blank' rel='noopener' aria-label='باز کردن تصویر در اندازه اصلی'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'></a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a href='" + escapeText(item.url) + "' target='_blank' rel='noopener'>باز کردن تصویر</a></small></article>";
     }).join("");
-    return controlCard("CORA Image Generator · AI Horde",
-      "<p>تولید پایه با Pollinations Classic بدون کلید و حساب است؛ خروجی تا 768px و محدودیت یک تصویر در هر 45 ثانیه برای هر IP دارد. در صورت محدودیت، AI Horde مسیر جایگزین است. ارتقای ×4 اختیاری است و ممکن است به Kudos نیاز داشته باشد.</p>" +
+    return controlCard("CORA Image Generator · FLUX",
+      "<p>موتور اصلی: FLUX با بهبود خودکار پرامپت و ذخیرهٔ تصویر در فضای ابری. اگر ظرفیت FLUX در دسترس نباشد، AI Horde به‌عنوان مسیر جایگزین استفاده می‌شود.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      controlSelect("خروجی", "size", [{value:"1k",label:"پایهٔ رایگان · Pollinations 768px"},{value:"4k",label:"ارتقای اختیاری ×4 · ممکن است به Kudos نیاز داشته باشد"}]) +
+      controlSelect("خروجی", "size", [{value:"1k",label:"پایهٔ رایگان · FLUX"},{value:"4k",label:"ارتقای اختیاری ×4 · ممکن است به Kudos نیاز داشته باشد"}]) +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
@@ -1042,7 +1042,7 @@
         const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale });
         if (result.image && result.image.url) {
           const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
-          history.unshift({ url: result.image.url, prompt: promptText, resolution: "Pollinations · " + result.image.width + "×" + result.image.height, provider: "Pollinations", created_at: new Date().toISOString() });
+          history.unshift({ url: result.image.url, prompt: promptText, resolution: "FLUX · " + result.image.width + "×" + result.image.height, provider: result.image.provider || "FLUX", created_at: new Date().toISOString() });
           localStorage.setItem("cora.image.history", JSON.stringify(history.slice(0, 20)));
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
           controlNotice = result.message || "تصویر پایه با Pollinations آماده شد.";
