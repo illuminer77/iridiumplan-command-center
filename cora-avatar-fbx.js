@@ -1,8 +1,8 @@
-/* Cora photogrammetry avatar renderer — Renderpeople Sophia, remote source, 52 ARKit shapes. */
+/* CORA realistic Rocketbox avatar renderer — 52 ARKit shapes, 13 motion clips. */
 (function (window, document) {
   "use strict";
 
-  const MODEL_URL = new URL("./assets/cora-renderpeople-sophia.fbx", document.baseURI).href;
+  const MODEL_URL = new URL("./assets/cora-aisha-realistic.glb", document.baseURI).href;
   const RAW_MODEL_URL = "https://raw.githubusercontent.com/s0ck3t/VideoIntoBlenderModel/c1f1fa8f01524d60197c4d65306349e266d339cb/assets/rigs/renderpeople_sophia.fbx";
   const THREE_VERSION = "0.180.0";
   const THREE_CDN = "https://cdn.jsdelivr.net/npm/three@" + THREE_VERSION;
@@ -12,7 +12,7 @@
   };
 
   const previousFace = window.CoraFace;
-  let THREE = null, FBXLoader = null;
+  let THREE = null, GLTFLoader = null, FBXLoader = null;
   let renderer = null, scene = null, camera = null, model = null;
   let headBone = null, headBaseRotation = null, morphMeshes = [], morphMaps = [];
   let particles = null, particleMaterial = null, rimLight = null;
@@ -24,11 +24,12 @@
   let debugError = "", animationMixer = null, activeAction = null, cameraTarget = null, cameraDistance = 1.28, modelBaseRotation = null;
 
   function loadThree() {
-    if (THREE && FBXLoader) return Promise.resolve();
+    if (THREE && GLTFLoader && FBXLoader) return Promise.resolve();
     return Promise.all([
       import(THREE_CDN + "/build/three.module.js"),
+      import(THREE_CDN + "/examples/jsm/loaders/GLTFLoader.js"),
       import(THREE_CDN + "/examples/jsm/loaders/FBXLoader.js")
-    ]).then(([three, loader]) => { THREE = three; FBXLoader = loader.FBXLoader; });
+    ]).then(([three, gltf, fbx]) => { THREE = three; GLTFLoader = gltf.GLTFLoader; FBXLoader = fbx.FBXLoader; });
   }
 
   function normalizeName(value) {
@@ -180,7 +181,7 @@
     if (canvas) {
       canvas.dataset.ready = "1";
       canvas.dataset.frames = String(frameCount);
-      canvas.dataset.renderer = "renderpeople-sophia-photogrammetry";
+      canvas.dataset.renderer = "rocketbox-aisha-glb";
       canvas.dataset.state = state;
     }
     raf = requestAnimationFrame(draw);
@@ -212,17 +213,25 @@
     try {
       await loadThree();
       if (destroyed) return;
-      const loader = new FBXLoader();
-      loader.setCrossOrigin("anonymous");
+      const loader = new GLTFLoader();
+      let clips = [];
       try {
-        model = await loader.loadAsync(MODEL_URL);
-      } catch (cdnError) {
-        model = await loader.loadAsync(RAW_MODEL_URL);
+        const gltf = await loader.loadAsync(MODEL_URL);
+        model = gltf.scene;
+        clips = gltf.animations || [];
+        model.name = "CoraAishaRocketbox";
+      } catch (glbError) {
+        const fallbackLoader = new FBXLoader();
+        fallbackLoader.setCrossOrigin("anonymous");
+        try {
+          model = await fallbackLoader.loadAsync(new URL("./assets/cora-renderpeople-sophia.fbx", document.baseURI).href);
+        } catch (localError) {
+          model = await fallbackLoader.loadAsync(RAW_MODEL_URL);
+        }
+        model.name = "CoraRenderpeopleFallback";
+        model.rotation.x = Math.PI / 2;
       }
       if (destroyed) return;
-      model.name = "CoraRenderpeopleSophia";
-      // This Renderpeople FBX is Z-up; rotate its body axis into Three.js Y-up before fitting.
-      model.rotation.x = Math.PI / 2;
       modelBaseRotation = model.rotation.clone();
       model.updateMatrixWorld(true);
       const initialBounds = new THREE.Box3().setFromObject(model);
@@ -270,9 +279,10 @@
       buildMorphMaps();
       scene.add(model);
       buildParticles(head.position);
-      if (model.animations && model.animations.length) {
+      if (clips.length) {
         animationMixer = new THREE.AnimationMixer(model);
-        activeAction = animationMixer.clipAction(model.animations[0]);
+        const idleClip = clips.find(clip => /idle/i.test(clip.name)) || clips[0];
+        activeAction = animationMixer.clipAction(idleClip);
         activeAction.play();
       }
 
@@ -292,7 +302,7 @@
       blinkAt = startAt + 1100;
       lastAnimTime = startAt;
       canvas.dataset.ready = "1";
-      canvas.dataset.renderer = "renderpeople-sophia-photogrammetry";
+      canvas.dataset.renderer = "rocketbox-aisha-glb";
       raf = requestAnimationFrame(draw);
     } catch (error) {
       fallback(error);
