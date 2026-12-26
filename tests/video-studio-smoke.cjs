@@ -48,7 +48,7 @@ assert.match(js,/originalImage=shot\.image/);
 new Function(js);
 console.log("CORA Video Studio and Image Generator syntax and regression checks passed");
 
-assert.match(app,/controlSelect\("تعداد لایه‌های بازسازی", "passes"/);
+assert.match(app,/controlSelect\("بازسازی اضافی", "passes"/);
 for (const pair of ['value:"0",label:"بدون بازسازی · سریع‌ترین"','value:"1",label:"۱ مرحله · بهبود بیشتر"','value:"2",label:"۲ مرحله · جزئیات بیشتر"','value:"4",label:"۴ مرحله · کندتر"','value:"7",label:"۷ مرحله · بسیار کند"']) assert.ok(app.includes(pair), "missing layer option: "+pair);
 assert.match(app,/async function imageToWebpBase64\(url\)/);
 assert.match(app,/async function runImagePipeline\(baseUrl, promptText, upscale, passes, originalPrompt\)/);
