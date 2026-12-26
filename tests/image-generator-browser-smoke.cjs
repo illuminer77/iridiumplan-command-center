@@ -62,7 +62,8 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
         await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "UNEXPECTED_ACTION" }) });
       }
     });
-    await page.route("https://mock.r2.dev/**", route => route.fulfill({ status: 200, contentType: "image/png", body: png }));\n    await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/**", route => route.fulfill({ status: 200, contentType: "image/jpeg", body: png }));
+    await page.route("https://mock.r2.dev/**", route => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+    await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/**", route => route.fulfill({ status: 200, contentType: "image/jpeg", body: png }));
 
     await page.goto(base + "?browser-smoke=" + Date.now(), { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
