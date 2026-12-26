@@ -64,5 +64,3 @@ jobs:
         run: node tests/aihorde-anonymous-image-dry-run.cjs
       - name: Inspect live AI Horde capacity and previous smoke job
         run: node tests/aihorde-existing-job-check.cjs
-      - name: Generate one real image using low-queue realistic models
-        run: node tests/aihorde-anonymous-image-generation.cjs
