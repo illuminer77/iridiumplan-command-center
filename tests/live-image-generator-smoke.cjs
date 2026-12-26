@@ -1,0 +1,40 @@
+const assert = require("node:assert/strict");
+
+const base = "https://illuminer77.github.io/iridiumplan-command-center/";
+const deadline = Date.now() + 180000;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+let lastError = "GitHub Pages has not served the latest Image Generator build yet.";
+
+(async () => {
+  for (let attempt = 1; Date.now() < deadline; attempt++) {
+    const cache = "?iridium-smoke=" + Date.now();
+    try {
+      const [htmlResponse, appResponse, studioResponse] = await Promise.all([
+        fetch(base + cache, { cache: "no-store" }),
+        fetch(base + "app.js" + cache, { cache: "no-store" }),
+        fetch(base + "cora-video-studio.js" + cache, { cache: "no-store" })
+      ]);
+      assert.equal(htmlResponse.status, 200, "Live index.html must return HTTP 200");
+      assert.equal(appResponse.status, 200, "Live app.js must return HTTP 200");
+      assert.equal(studioResponse.status, 200, "Live CORA Video Studio must return HTTP 200");
+      const [html, app, studio] = await Promise.all([
+        htmlResponse.text(), appResponse.text(), studioResponse.text()
+      ]);
+      assert.ok(html.includes('id="imageGeneratorButton"'), "Live UI must expose Image Generator");
+      assert.ok(app.includes('پایهٔ رایگان · تا 1024px'), "Live app must include the free base tier");
+      assert.ok(app.includes('activeControlTab = "images"'), "Image Generator button must open its tab");
+      assert.ok(studio.includes("async function generateShotImage(index=n)"), "Storyboard must generate an individual shot image");
+      assert.ok(studio.includes("async function generateAllShotImages()"), "Storyboard must support sequential batch generation");
+      console.log("LIVE_IMAGE_GENERATOR_OK", JSON.stringify({ attempt, html: htmlResponse.status, app: appResponse.status, studio: studioResponse.status }));
+      return;
+    } catch (error) {
+      lastError = error.message || String(error);
+      console.log("Waiting for GitHub Pages update:", lastError);
+      await sleep(6000);
+    }
+  }
+  throw new Error("Live Image Generator verification failed after 180 seconds: " + lastError);
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});
