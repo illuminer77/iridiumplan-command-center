@@ -14,6 +14,7 @@ on:
       - "tests/image-generator-browser-smoke.cjs"
       - "tests/aihorde-anonymous-image-dry-run.cjs"
       - "tests/aihorde-anonymous-image-generation.cjs"
+      - "supabase/functions/cora-image-generator/index.ts"
       - "tests/equalizer-smoke.cjs"
       - ".github/workflows/equalizer-check.yml"
   workflow_dispatch:
@@ -29,6 +30,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check CORA image generator Edge Function
+        run: deno check --no-lock supabase/functions/cora-image-generator/index.ts
       - name: Check JavaScript syntax
         run: |
           node --check app.js
