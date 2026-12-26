@@ -1,0 +1,93 @@
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+
+const base = "https://illuminer77.github.io/iridiumplan-command-center/";
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz3sAAAAASUVORK5CYII=", "base64");
+
+(async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 });
+    const pageErrors = [];
+    let jobs = 0;
+    page.on("pageerror", error => pageErrors.push(error.message));
+
+    await page.addInitScript(() => {
+      localStorage.setItem("sb-qvxlodifxnxzapyzmijh-auth-token", JSON.stringify({
+        currentSession: {
+          access_token: "browser-smoke-owner-token",
+          refresh_token: "browser-smoke-refresh-token",
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: "00000000-0000-4000-8000-000000000077", email: "browser-smoke-owner@example.invalid" }
+        }
+      }));
+    });
+
+    await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/functions/v1/iridium-core", async route => {
+      const body = route.request().postDataJSON() || {};
+      const payload = body.action === "dashboard"
+        ? { counts: {}, owner: { email: "browser-smoke-owner@example.invalid" }, providers: [], agents: [], approvals: [], memories: [], tasks: [], api_connectors: [] }
+        : body.action === "conversation_list" ? { conversations: [] } : { ok: true, conversations: [], messages: [] };
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payload) });
+    });
+
+    await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/functions/v1/cora-image-generator", async route => {
+      const body = route.request().postDataJSON() || {};
+      if (body.action === "submit") {
+        jobs += 1;
+        await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ ok: true, id: "browser-job-" + jobs }) });
+      } else if (body.action === "status") {
+        const id = String(body.id || "browser-job-1");
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ ok: true, done: true, faulted: false, images: [{ url: "https://mock.r2.dev/" + id + ".png" }] })
+        });
+      } else {
+        await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "UNEXPECTED_ACTION" }) });
+      }
+    });
+    await page.route("https://mock.r2.dev/**", route => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+
+    await page.goto(base + "?browser-smoke=" + Date.now(), { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
+
+    await page.locator("#imageGeneratorButton").click();
+    await page.waitForSelector('form[data-form="image"]', { timeout: 15000 });
+    const size = await page.locator('form[data-form="image"] select[name="size"]').inputValue();
+    assert.equal(size, "1k", "free base generation must be selected by default");
+    await page.locator('form[data-form="image"] textarea[name="prompt"]').fill("cinematic storyboard image, browser smoke test");
+    await page.locator('form[data-form="image"] button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector("#coraImageResults img")?.src.includes("browser-job-1.png"), { timeout: 30000 });
+
+    await page.locator("#closeSettings").click();
+    await page.locator('button[aria-label="استودیوی ویدئو"]').click();
+    await page.waitForSelector("#cvs.open", { timeout: 15000 });
+    await page.locator('[data-act="add"]').click();
+    await page.locator("#sdesc").fill("A cinematic test shot.");
+    await page.locator("#sprompt").fill("A cinematic test shot, realistic lighting.");
+    await page.locator('[data-act="generate-image"]').click();
+    await page.waitForFunction(() => document.querySelector("#cvs .vprev img")?.src.includes("browser-job-2.png"), { timeout: 30000 });
+
+    await page.locator('[data-act="add"]').click();
+    await page.locator("#sdesc").fill("Second storyboard shot.");
+    await page.locator("#sprompt").fill("Second cinematic shot, same visual continuity.");
+    await page.locator('[data-act="generate-all"]').click();
+    await page.waitForFunction(() => Array.from(document.querySelectorAll("#cvs .vshot img")).filter(img => img.src.includes("browser-job-")).length === 2, { timeout: 30000 });
+
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
+    await page.locator('button[aria-label="استودیوی ویدئو"]').click();
+    await page.waitForSelector("#cvs.open", { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll("#cvs .vshot img[src^='https://mock.r2.dev/']").length === 2, { timeout: 15000 });
+
+    assert.equal(jobs, 3, "one main image, one per-shot image, and one batch image should be requested");
+    assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
+    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", jobs, storyboardImages: 2, persistence: true }));
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exit(1);
+});
