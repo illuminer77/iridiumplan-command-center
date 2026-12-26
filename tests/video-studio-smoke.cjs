@@ -69,4 +69,6 @@ assert.match(app,/Do not add people, women, faces/);
 assert.match(app,/cora\.image\.providerPriority/);
 assert.match(app,/prefer_horde:\s*preferHorde/);
 assert.match(edge,/body\.prefer_horde!==true/);
-\nassert.match(app,/const candidateModels = new Set\(\)/);\nassert.match(app,/candidateModels\.size/);\n
+
+assert.match(app,/const candidateModels = new Set\(\)/);
+assert.match(app,/candidateModels\.size/);\n
