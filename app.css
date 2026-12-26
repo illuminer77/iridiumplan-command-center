@@ -33,9 +33,6 @@ button{cursor:pointer}
 .icon-button:hover,.icon-button.active{border-color:rgba(168,139,255,.55);color:#fff;background:rgba(104,77,161,.28)}
 .workspace{width:min(1500px,100%);margin:0 auto;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(330px,.8fr);gap:clamp(12px,2vw,26px);padding:clamp(12px,2vw,26px)}
 .portrait-stage{position:relative;min-height:540px;isolation:isolate;min-width:0;overflow:hidden;border:1px solid rgba(174,151,255,.18);border-radius:28px;background:radial-gradient(ellipse at 50% 43%,rgba(71,59,109,.2),rgba(9,10,20,.9) 67%);box-shadow:inset 0 0 90px rgba(104,82,167,.08),0 25px 70px rgba(0,0,0,.18)}
-.portrait-aura{position:absolute;inset:12% 15%;border-radius:50%;background:radial-gradient(ellipse,rgba(146,115,212,.12),transparent 68%);filter:blur(24px);pointer-events:none}
-
-.cora-portrait-photo{position:absolute;z-index:0;opacity:0;left:50%;top:48%;height:min(94%,760px);width:auto;max-width:94%;object-fit:contain;object-position:center;transform:translate(-50%,-50%);filter:drop-shadow(0 0 34px rgba(150,112,255,.24));pointer-events:none;user-select:none}.cora-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;opacity:1;pointer-events:auto;touch-action:pan-y}
 .portrait-caption{position:absolute;z-index:2;bottom:22px;left:24px;display:grid;gap:3px;pointer-events:none;text-shadow:0 2px 18px #000}
 .caption-kicker{color:var(--gold);font-size:8px;letter-spacing:2px}
 .portrait-caption strong{font-size:24px;letter-spacing:5px}
@@ -129,13 +126,125 @@ button{cursor:pointer}
 @media(max-width:620px){.workspace{grid-template-rows:minmax(280px,39dvh) minmax(340px,1fr);padding:8px;gap:8px}.portrait-stage{min-height:280px}.conversation-panel{min-height:340px}.portrait-voice-controls{top:10px;right:10px;gap:6px}.portrait-voice-button{min-height:38px;padding:0 10px;border-radius:12px}.portrait-voice-button span{font-size:10px}}
 
 
-/* CORA audio equalizer — replaces the portrait renderer */
-.equalizer-stage{display:grid;place-items:center;min-height:540px;background:radial-gradient(ellipse at 50% 48%,rgba(113,81,180,.20),rgba(8,9,18,.96) 68%);isolation:isolate}
-.equalizer-orbit{position:absolute;left:50%;top:48%;width:min(72%,620px);aspect-ratio:1;border:1px solid rgba(168,139,255,.10);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
-.equalizer-orbit-one{box-shadow:0 0 70px rgba(151,115,255,.07),inset 0 0 70px rgba(151,115,255,.04);animation:eqOrbit 18s linear infinite}
-.equalizer-orbit-two{width:min(56%,480px);border-style:dashed;border-color:rgba(217,182,111,.12);animation:eqOrbit 28s linear infinite reverse}
-.cora-equalizer{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
-.portrait-caption{z-index:2}
-.portrait-voice-controls{z-index:3}
-@keyframes eqOrbit{to{transform:translate(-50%,-50%) rotate(360deg)}}
-@media(max-width:620px){.equalizer-stage{min-height:0}.equalizer-orbit{width:88%}.equalizer-orbit-two{width:68%}}
+
+/* CORA radial equalizer layout — paired with the inline renderer in index.html */
+.workspace{
+  grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr);
+  align-items:stretch;
+}
+.equalizer-stage{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  gap:12px;
+  min-width:0;
+  min-height:420px;
+  padding:12px;
+  overflow:hidden;
+  isolation:isolate;
+  border:1px solid rgba(174,151,255,.18);
+  border-radius:28px;
+  background:radial-gradient(ellipse at 50% 48%,rgba(113,81,180,.20),rgba(8,9,18,.96) 68%);
+  box-shadow:inset 0 0 90px rgba(104,82,167,.08),0 25px 70px rgba(0,0,0,.18);
+}
+.equalizer-stage .equalizer-orbit{display:none}
+.equalizer-stage .cora-equalizer{
+  position:static;
+  inset:auto;
+  display:block;
+  flex:1 1 0;
+  width:100%;
+  height:auto;
+  min-height:240px;
+  z-index:1;
+  transform:none;
+  touch-action:pan-y;
+}
+.equalizer-stage .portrait-caption{
+  position:static;
+  order:2;
+  display:grid;
+  justify-items:center;
+  gap:2px;
+  margin:0;
+  transform:none;
+  text-align:center;
+  pointer-events:none;
+  text-shadow:0 2px 18px #000;
+}
+.equalizer-stage .caption-kicker{
+  direction:ltr;
+  font-size:.7rem;
+  color:var(--gold);
+  letter-spacing:2px;
+}
+.equalizer-stage .portrait-caption strong{
+  direction:ltr;
+  font-size:1.6rem;
+  letter-spacing:.35em;
+  padding-left:.35em;
+}
+.equalizer-stage .cora-state{font-size:11px;color:#c6c0d9}
+.equalizer-stage .portrait-voice-controls{
+  position:static;
+  order:3;
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:8px;
+  margin:0;
+  direction:rtl;
+}
+.equalizer-stage .portrait-voice-button{
+  min-height:44px;
+  padding:0 18px;
+  border:1px solid rgba(217,182,111,.4);
+  border-radius:999px;
+  background:rgba(217,182,111,.08);
+  color:var(--text);
+  font:600 12px/1.2 system-ui,sans-serif;
+  cursor:pointer;
+}
+.equalizer-stage .portrait-voice-button:focus-visible{
+  outline:2px solid var(--cyan);
+  outline-offset:2px;
+}
+.equalizer-stage .portrait-voice-button.listen{
+  background:linear-gradient(135deg,rgba(169,139,255,.22),rgba(217,182,111,.12));
+}
+.equalizer-stage .portrait-voice-button.listening{
+  background:rgba(182,70,100,.32);
+  border-color:#ff9baa;
+  animation:cora-listen-pulse 1.2s ease-in-out infinite;
+}
+.equalizer-stage .portrait-voice-button.audio.muted{opacity:.62}
+@media(max-width:1050px){
+  .workspace{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(380px,46dvh) minmax(340px,1fr);
+    align-content:start;
+  }
+  .equalizer-stage{min-height:380px}
+  .conversation-panel{min-height:340px}
+}
+@media(max-width:760px){
+  .workspace{padding:10px;gap:10px}
+  .equalizer-stage{min-height:380px;border-radius:20px}
+  .equalizer-stage .cora-equalizer{min-height:200px}
+}
+@media(max-width:620px){
+  .workspace{
+    padding:8px;
+    gap:8px;
+    grid-template-rows:minmax(380px,44dvh) minmax(340px,1fr);
+  }
+  .equalizer-stage{min-height:380px;padding:10px;border-radius:18px}
+  .equalizer-stage .portrait-caption strong{font-size:1.4rem}
+  .equalizer-stage .portrait-voice-button{min-height:40px;padding:0 14px}
+  .conversation-panel{min-height:340px;padding:12px;border-radius:18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .equalizer-stage .portrait-voice-button.listening{animation:none}
+}
