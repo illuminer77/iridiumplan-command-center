@@ -17,10 +17,16 @@ Deno.serve(async(req:Request)=>{
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
    const width=Number(body.width)||512,height=Number(body.height)||512;
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
-   const payload={prompt,params:{width,height,steps:20,cfg_scale:7,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:true,slow_workers:true,allow_downgrade:true,dry_run:false};
+   const modelResponse=await fetch(base+"/status/models",{headers:{"Client-Agent":agent},signal:AbortSignal.timeout(12000)}).catch(()=>null);
+   const liveModels=modelResponse?.ok?await modelResponse.json().catch(()=>[]):[];
+   const preferred=["Realistic Vision","Deliberate 3.0","Juggernaut XL"];
+   let selectedModels=preferred.map(name=>Array.isArray(liveModels)?liveModels.find((m:any)=>m.name===name&&Number(m.count||0)>0):null).filter(Boolean).sort((a:any,b:any)=>Number(a.eta||0)-Number(b.eta||0)).map((m:any)=>m.name);
+   if(!selectedModels.length&&Array.isArray(liveModels))selectedModels=liveModels.filter((m:any)=>Number(m.count||0)>0&&!/(nsfw|hentai|pony|uncensored|adult)/i.test(String(m.name||""))).sort((a:any,b:any)=>Number(a.eta||999999)-Number(b.eta||999999)).slice(0,5).map((m:any)=>m.name);
+   const payload:any={prompt,params:{width,height,steps:20,cfg_scale:7,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:true,slow_workers:true,allow_downgrade:true,dry_run:false};
+   if(selectedModels.length)payload.models=selectedModels;
    const response=await fetch(base+"/generate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
    const data=await response.json().catch(()=>({}));if(!response.ok||!data.id){const msg=data.message||data.errors?.[0]?.message||"AI Horde request failed";const kudos=response.status===403||/kudos|upfront/i.test(String(msg)+" "+String(data.rc||""));return json({error:kudos?"FREE_CAPACITY_UNAVAILABLE":"HORDE_SUBMIT_FAILED",message:kudos?"در حال حاضر ظرفیت رایگان برای این درخواست در دسترس نیست؛ هیچ اعتباری مصرف نشده است.":msg,upstream_status:response.status,requested:{width,height}},kudos?429:502);}
-   return json({ok:true,id:data.id,kudos:data.kudos??null,requested:{width,height},message:"در صف GPUهای داوطلبانه ثبت شد؛ ممکن است سرویس وضوح را برای ظرفیت رایگان کاهش دهد."},202);
+   return json({ok:true,id:data.id,kudos:data.kudos??null,requested:{width,height},models:selectedModels,message:"در صف GPUهای داوطلبانه ثبت شد؛ مدل‌های در دسترس با صف کوتاه‌تر انتخاب شدند و ممکن است سرویس وضوح را برای ظرفیت رایگان کاهش دهد."},202);
   }
   if(action==="upscale_submit"){
    const imageUrl=typeof body.image_url==="string"?body.image_url.trim():"";
