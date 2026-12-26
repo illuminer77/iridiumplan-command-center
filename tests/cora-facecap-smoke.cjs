@@ -28,6 +28,13 @@ const { chromium } = require("playwright");
     args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]
   });
   try {
+    const appHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+    const appJs = fs.readFileSync(path.join(root, "app.js"), "utf8");
+    assert.match(appHtml, /id="coraListenButton"/, "The portrait must expose a direct talk/listen control.");
+    assert.match(appHtml, /id="coraAudioButton"/, "The portrait must expose an audio toggle.");
+    assert.match(appJs, /function playNativeSpeech\(/, "Device speech fallback must exist if cloud TTS fails.");
+    assert.match(appJs, /speechSynthesis\.speak\(utterance\)/, "Device speech fallback must actually play audio.");
+    assert.match(appJs, /SpeechRecognition \|\| window\.webkitSpeechRecognition/, "Speech input must use the browser recognition API.");
     const page = await browser.newPage({ viewport: { width: 620, height: 620 }, deviceScaleFactor: 1 });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -52,6 +59,7 @@ const { chromium } = require("playwright");
     assert.ok(initial.particleCount >= 4000, "The mobile-sized face must retain a dense 3D surface particle cloud.");
     assert.ok(initial.particleCount <= 6500, "The mobile-sized face must stay within its GPU particle budget.");
     assert.ok(initial.hairMeshes.includes("cora-hair-shell"), "The reference-textured curved 3D hair shell must be present.");
+    assert.ok(initial.hairMotionEnabled === true, "The hairstyle must have a live idle motion driver.");
     assert.equal(initial.hairTextureMapped, true, "The hairstyle must use the actual reference portrait texture.");
 assert.equal(initial.faceMeshName, "cora-face-surface");
     assert.equal(initial.textureMapped, true, "The reference portrait texture must be mapped onto the 3D face.");
