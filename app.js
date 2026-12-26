@@ -1141,18 +1141,13 @@
         imageGenerationBusy = true;
         const originalPrompt = String(data.prompt || "").trim();
         if (!originalPrompt) throw new Error("توصیف تصویر را وارد کن.");
+        imageProgress("آماده‌سازی تصویر", 2, "در حال آماده‌سازی توضیح تصویر", 0, true);
         const promptText = await prepareImagePrompt(originalPrompt);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
         const passes = Math.max(1, Math.min(7, Number(data.passes) || 1));
         const requestedSize = 768;
-        const lastImageAt = Number(localStorage.getItem("cora.pollinations.last") || 0);
-        const cooldown = Math.max(0, 46000 - (Date.now() - lastImageAt));
-        if (cooldown > 0) {
-          controlNotice = "سهمیهٔ رایگان تصویر؛ " + Math.ceil(cooldown / 1000) + " ثانیه تا درخواست بعدی…";
-          renderControl();
-          await new Promise(function (resolve) { setTimeout(resolve, cooldown); });
-        }
+        // No artificial client-side delay; provider limits are handled by failover.
         const preferHorde = localStorage.getItem("cora.image.providerPriority") === "horde";
         let result;
         try {
