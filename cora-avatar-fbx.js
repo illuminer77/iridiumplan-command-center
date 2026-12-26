@@ -21,7 +21,7 @@
   let emotion = "neutral", state = "ready", voice = 0, mouth = 0, blink = 0, viseme = "neutral";
   let speechText = "", speechProgress = 0, targetX = 0, targetY = 0, gazeX = 0, gazeY = 0;
   let blinkAt = 0, blinkStart = -1, startAt = 0, lastFrame = 0, lastAnimTime = 0, frameCount = 0;
-  let debugError = "", animationMixer = null, activeAction = null;
+  let debugError = "", animationMixer = null, activeAction = null, cameraTarget = null, cameraDistance = 1.28;
 
   function loadThree() {
     if (THREE && FBXLoader) return Promise.resolve();
@@ -229,9 +229,10 @@
       const stageWidth = host.clientWidth || 600, stageHeight = host.clientHeight || 700;
       camera = new THREE.PerspectiveCamera(29, stageWidth / stageHeight, 0.01, 100);
       const head = findHead();
-      const distance = 1.28;
-      const faceTarget = head.position.clone().add(new THREE.Vector3(0, 0.105, 0));
-      camera.position.copy(faceTarget).add(head.forward.clone().multiplyScalar(distance));
+      cameraDistance = 1.28;
+      cameraTarget = head.position.clone().add(new THREE.Vector3(0, 0.105, 0));
+      const faceTarget = cameraTarget;
+      camera.position.copy(faceTarget).add(head.forward.clone().multiplyScalar(cameraDistance));
       camera.position.y += 0.015;
       camera.lookAt(faceTarget);
 
@@ -355,6 +356,17 @@
     if (previousFace && typeof previousFace.destroy === "function") previousFace.destroy();
   }
 
+  function debugCamera(direction) {
+    if (!camera || !cameraTarget || !ready) return false;
+    const axes = { positiveZ: [0,0,1], negativeZ: [0,0,-1], positiveX: [1,0,0], negativeX: [-1,0,0] };
+    const axis = axes[direction];
+    if (!axis) return false;
+    camera.position.copy(cameraTarget).add(new THREE.Vector3(axis[0], axis[1], axis[2]).multiplyScalar(cameraDistance));
+    camera.lookAt(cameraTarget);
+    renderer.render(scene, camera);
+    return true;
+  }
+
   function getDebugInfo() {
     return {
       ready, loading, failed, error: debugError,
@@ -363,9 +375,12 @@
       morphNames: morphMaps.flatMap(map => map.keys),
       headBone: headBone ? headBone.name : null,
       animationClips: model && model.animations ? model.animations.map(clip => clip.name) : [],
-      state, emotion, modelUrl: MODEL_URL
+      state, emotion, modelUrl: MODEL_URL,
+      headPosition: headBone ? headBone.getWorldPosition(new THREE.Vector3()).toArray() : null,
+      cameraPosition: camera ? camera.position.toArray() : null,
+      cameraTarget: cameraTarget ? cameraTarget.toArray() : null
     };
   }
 
-  window.CoraFace = { mount, setEmotion, setState, setVoiceLevel, setSpeechText, setSpeechProgress, destroy, getDebugInfo };
+  window.CoraFace = { mount, setEmotion, setState, setVoiceLevel, setSpeechText, setSpeechProgress, destroy, getDebugInfo, debugCamera };
 })(window, document);
