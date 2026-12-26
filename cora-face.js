@@ -1367,7 +1367,6 @@
       geometries.forEach(geometry => geometry.dispose());
       scene.clear();
     }
-    if (pmremGenerator) { pmremGenerator.dispose(); pmremGenerator = null; }
     if (renderer) {
       if (renderer.renderLists) renderer.renderLists.dispose();
       renderer.dispose();
@@ -1375,7 +1374,13 @@
     }
     renderer = null; scene = null; camera = null; root = null; faceSurface = null;
     headShell = null; headGroup = null; hairGroup = null; hairTexture = null; avatarImage = null;
-    eyeParts = []; eyeTextureSources = []; particleGroups = []; particleCount = 0; modelReady = false;
+    faceMeshes = []; morphMaps = []; sourceMeshes = []; particleGroups = []; particleMaterial = null; particleCount = 0;
+    aura = null; auraMaterial = null; rimLight = null;
+    leftEyeGroup = null; rightEyeGroup = null; leftEyeBase = null; rightEyeBase = null;
+    mouthSeal = null; mouthLine = null; teethMesh = null; mouthCavity = null;
+    upperTeeth = null; lowerTeeth = null; tongue = null; mouthHeight = 0; lowerTeethBaseY = 0; mouthCavityBaseY = 0;
+    eyeParts = []; eyeTextureSources = []; sceneNodes = []; meshInfo = []; frames = 0;
+    initialized = false; modelReady = false; errorText = ""; lastFrame = 0;
   }
   function getDebugInfo() {
     const jawKey = faceSurface && faceSurface.morphTargetDictionary ? Object.keys(faceSurface.morphTargetDictionary).find(k => normalizedMorph(k) === "jawopen") : null;
