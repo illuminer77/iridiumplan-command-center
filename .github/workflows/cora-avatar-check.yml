@@ -24,6 +24,12 @@ jobs:
           node --check cora-avatar-fbx.js
           node --check cora-face.js
           node --check app.js
+      - name: Install headless browser for FBX validation
+        run: |
+          npm install --no-save --no-package-lock playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Load Sophia FBX and verify rig plus ARKit shapes
+        run: node scripts/cora-fbx-smoke.mjs
       - name: Verify pinned photogrammetry asset is downloadable
         shell: bash
         run: |
