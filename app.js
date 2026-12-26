@@ -897,17 +897,17 @@
   function renderImageGenerator() {
     const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
     const cards = history.slice(0, 8).map(function (item) {
-      return "<article class='cora-image-result'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'><p>" + escapeText(item.prompt) + "</p></article>";
+      return "<article class='cora-image-result'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.resolution || "خروجی") + "</small></article>";
     }).join("");
-    return controlCard("CORA Image Generator · AI Horde",
-      "<p>تولید تصویر با GPUهای داوطلبانهٔ AI Horde؛ بدون کلید API و ثبت‌نام. درخواست ناشناس اولویت پایین‌تری دارد و زمان صف تضمین‌شده نیست.</p>" +
+    return controlCard("CORA Image Generator · Free Horde + AI Upscaler",
+      "<p>تولید پایه رایگان با AI Horde و سپس ارتقای تصویر با RealESRGAN x4. خروجی 4096 پیکسل است؛ مرحلهٔ ارتقا ممکن است به‌دلیل ظرفیت یا Kudos سرویس رد شود.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      controlSelect("وضوح تصویر", "size", [{value:"512",label:"512 × 512"},{value:"768",label:"768 × 768"},{value:"1024",label:"1K · 1024 × 1024"},{value:"1536",label:"1.5K · 1536 × 1536"},{value:"2048",label:"2K · 2048 × 2048"},{value:"3072",label:"3K · 3072 × 3072"},{value:"4096",label:"4K · 4096 × 4096"}]) +
+      controlSelect("خروجی", "size", [{value:"4k",label:"4K · تولید 1024 سپس ارتقای AI ×4"},{value:"3k",label:"3K · تولید مستقیم 3072"},{value:"2k",label:"2K · تولید مستقیم 2048"}]) +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>سرویس رایگان و جامعه‌محور است؛ سرعت و دسترس‌پذیری به GPUهای آنلاین بستگی دارد. خروجی‌ها در همین مرورگر ذخیره می‌شوند.</p>"
+      "<p class='control-note'>AI Horde رایگان و جامعه‌محور است. RealESRGAN جزئیات را تخمین می‌زند و جزئیات اصلیِ تولیدنشده را بازیابی نمی‌کند؛ ممکن است مرحلهٔ ارتقا به Kudos نیاز داشته باشد.</p>"
     );
   }
 
@@ -929,21 +929,41 @@
     return data;
   }
 
-  async function pollImageJob(id, promptText) {
+  async function pollImageJob(id, promptText, upscale) {
     const started = Date.now();
     while (Date.now() - started < 300000) {
-      await new Promise(function (resolve) { setTimeout(resolve, 5000); });
+      await new Promise(function (resolve) { setTimeout(resolve, 4000); });
       const result = await imageApi("status", { id: id });
       const status = $("coraImageStatus");
       if (result.done && result.images && result.images.length) {
+        let finalImages = result.images;
+        if (upscale) {
+          if (status) status.textContent = "تصویر پایه آماده شد؛ درخواست ارتقای هوشمند ×4…";
+          try {
+            const up = await imageApi("upscale_submit", { image_url: result.images[0].url, upscaler: "RealESRGAN_x4plus" });
+            const upStarted = Date.now();
+            let enlarged = null;
+            while (Date.now() - upStarted < 300000) {
+              await new Promise(function (resolve) { setTimeout(resolve, 5000); });
+              const state = await imageApi("upscale_status", { id: up.id });
+              if (state.done && state.url) { enlarged = state.url; break; }
+              if (state.faulted) break;
+              if (status) status.textContent = "ارتقای ×4 در صف پردازش GPU…";
+            }
+            if (enlarged) finalImages = [{url: enlarged, upscaled: true}];
+            else if (status) status.textContent = "ارتقا تکمیل نشد؛ تصویر پایه حفظ شد.";
+          } catch (upError) {
+            if (status) status.textContent = "ارتقای رایگان در دسترس نبود؛ تصویر پایه حفظ شد. " + upError.message;
+          }
+        }
         const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
-        const added = result.images.map(function (item) { return { url: item.url, prompt: promptText, created_at: new Date().toISOString() }; });
+        const added = finalImages.map(function (item) { return { url: item.url, prompt: promptText, resolution: upscale && item.upscaled ? "AI Upscale ×4 · 4096px" : "Base generation", created_at: new Date().toISOString() }; });
         localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
-        if (status) status.textContent = "تصویر آماده شد.";
+        if (status && !status.textContent.includes("ارتقا")) status.textContent = upscale && finalImages[0].upscaled ? "تصویر 4K آماده شد." : "تصویر پایه آماده شد.";
         renderControl();
         return;
       }
-      if (status) status.textContent = "در صف و پردازش GPU… " + (result.wait_time != null ? "تخمین صف: " + result.wait_time + " ثانیه" : "");
+      if (status) status.textContent = "در صف تولید تصویر… " + (result.wait_time != null ? "تخمین صف: " + result.wait_time + " ثانیه" : "");
       if (result.faulted) throw new Error("درخواست توسط سرویس متوقف شد؛ دوباره تلاش کن.");
     }
     throw new Error("درخواست بیش از ۵ دقیقه در صف ماند.");
@@ -1000,13 +1020,13 @@
       if (type === "image") {
         const promptText = String(data.prompt || "").trim();
         if (!promptText) throw new Error("توصیف تصویر را وارد کن.");
-        const requestedSize = Number(data.size || 512);
-        if (!Number.isInteger(requestedSize) || requestedSize < 512 || requestedSize > 4096 || requestedSize % 64 !== 0) throw new Error("وضوح انتخابی معتبر نیست.");
-        const dimensions = { width: requestedSize, height: requestedSize };
-        const result = await imageApi("submit", { prompt: promptText, width: dimensions.width, height: dimensions.height });
-        controlNotice = "درخواست ثبت شد؛ در صف GPU قرار گرفت.";
+        const selected = String(data.size || "4k");
+        const upscale = selected === "4k";
+        const requestedSize = selected === "3k" ? 3072 : selected === "2k" ? 2048 : 1024;
+        const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize });
+        controlNotice = upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.";
         renderControl();
-        await pollImageJob(result.id, promptText);
+        await pollImageJob(result.id, promptText, upscale);
       } else if (type === "provider") {
         data.priority = Number(data.priority || 100);
         data.query_params = parseJsonInput(data.query_params, "Query parameters");
