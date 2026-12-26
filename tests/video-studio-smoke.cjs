@@ -46,3 +46,10 @@ assert.match(js,/imageCall\("upscale_status"/);
 assert.match(js,/originalImage=shot\.image/);
 new Function(js);
 console.log("CORA Video Studio and Image Generator syntax and regression checks passed");
+
+assert.match(app,/controlSelect\("تعداد لایه‌های بازسازی", "passes"/);
+for (const count of ["4","5","6","7"]) assert.match(app,new RegExp('value:"'+count+'",label:"'+count+' لایه"'));
+assert.match(app,/async function imageToWebpBase64\(url\)/);
+assert.match(app,/async function runImagePipeline\(baseUrl, promptText, upscale, passes\)/);
+assert.match(app,/imageApi\("refine_submit"/);
+assert.match(app,/denoising_strength/);
