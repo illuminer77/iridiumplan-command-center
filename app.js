@@ -933,16 +933,42 @@
   }
 
   async function prepareImagePrompt(originalPrompt) {
-    if (!/[\u0600-\u06FF]/.test(originalPrompt)) return originalPrompt;
-    try {
-      const result = await coreCall("chat", {
-        prompt: "Translate this image request into precise, natural English for a text-to-image model. Preserve the exact requested subject, objects, action, setting, and constraints. Do not add people, women, faces, characters, decorative subjects, or details that were not requested. If a word is ambiguous, translate it literally and do not invent a subject. Return only the English prompt, no explanation. User prompt: " + originalPrompt,
-        stream: false
-      });
-      const translated = String(result.answer || result.reply || result.response || "").trim();
-      if (translated && /[a-z]{3}/i.test(translated) && translated.length < 3000) return translated + ", high visual fidelity, precise object geometry, coherent composition, realistic material textures, fine details, natural lighting, crisp focus, professional image quality; include only the subjects and objects explicitly requested";
-    } catch (_) {}
-    return originalPrompt;
+    const source = String(originalPrompt || "").trim();
+    if (!source) return source;
+    let translated = source;
+    if (/[\u0600-\u06FF]/.test(source)) {
+      try {
+        const result = await coreCall("chat", {
+          prompt: [
+            "TASK: literal translation for an image-generation model. This is NOT a request to answer, improve, interpret, or expand the user's idea.",
+            "Translate the user's text into clear English with the same meaning.",
+            "Preserve every named object, subject, quantity, color, material, action, location, and negative constraint.",
+            "Do not replace, omit, generalize, embellish, or invent anything. Do not add people, faces, scenery, props, styles, camera angles, or lighting unless the user said so.",
+            "If a phrase is ambiguous, keep its closest literal meaning rather than guessing.",
+            "Return ONLY the translation. No preface, explanation, alternatives, or quotation marks.",
+            "USER TEXT BEGIN",
+            source,
+            "USER TEXT END"
+          ].join("\n"),
+          stream: false
+        });
+        const candidate = String(result.answer || result.reply || result.response || "").trim();
+        if (candidate && /[a-z]{3}/i.test(candidate) && candidate.length <= Math.max(500, source.length * 8) &&
+            !/^(sure|here is|translation:|the translation)/i.test(candidate)) {
+          translated = candidate;
+        }
+      } catch (_) {
+        translated = source;
+      }
+    }
+    // Put the user's literal request first and retain the original-language source
+    // as a semantic anchor; avoid generic style additions that can overpower the subject.
+    if (translated === source) {
+      return "Create exactly what the user requests. Do not substitute the subject or add unrequested objects. User's exact request: " + source;
+    }
+    return "Exact requested subject and scene: " + translated +
+      ". Follow this request literally. The subject and objects must match the request; do not substitute them or add unrequested content. " +
+      "Original user request for reference (preserve its meaning exactly): " + source;
   }
 
   let imageProgressTimer = null;
