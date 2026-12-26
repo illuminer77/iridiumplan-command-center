@@ -487,11 +487,11 @@
       irisCanvas.height = 128;
       const ctx = irisCanvas.getContext("2d");
       const gradient = ctx.createRadialGradient(64, 64, 3, 64, 64, 62);
-      gradient.addColorStop(0, "#24140d");
-      gradient.addColorStop(0.18, "#55331f");
-      gradient.addColorStop(0.42, "#9a7047");
-      gradient.addColorStop(0.72, "#63432a");
-      gradient.addColorStop(1, "#1a100b");
+      gradient.addColorStop(0, "#1c100b");
+      gradient.addColorStop(0.18, "#42291a");
+      gradient.addColorStop(0.42, "#765133");
+      gradient.addColorStop(0.72, "#4a2f1e");
+      gradient.addColorStop(1, "#120a06");
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, 128, 128);
       for (let i = 0; i < 112; i++) {
@@ -501,7 +501,7 @@
         ctx.beginPath();
         ctx.moveTo(64 + Math.cos(angle) * inner, 64 + Math.sin(angle) * inner);
         ctx.lineTo(64 + Math.cos(angle) * outer, 64 + Math.sin(angle) * outer);
-        ctx.strokeStyle = i % 3 === 0 ? "rgba(224,177,116,0.48)" : "rgba(36,20,12,0.38)";
+        ctx.strokeStyle = i % 3 === 0 ? "rgba(185,135,88,0.30)" : "rgba(30,18,12,0.34)";
         ctx.lineWidth = i % 4 === 0 ? 1.6 : 0.8;
         ctx.stroke();
       }
@@ -540,11 +540,11 @@
       scleraShape.bezierCurveTo(0.58, -0.58, -0.58, -0.58, -1, 0);
       const sclera = new THREE.Mesh(
         new THREE.ShapeGeometry(scleraShape, 40),
-        new THREE.MeshBasicMaterial({ color: 0xd7c9bd, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+        new THREE.MeshBasicMaterial({ color: 0xcfc3b8, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       sclera.name = "cora-eye-sclera-" + side;
-      sclera.scale.set(eyeWidth * 0.50, eyeHeight * 0.72, 1);
-      sclera.renderOrder = 5;
+      sclera.scale.set(eyeWidth * 0.46, eyeHeight * 0.64, 1);
+      sclera.renderOrder = 3;
       eyeAnchor.add(sclera);
 
       const irisGroup = new THREE.Group();
@@ -553,20 +553,20 @@
       eyeAnchor.add(irisGroup);
 
       const iris = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.215, 48),
+        new THREE.CircleGeometry(eyeWidth * 0.18, 48),
         new THREE.MeshBasicMaterial({ map: irisTexture, side: THREE.DoubleSide, depthWrite: false, depthTest: false, toneMapped: false })
       );
       iris.name = "cora-iris-" + side;
-      iris.renderOrder = 6;
+      iris.renderOrder = 5;
       irisGroup.add(iris);
 
       const pupil = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.092, 32),
+        new THREE.CircleGeometry(eyeWidth * 0.082, 32),
         new THREE.MeshBasicMaterial({ color: 0x080604, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       pupil.name = "cora-pupil-" + side;
       pupil.position.z = eyeWidth * 0.008;
-      pupil.renderOrder = 7;
+      pupil.renderOrder = 6;
       irisGroup.add(pupil);
 
       const highlight = new THREE.Mesh(
@@ -575,7 +575,7 @@
       );
       highlight.name = "cora-eye-highlight-" + side;
       highlight.position.set(-eyeWidth * 0.045, eyeWidth * 0.045, eyeWidth * 0.016);
-      highlight.renderOrder = 8;
+      highlight.renderOrder = 7;
       irisGroup.add(highlight);
 
       eyeParts.push({
