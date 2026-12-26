@@ -361,11 +361,14 @@
 
   function debugCamera(direction) {
     if (!camera || !cameraTarget || !ready) return false;
-    const axes = { positiveZ: [0,0,1], negativeZ: [0,0,-1], positiveX: [1,0,0], negativeX: [-1,0,0] };
+    const axes = { positiveZ: [0,0,1], negativeZ: [0,0,-1], positiveX: [1,0,0], negativeX: [-1,0,0], fullPositiveZ:[0,0,1], fullNegativeZ:[0,0,-1], fullPositiveX:[1,0,0], fullNegativeX:[-1,0,0], fullPositiveY:[0,1,0], fullNegativeY:[0,-1,0] };
     const axis = axes[direction];
     if (!axis) return false;
-    camera.position.copy(cameraTarget).add(new THREE.Vector3(axis[0], axis[1], axis[2]).multiplyScalar(cameraDistance));
-    camera.lookAt(cameraTarget);
+    const full = direction.startsWith("full");
+    const target = full && modelBoundsInfo ? new THREE.Vector3(...modelBoundsInfo.center) : cameraTarget;
+    const distance = full ? 14 : cameraDistance;
+    camera.position.copy(target).add(new THREE.Vector3(axis[0], axis[1], axis[2]).multiplyScalar(distance));
+    camera.lookAt(target);
     renderer.render(scene, camera);
     return true;
   }
