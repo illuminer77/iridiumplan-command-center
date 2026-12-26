@@ -7,7 +7,7 @@ assert.match(html,/id="settingsButton"/);
 for(const feature of ["captureStream","MediaRecorder","localStorage","data-shot","syncFields","saveLocal","ratio===","AbortSignal.timeout"]) assert.ok(js.includes(feature),"missing: "+feature);
 assert.match(js,/action:"chat",prompt:ask,stream:false/);
 assert.match(js,/Authorization/);
-assert.match(js,/selected.*p\.ratio/);
+assert.match(js,/p\.ratio===.*selected/);
 assert.match(js,/startsWith\("data:image\//);
 new Function(js);
 console.log("CORA Video Studio syntax and regression checks passed");
