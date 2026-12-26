@@ -11,7 +11,7 @@
   const auth = $("auth"), app = $("app"), login = $("login");
   const messages = $("messages"), prompt = $("prompt");
   let activeSession = null, conversationId = null, voiceEnabled = localStorage.getItem("cora.voice") !== "false";
-  let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voicePrefetch = null, voiceAudio = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0;
+  let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voicePrefetch = null, voiceAudio = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0, nativeSpeech = null, nativeSpeechRaf = 0;
   let controlData = null, activeControlTab = "overview", controlNotice = "", controlError = "";
 
   const escapeText = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -162,7 +162,8 @@
 
   function cleanupVoiceAudio() {
     if (voiceRaf) cancelAnimationFrame(voiceRaf);
-    voiceRaf = 0;
+    if (nativeSpeechRaf) cancelAnimationFrame(nativeSpeechRaf);
+    voiceRaf = 0; nativeSpeechRaf = 0;
     if (voiceAudio) {
       voiceAudio.onended = null;
       try { voiceAudio.stop(0); } catch (_) {}
@@ -171,6 +172,8 @@
     if (voiceSource && voiceSource !== voiceAudio) { try { voiceSource.disconnect(); } catch (_) {} }
     if (voiceAnalyser) { try { voiceAnalyser.disconnect(); } catch (_) {} }
     voiceAudio = null; voiceSource = null; voiceAnalyser = null;
+    if (nativeSpeech) { nativeSpeech.onend = null; nativeSpeech.onerror = null; try { window.speechSynthesis.cancel(); } catch (_) {} }
+    nativeSpeech = null;
     if (window.CoraFace) {
       window.CoraFace.setVoiceLevel(0);
       window.CoraFace.setSpeechText("");
@@ -297,6 +300,50 @@
     voicePrefetch = entry;
   }
 
+  function playNativeSpeech(text, generation) {
+    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return false;
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "fa-IR"; utterance.rate = 0.94; utterance.pitch = 0.98; utterance.volume = 1;
+      const voices = window.speechSynthesis.getVoices();
+      const faVoice = voices.find(v => /^fa(-|_)/i.test(v.lang)) || voices.find(v => /persian|farsi/i.test(v.name));
+      if (faVoice) utterance.voice = faVoice;
+      nativeSpeech = utterance;
+      const started = performance.now(), estimated = Math.max(1200, text.length * 72);
+      const animate = () => {
+        if (generation !== voiceGeneration || nativeSpeech !== utterance || !voiceBusy) return;
+        const elapsed = performance.now() - started;
+        if (window.CoraFace) {
+          window.CoraFace.setVoiceLevel(0.10 + Math.abs(Math.sin(elapsed * 0.018)) * 0.20 + Math.abs(Math.sin(elapsed * 0.041)) * 0.11);
+          window.CoraFace.setSpeechProgress(Math.min(0.98, elapsed / estimated));
+        }
+        nativeSpeechRaf = requestAnimationFrame(animate);
+      };
+      utterance.onstart = () => {
+        if (generation !== voiceGeneration) return;
+        if (window.CoraFace) { window.CoraFace.setSpeechText(text); window.CoraFace.setSpeechProgress(0); window.CoraFace.setState("speaking"); }
+        setCoraState("در حال صحبت", "speaking");
+        nativeSpeechRaf = requestAnimationFrame(animate);
+      };
+      utterance.onend = () => {
+        if (generation !== voiceGeneration) return;
+        if (nativeSpeechRaf) cancelAnimationFrame(nativeSpeechRaf);
+        nativeSpeechRaf = 0; nativeSpeech = null;
+        if (window.CoraFace) { window.CoraFace.setVoiceLevel(0); window.CoraFace.setSpeechText(""); window.CoraFace.setSpeechProgress(0); window.CoraFace.setState("ready"); }
+        voiceBusy = false; voiceAbort = null;
+        if (voiceEnabled && voiceQueue.length) playNextSpeech(); else setCoraState("آماده‌ام", "ready");
+      };
+      utterance.onerror = event => {
+        if (generation !== voiceGeneration) return;
+        nativeSpeech = null; voiceBusy = false; voiceAbort = null;
+        if (event.error !== "canceled" && event.error !== "interrupted") $("chatStatus").textContent = "صدای دستگاه در دسترس نیست: " + event.error;
+        if (voiceQueue.length && voiceEnabled) playNextSpeech(); else setCoraState("آماده‌ام", "ready");
+      };
+      window.speechSynthesis.speak(utterance);
+      return true;
+    } catch (_) { nativeSpeech = null; return false; }
+  }
+
   async function playNextSpeech() {
     if (voiceBusy || !voiceEnabled || !voiceQueue.length) return;
     voiceBusy = true;
@@ -362,6 +409,10 @@
       cleanupVoiceAudio();
       voiceBusy = false; voiceAbort = null;
       if (error.name !== "AbortError") {
+        if (playNativeSpeech(text, generation)) {
+          $("chatStatus").textContent = "صدای جایگزین دستگاه فعال شد.";
+          return;
+        }
         $("chatStatus").textContent = "صدای Cora: " + error.message;
         setCoraState("خطای صدا", "ready");
         voiceQueue.length = 0;
@@ -460,6 +511,7 @@
     voiceEnabled = !!value;
     localStorage.setItem("cora.voice", String(voiceEnabled));
     $("voiceButton").classList.toggle("active", voiceEnabled);
+    if ($("coraAudioButton")) { $("coraAudioButton").classList.toggle("muted", !voiceEnabled); $("coraAudioButton").querySelector("span").textContent = voiceEnabled ? "صدا روشن" : "صدا خاموش"; }
     if (!voiceEnabled) stopSpeech();
     else unlockVoice();
   }
@@ -487,15 +539,21 @@
     };
     recognition.onerror = function (event) {
       $("chatStatus").textContent = "خطای میکروفون: " + event.error;
+      $("coraListenButton").classList.remove("listening");
+      $("coraListenButton").querySelector("span").textContent = "صحبت با Cora";
     };
     recognition.onend = function () {
       recognition = null;
       $("micButton").classList.remove("active");
+      $("coraListenButton").classList.remove("listening");
+      $("coraListenButton").querySelector("span").textContent = "صحبت با Cora";
       prompt.focus();
     };
     try {
       recognition.start();
       $("micButton").classList.add("active");
+      $("coraListenButton").classList.add("listening");
+      $("coraListenButton").querySelector("span").textContent = "در حال شنیدن…";
       $("chatStatus").textContent = "در حال شنیدن…";
     } catch (error) {
       recognition = null;
@@ -581,6 +639,13 @@
   });
   $("micButton").addEventListener("click", startRecognition);
   $("voiceButton").addEventListener("click", function () { if (!voiceEnabled) unlockVoice(); setVoiceEnabled(!voiceEnabled); });
+  $("coraListenButton").addEventListener("click", function () { if (recognition) { try { recognition.stop(); } catch (_) {} return; } startRecognition(); });
+  $("coraAudioButton").addEventListener("click", function () {
+    if (!voiceEnabled) unlockVoice();
+    setVoiceEnabled(!voiceEnabled);
+    $("coraAudioButton").classList.toggle("muted", !voiceEnabled);
+    $("coraAudioButton").querySelector("span").textContent = voiceEnabled ? "صدا روشن" : "صدا خاموش";
+  });
   $("settingsButton").addEventListener("click", openSettings);
   $("closeSettings").addEventListener("click", closeSettings);
   document.querySelectorAll("[data-close-settings]").forEach((node) => node.addEventListener("click", closeSettings));
