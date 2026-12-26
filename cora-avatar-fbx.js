@@ -21,7 +21,7 @@
   let emotion = "neutral", state = "ready", voice = 0, mouth = 0, blink = 0, viseme = "neutral";
   let speechText = "", speechProgress = 0, targetX = 0, targetY = 0, gazeX = 0, gazeY = 0;
   let blinkAt = 0, blinkStart = -1, startAt = 0, lastFrame = 0, lastAnimTime = 0, frameCount = 0;
-  let debugError = "", animationMixer = null, activeAction = null, cameraTarget = null, cameraDistance = 1.28;
+  let debugError = "", animationMixer = null, activeAction = null, cameraTarget = null, cameraDistance = 1.28, headDiagnostics = null, modelBoundsInfo = null;
 
   function loadThree() {
     if (THREE && FBXLoader) return Promise.resolve();
@@ -78,6 +78,7 @@
     forward.y = 0;
     if (forward.lengthSq() < 0.0001) forward.set(0, 0, 1);
     forward.normalize();
+    headDiagnostics = { bone: headBone.name, headPosition: headPosition.toArray(), eyeBones: eyeBones.map(node => node.name), eyeCenter: eyeBones.length >= 2 ? eyeBones.reduce((v,node) => v.add(node.getWorldPosition(new THREE.Vector3())), new THREE.Vector3()).multiplyScalar(1 / eyeBones.length).toArray() : null, forward: forward.toArray() };
     return { position: headPosition, forward };
   }
 
@@ -224,6 +225,8 @@
       model.scale.setScalar(scale);
       model.position.y = -initialBounds.min.y * scale;
       model.updateMatrixWorld(true);
+      const fittedBounds = new THREE.Box3().setFromObject(model);
+      modelBoundsInfo = { min: fittedBounds.min.toArray(), max: fittedBounds.max.toArray(), size: fittedBounds.getSize(new THREE.Vector3()).toArray(), center: fittedBounds.getCenter(new THREE.Vector3()).toArray() };
 
       scene = new THREE.Scene();
       const stageWidth = host.clientWidth || 600, stageHeight = host.clientHeight || 700;
@@ -378,7 +381,8 @@
       state, emotion, modelUrl: MODEL_URL,
       headPosition: headBone ? headBone.getWorldPosition(new THREE.Vector3()).toArray() : null,
       cameraPosition: camera ? camera.position.toArray() : null,
-      cameraTarget: cameraTarget ? cameraTarget.toArray() : null
+      cameraTarget: cameraTarget ? cameraTarget.toArray() : null,
+      headDiagnostics, modelBoundsInfo
     };
   }
 
