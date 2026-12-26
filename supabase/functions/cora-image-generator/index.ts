@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:cors});
+const bytesToBase64=(bytes:Uint8Array)=>{let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary);};
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
@@ -17,6 +18,17 @@ Deno.serve(async(req:Request)=>{
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
    const width=Number(body.width)||512,height=Number(body.height)||512;
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
+   if(body.upscale!==true){
+    const scale=Math.min(1,768/Math.max(width,height));const pollWidth=Math.max(1,Math.round(width*scale));const pollHeight=Math.max(1,Math.round(height*scale));const seed=Math.floor(Math.random()*2147483647);
+    const pollUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?width="+pollWidth+"&height="+pollHeight+"&seed="+seed+"&nologo=true";
+    try{
+     const poll=await fetch(pollUrl,{signal:AbortSignal.timeout(90000)});const contentType=(poll.headers.get("content-type")||"").split(";")[0].toLowerCase();
+     if(poll.ok&&contentType.startsWith("image/")){
+      const bytes=new Uint8Array(await poll.arrayBuffer());
+      if(bytes.length>1000&&bytes.length<=8*1024*1024){const encoded=bytesToBase64(bytes);return json({ok:true,provider:"Pollinations",image:{url:"data:"+contentType+";base64,"+encoded,provider:"Pollinations",width:pollWidth,height:pollHeight,seed},message:"تصویر پایه با Pollinations ساخته شد."});}
+     }
+    }catch{}
+   }
    const modelResponse=await fetch(base+"/status/models",{headers:{"Client-Agent":agent},signal:AbortSignal.timeout(12000)}).catch(()=>null);
    const liveModels=modelResponse?.ok?await modelResponse.json().catch(()=>[]):[];
    const preferred=["Realistic Vision","Deliberate 3.0"];
