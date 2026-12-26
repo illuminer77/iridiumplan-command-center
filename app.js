@@ -905,7 +905,7 @@
       "<p>موتور اصلی: FLUX با بهبود خودکار پرامپت و ذخیرهٔ تصویر در فضای ابری. اگر ظرفیت FLUX در دسترس نباشد، AI Horde به‌عنوان مسیر جایگزین استفاده می‌شود.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      controlSelect("خروجی", "size", [{value:"1k",label:"پایه · FLUX"},{value:"4k",label:"ارتقای نهایی ×4"}]) +
+      controlSelect("خروجی", "size", [{value:"1k",label:"پایه · FLUX"},{value:"4k",label:"کیفیت حداکثری · ارتقای نهایی ×4"}], false, "4k") +
       controlSelect("تعداد لایه‌های بازسازی", "passes", [{value:"4",label:"۴ لایه"},{value:"5",label:"۵ لایه"},{value:"6",label:"۶ لایه"},{value:"7",label:"۷ لایه"}], false, "4") +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
