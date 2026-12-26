@@ -12,6 +12,7 @@ on:
       - "tests/video-studio-smoke.cjs"
       - "tests/live-image-generator-smoke.cjs"
       - "tests/image-generator-browser-smoke.cjs"
+      - "tests/aihorde-anonymous-image-dry-run.cjs"
       - "tests/equalizer-smoke.cjs"
       - ".github/workflows/equalizer-check.yml"
   workflow_dispatch:
@@ -46,3 +47,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Exercise Image Generator and storyboard in mobile Chromium
         run: node tests/image-generator-browser-smoke.cjs
+      - name: Verify anonymous AI Horde image request without queueing or charges
+        run: node tests/aihorde-anonymous-image-dry-run.cjs
