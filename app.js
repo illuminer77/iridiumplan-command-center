@@ -1104,6 +1104,7 @@
         const promptText = await prepareImagePrompt(originalPrompt);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
+        const passes = Math.max(4, Math.min(7, Number(data.passes) || 4));
         const requestedSize = selected === "3k" ? 3072 : selected === "2k" ? 2048 : 1024;
         const lastImageAt = Number(localStorage.getItem("cora.pollinations.last") || 0);
         const cooldown = Math.max(0, 46000 - (Date.now() - lastImageAt));
@@ -1113,7 +1114,6 @@
           await new Promise(function (resolve) { setTimeout(resolve, cooldown); });
         }
         const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale });
-        const passes = Math.max(4, Math.min(7, Number(data.passes) || 4));
         if (result.image && result.image.url) {
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
           controlNotice = "تصویر پایه آماده شد؛ زنجیرهٔ بازسازی " + passes + " لایه‌ای شروع می‌شود.";
@@ -1123,7 +1123,6 @@
         }
         controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
         renderControl();
-        const passes = Math.max(4, Math.min(7, Number(data.passes) || 4));
         const baseImage = await waitForImageJob(result.id);
         await runImagePipeline(baseImage.url, promptText, upscale, passes, originalPrompt);
       } else if (type === "provider") {
