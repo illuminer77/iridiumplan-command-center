@@ -339,6 +339,7 @@
         if (event.error !== "canceled" && event.error !== "interrupted") $("chatStatus").textContent = "صدای دستگاه در دسترس نیست: " + event.error;
         if (voiceQueue.length && voiceEnabled) playNextSpeech(); else setCoraState("آماده‌ام", "ready");
       };
+      voiceBusy = true;
       window.speechSynthesis.speak(utterance);
       return true;
     } catch (_) { nativeSpeech = null; return false; }
