@@ -903,7 +903,7 @@
       "<p>تولید تصویر با GPUهای داوطلبانهٔ AI Horde؛ بدون کلید API و ثبت‌نام. درخواست ناشناس اولویت پایین‌تری دارد و زمان صف تضمین‌شده نیست.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      controlSelect("نسبت تصویر", "size", [{value:"square",label:"مربع 512×512"},{value:"landscape",label:"افقی 640×512"},{value:"portrait",label:"عمودی 512×640"}]) +
+      controlSelect("وضوح تصویر", "size", [{value:"512",label:"512 × 512"},{value:"768",label:"768 × 768"},{value:"1024",label:"1K · 1024 × 1024"},{value:"1536",label:"1.5K · 1536 × 1536"},{value:"2048",label:"2K · 2048 × 2048"},{value:"3072",label:"3K · 3072 × 3072"},{value:"4096",label:"4K · 4096 × 4096"}]) +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
@@ -1000,7 +1000,9 @@
       if (type === "image") {
         const promptText = String(data.prompt || "").trim();
         if (!promptText) throw new Error("توصیف تصویر را وارد کن.");
-        const dimensions = data.size === "landscape" ? { width: 640, height: 512 } : data.size === "portrait" ? { width: 512, height: 640 } : { width: 512, height: 512 };
+        const requestedSize = Number(data.size || 512);
+        if (!Number.isInteger(requestedSize) || requestedSize < 512 || requestedSize > 4096 || requestedSize % 64 !== 0) throw new Error("وضوح انتخابی معتبر نیست.");
+        const dimensions = { width: requestedSize, height: requestedSize };
         const result = await imageApi("submit", { prompt: promptText, width: dimensions.width, height: dimensions.height });
         controlNotice = "درخواست ثبت شد؛ در صف GPU قرار گرفت.";
         renderControl();
