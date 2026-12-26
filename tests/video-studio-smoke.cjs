@@ -50,7 +50,7 @@ console.log("CORA Video Studio and Image Generator syntax and regression checks 
 assert.match(app,/controlSelect\("تعداد لایه‌های بازسازی", "passes"/);
 for (const pair of ['value:"4",label:"۴ لایه"','value:"5",label:"۵ لایه"','value:"6",label:"۶ لایه"','value:"7",label:"۷ لایه"']) assert.ok(app.includes(pair), "missing layer option: "+pair);
 assert.match(app,/async function imageToWebpBase64\(url\)/);
-assert.match(app,/async function runImagePipeline\(baseUrl, promptText, upscale, passes\)/);
+assert.match(app,/async function runImagePipeline\(baseUrl, promptText, upscale, passes, originalPrompt\)/);
 assert.match(app,/imageApi\("refine_submit"/);
 const edge=fs.readFileSync("supabase/functions/cora-image-generator/index.ts","utf8");
 assert.match(edge,/action==="refine_submit"/);
