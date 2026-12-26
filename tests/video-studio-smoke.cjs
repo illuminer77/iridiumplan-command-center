@@ -58,3 +58,7 @@ assert.match(edge,/source_processing:"img2img"/);
 assert.match(edge,/denoising_strength:0\.14/);
 assert.match(edge,/slice\(0,10\)/);
 assert.match(edge,/enhance=false/);
+
+assert.match(app,/async function prepareImagePrompt\(originalPrompt\)/);
+assert.match(app,/coreCall\("chat"/);
+assert.match(app,/Do not add people, women, faces/);
