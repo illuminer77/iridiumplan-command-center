@@ -14,7 +14,12 @@ const jobId = "8aa1b316-4ae3-438a-a4f8-c4abb4d1c527";
   console.log("AI_HORDE_LIVE_IMAGE_CAPACITY", JSON.stringify(online.slice(0, 25).map(model => ({
     name: model.name, workers: model.count, queued: model.queued, eta: model.eta
   }))));
-  console.log("AI_HORDE_PREVIOUS_SMOKE_JOB", JSON.stringify(check));
+  let cancellation = null;
+  if (!check.done && Number(check.waiting || 0) > 0 && Number(check.processing || 0) === 0) {
+    const response = await fetch(api + "/generate/status/" + jobId, { method: "DELETE", headers: { apikey: "0000000000", "Client-Agent": "Iridiumplan-CORA:1.1:anonymous-free-image-smoke" }, signal: AbortSignal.timeout(20000) });
+    cancellation = { status: response.status, body: await response.json().catch(() => ({})) };
+  }
+  console.log("AI_HORDE_PREVIOUS_SMOKE_JOB", JSON.stringify({ check, cancellation }));
 })().catch(error => {
   console.error(error);
   process.exit(1);
