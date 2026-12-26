@@ -901,8 +901,8 @@
     const cards = history.slice(0, 8).map(function (item) {
       return "<article class='cora-image-result'><a class='cora-image-open' href='" + escapeText(item.url) + "' target='_blank' rel='noopener' aria-label='باز کردن تصویر در اندازه اصلی'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'></a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a href='" + escapeText(item.url) + "' target='_blank' rel='noopener'>باز کردن تصویر</a></small></article>";
     }).join("");
-    return controlCard("CORA Image Generator · FLUX",
-      "<p>موتور اصلی: FLUX با بهبود خودکار پرامپت و ذخیرهٔ تصویر در فضای ابری. اگر ظرفیت FLUX در دسترس نباشد، AI Horde به‌عنوان مسیر جایگزین استفاده می‌شود.</p>" +
+    return controlCard("CORA Image Generator · Sana + AI Horde",
+      "<p>حالت سریع به‌صورت پیش‌فرض با یک مرحله اجرا می‌شود. برای جزئیات بیشتر می‌توانی ۲، ۴ یا ۷ مرحله را انتخاب کنی؛ سرعت صف GPU رایگان به ظرفیت لحظه‌ای شبکه وابسته است.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
       controlSelect("سرعت و وضوح", "size", [{value:"1k",label:"سریع · بدون ارتقای ×4"},{value:"4k",label:"وضوح بیشتر · ارتقای ×4"}], false, "1k") +
@@ -1084,8 +1084,8 @@
     }];
     localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
     controlNotice = "خروجی آماده شد · " + completed + " لایه از " + total + " لایه تکمیل شد." + (completed < total ? "؛ بهترین نسخهٔ موجود حفظ شد." : "") + (candidateModels.size ? " مدل‌های فعال در صف انتخاب: " + Array.from(candidateModels).slice(0, 10).join("، ") : "");
-    finishImageProgress(controlNotice, false);
     renderControl();
+    finishImageProgress(controlNotice, false);
   }
 
   async function loadControlDashboard() {
