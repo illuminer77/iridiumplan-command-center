@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 
 const base = "https://illuminer77.github.io/iridiumplan-command-center/";
-const deadline = Date.now() + 180000;
+const deadline = Date.now() + 45000;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let lastError = "GitHub Pages has not served the latest Image Generator build yet.";
 
@@ -21,10 +21,10 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
         htmlResponse.text(), appResponse.text(), studioResponse.text()
       ]);
       assert.ok(html.includes('id="imageGeneratorButton"'), "Live UI must expose Image Generator");
-      assert.ok(app.includes('پایهٔ رایگان · Pollinations 768px'), "Live app must include the free base tier");
+      assert.ok(app.includes('پایهٔ رایگان · FLUX'), "Live app must include the free base tier");
       assert.ok(app.includes('activeControlTab = "images"'), "Image Generator button must open its tab");
-      assert.ok(app.includes("Pollinations"), "Live Image Generator must expose the no-key provider");
-      assert.ok(studio.includes("async function generateShotImage(index=n)"), "Storyboard must generate an individual shot image");
+      assert.ok(app.includes("FLUX") && app.includes("cora-image-open"), "Live Image Generator must expose the no-key provider");
+      assert.ok(studio.includes("async function generateShotImage(index=n)") && studio.includes("v-image-open"), "Storyboard must generate an individual shot image");
       assert.ok(studio.includes("async function generateAllShotImages()"), "Storyboard must support sequential batch generation");
       console.log("LIVE_IMAGE_GENERATOR_OK", JSON.stringify({ attempt, html: htmlResponse.status, app: appResponse.status, studio: studioResponse.status }));
       return;
@@ -34,7 +34,7 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
       await sleep(6000);
     }
   }
-  throw new Error("Live Image Generator verification failed after 180 seconds: " + lastError);
+  throw new Error("Live Image Generator verification failed after 45 seconds: " + lastError);
 })().catch(error => {
   console.error(error);
   process.exit(1);
