@@ -1,5 +1,5 @@
 const api = "https://aihorde.net/api/v2";
-const jobId = "8aa1b316-4ae3-438a-a4f8-c4abb4d1c527";
+const jobId = "54b0a4c5-9a8c-4929-96c8-2dc423195c87";
 
 (async () => {
   const [modelsResponse, checkResponse] = await Promise.all([
