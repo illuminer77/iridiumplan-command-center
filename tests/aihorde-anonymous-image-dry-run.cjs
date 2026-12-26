@@ -6,6 +6,19 @@ const assert = require("node:assert/strict");
   const preferred = ["Realistic Vision", "Deliberate 3.0", "Juggernaut XL"];
   let selectedModels = preferred.map(name => liveModels.find(model => model.name === name && Number(model.count || 0) > 0)).filter(Boolean).sort((a,b) => Number(a.eta || 0) - Number(b.eta || 0)).map(model => model.name);
   if (!selectedModels.length) selectedModels = liveModels.filter(model => Number(model.count || 0) > 0 && !/(nsfw|hentai|pony|uncensored|adult)/i.test(String(model.name || ""))).sort((a,b) => Number(a.eta || 999999) - Number(b.eta || 999999)).slice(0,5).map(model => model.name);
+  const payload = {
+    prompt: "Cinematic storyboard test frame, an empty atmospheric film set, no text.",
+    params: { width: 1024, height: 576, steps: 20, cfg_scale: 7, n: 1, sampler_name: "k_euler", karras: true },
+    nsfw: false,
+    censor_nsfw: true,
+    trusted_workers: false,
+    r2: true,
+    replacement_filter: true,
+    slow_workers: true,
+    allow_downgrade: true,
+    dry_run: true
+  };
+  if (selectedModels.length) payload.models = selectedModels;
   const response = await fetch("https://aihorde.net/api/v2/generate/async", {
     method: "POST",
     headers: {
@@ -13,19 +26,7 @@ const assert = require("node:assert/strict");
       "Client-Agent": "Iridiumplan-CORA:1.1:anonymous-free-image-dry-run",
       "Content-Type": "application/json"
     },
-    body: JSON.stringify({
-      prompt: "Cinematic storyboard test frame, an empty atmospheric film set, no text.",
-      params: { width: 1024, height: 576, steps: 20, cfg_scale: 7, n: 1, sampler_name: "k_euler", karras: true },
-      models: selectedModels,
-      nsfw: false,
-      censor_nsfw: true,
-      trusted_workers: false,
-      r2: true,
-      replacement_filter: true,
-      slow_workers: true,
-      allow_downgrade: true,
-      dry_run: true
-    }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(45000)
   });
   const data = await response.json().catch(() => ({}));
