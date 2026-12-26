@@ -20,7 +20,7 @@
   let faceMeshes = [], morphMaps = [], sourceMeshes = [], particleGroups = [], particleMaterial = null, particleCount = 0, aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
   let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null, mouthSeal = null, mouthLine = null, teethMesh = null;
-  let faceSurface = null, headShell = null, headGroup = null, hairGroup = null, hairTexture = null, avatarImage = null, irisTexture = null, eyeTextureSources = [];
+  let faceSurface = null, headShell = null, headGroup = null, hairGroup = null, hairTexture = null, hairMaterialRef = null, avatarImage = null, irisTexture = null, eyeTextureSources = [];
   let eyeParts = [], mouthCavity = null, upperTeeth = null, lowerTeeth = null, tongue = null, mouthHeight = 0, lowerTeethBaseY = 0, mouthCavityBaseY = 0;
   const texturePixelCache = new WeakMap();
   let initialized = false, modelReady = false, destroyed = false, visible = true;
@@ -466,6 +466,17 @@
       depthTest: true,
       toneMapped: false
     });
+    hairMaterial.onBeforeCompile = shader => {
+      shader.uniforms.uCoraHairTime = { value: 0 };
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uCoraHairTime;");
+      shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        float hairFlow = smoothstep(-1.2, 1.2, position.y);
+        transformed.x += sin(position.y * 3.6 + uCoraHairTime * 0.9 + uv.x * 5.0) * 0.010 * hairFlow;
+        transformed.z += cos(position.x * 3.2 + uCoraHairTime * 0.72 + uv.x * 4.0) * 0.007 * hairFlow;
+      `);
+      hairMaterial.userData.shader = shader;
+    };
+    hairMaterialRef = hairMaterial;
     const hairShell = new THREE.Mesh(hairGeometry, hairMaterial);
     hairShell.name = "cora-hair-shell";
     hairShell.frustumCulled = false;
@@ -1187,6 +1198,7 @@
       updateParticleRig(now);
       const idleTime = (now - startTime) * 0.001;
       if (hairGroup) { hairGroup.rotation.z = Math.sin(idleTime * 0.72) * 0.008 + targetX * 0.006; hairGroup.rotation.x = Math.sin(idleTime * 0.53 + 0.8) * 0.004; }
+      if (hairMaterialRef && hairMaterialRef.userData.shader) hairMaterialRef.userData.shader.uniforms.uCoraHairTime.value = idleTime;
       root.rotation.y += (targetX * 0.13 - root.rotation.y) * 0.035;
       root.rotation.x += (-targetY * 0.055 - root.rotation.x) * 0.035;
       if (leftEyeGroup && leftEyeBase) {
@@ -1344,7 +1356,7 @@
       if (renderer.forceContextLoss) renderer.forceContextLoss();
     }
     renderer = null; scene = null; camera = null; root = null; faceSurface = null;
-    headShell = null; headGroup = null; hairGroup = null; hairTexture = null; avatarImage = null; irisTexture = null;
+    headShell = null; headGroup = null; hairGroup = null; hairTexture = null; hairMaterialRef = null; avatarImage = null; irisTexture = null;
     faceMeshes = []; morphMaps = []; sourceMeshes = []; particleGroups = []; particleMaterial = null; particleCount = 0;
     aura = null; auraMaterial = null; rimLight = null;
     leftEyeGroup = null; rightEyeGroup = null; leftEyeBase = null; rightEyeBase = null;
@@ -1364,6 +1376,7 @@
       particleCount,
       frames,
       state,
+      hairMotionEnabled: Boolean(hairGroup && hairMaterialRef),
       morphNames: morphMaps.flatMap(map => map.keys),
       nodes: sceneNodes.slice(),
       meshes: meshInfo.slice(),
