@@ -58,7 +58,7 @@ Deno.serve(async(req:Request)=>{
   }
   if(action==="upscale_submit"){
    const imageUrl=typeof body.image_url==="string"?body.image_url.trim():"";
-   let u:URL;try{u=new URL(imageUrl);if(u.protocol!=="https:"||!(u.hostname.endsWith("r2.cloudflarestorage.com")||u.hostname.endsWith("r2.dev")||u.hostname.endsWith("aihorde.net")))throw 0;}catch{return json({error:"INVALID_SOURCE_IMAGE",message:"آدرس تصویر منبع معتبر نیست."},400);}
+   let u:URL;try{u=new URL(imageUrl);if(u.protocol!=="https:"||!(u.hostname==="qvxlodifxnxzapyzmijh.supabase.co"||u.hostname.endsWith("r2.cloudflarestorage.com")||u.hostname.endsWith("r2.dev")||u.hostname.endsWith("aihorde.net")))throw 0;}catch{return json({error:"INVALID_SOURCE_IMAGE",message:"آدرس تصویر منبع معتبر نیست."},400);}
    const upscaler=typeof body.upscaler==="string"?body.upscaler:"RealESRGAN_x4plus";
    const allowed=["RealESRGAN_x4plus","RealESRGAN_x2plus","NMKD_Siax","4x_AnimeSharp","4xLSDIRplus","4xNomos8kSC","4xNomosWebPhoto_RealPLKSR"];
    if(!allowed.includes(upscaler))return json({error:"INVALID_UPSCALER"},400);
@@ -69,8 +69,18 @@ Deno.serve(async(req:Request)=>{
   if(action==="upscale_status"){
    const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
    const response=await fetch(base+"/interrogate/status/"+encodeURIComponent(id),{headers:{apikey:apiKey,"Client-Agent":agent},signal:AbortSignal.timeout(15000)});const data=await response.json().catch(()=>({}));if(!response.ok)return json({error:"HORDE_UPSCALE_STATUS_FAILED",upstream_status:response.status},502);
-   const forms=Array.isArray(data.forms)?data.forms:[];const completed=forms.find((f:any)=>f.state==="done"&&f.result&&typeof f.result.url==="string");
-   return json({ok:true,done:data.done===true||Boolean(completed),url:completed?.result?.url||null,forms:forms.map((f:any)=>({form:f.form,state:f.state,upscaler:f.result?.upscaler_used||null})),faulted:data.faulted===true});
+   const forms=Array.isArray(data.forms)?data.forms:[];const completed=forms.find((f:any)=>f.state==="done"&&f.result&&typeof (f.result.url||f.result.image_url)==="string");
+   let storedUrl:string|null=null;const sourceUrl=completed?.result?.url||completed?.result?.image_url||null;
+   if(sourceUrl){let source:URL;try{source=new URL(sourceUrl);if(source.protocol!=="https:"||!(source.hostname.endsWith("r2.dev")||source.hostname.endsWith("r2.cloudflarestorage.com")||source.hostname.endsWith("aihorde.net")))throw new Error("Untrusted upscale result host");}catch{return json({error:"UPSCALE_RESULT_URL_INVALID",message:"نشانی خروجی ارتقای تصویر معتبر نیست."},502);}
+    const imageResponse=await fetch(source.href,{signal:AbortSignal.timeout(25000)});const contentType=(imageResponse.headers.get("content-type")||"").split(";")[0].toLowerCase();
+    if(!imageResponse.ok||!contentType.startsWith("image/"))return json({error:"UPSCALE_RESULT_DOWNLOAD_FAILED",message:"دریافت تصویر ارتقایافته ناموفق بود."},502);
+    const bytes=new Uint8Array(await imageResponse.arrayBuffer());if(bytes.length<1000||bytes.length>20*1024*1024)return json({error:"UPSCALE_RESULT_SIZE_INVALID",message:"حجم تصویر ارتقایافته خارج از محدوده مجاز است."},502);
+    const ext=contentType==="image/png"?"png":contentType==="image/webp"?"webp":"jpg";const path="enhanced/"+auth.user.id+"/"+crypto.randomUUID()+"."+ext;
+    const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType,cacheControl:"31536000",upsert:false});
+    if(uploaded.error)return json({error:"UPSCALE_STORAGE_FAILED",message:"تصویر ارتقایافته ساخته شد اما ذخیره‌سازی ابری ناموفق بود: "+uploaded.error.message},502);
+    storedUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
+   }
+   return json({ok:true,done:data.state==="done"||Boolean(completed),url:storedUrl,source_url:sourceUrl,forms:forms.map((f:any)=>({form:f.form,state:f.state,upscaler:f.result?.upscaler_used||null})),faulted:data.state==="faulted"||forms.some((f:any)=>f.state==="faulted")});
   }
   if(action==="check"){
    const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
