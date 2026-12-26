@@ -654,6 +654,7 @@
     $("coraAudioButton").querySelector("span").textContent = voiceEnabled ? "صدا روشن" : "صدا خاموش";
   });
   $("settingsButton").addEventListener("click", openSettings);
+  $("imageGeneratorButton").addEventListener("click", function () { activeControlTab = "images"; openSettings(); renderControl(); });
   $("closeSettings").addEventListener("click", closeSettings);
   document.querySelectorAll("[data-close-settings]").forEach((node) => node.addEventListener("click", closeSettings));
   $("controlTabs").addEventListener("click", function (event) {
