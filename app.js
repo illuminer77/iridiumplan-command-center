@@ -905,7 +905,8 @@
       "<p>موتور اصلی: FLUX با بهبود خودکار پرامپت و ذخیرهٔ تصویر در فضای ابری. اگر ظرفیت FLUX در دسترس نباشد، AI Horde به‌عنوان مسیر جایگزین استفاده می‌شود.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      controlSelect("خروجی", "size", [{value:"1k",label:"پایهٔ رایگان · FLUX"},{value:"4k",label:"ارتقای اختیاری ×4 · ممکن است به Kudos نیاز داشته باشد"}]) +
+      controlSelect("خروجی", "size", [{value:"1k",label:"پایه · FLUX"},{value:"4k",label:"ارتقای نهایی ×4"}]) +
+      controlSelect("تعداد لایه‌های بازسازی", "passes", [{value:"4",label:"۴ لایه"},{value:"5",label:"۵ لایه"},{value:"6",label:"۶ لایه"},{value:"7",label:"۷ لایه"}], false, "4") +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
@@ -931,49 +932,107 @@
     return data;
   }
 
-  async function pollImageJob(id, promptText, upscale) {
+  async function waitForImageJob(id) {
     const started = Date.now();
     while (Date.now() - started < 300000) {
       await new Promise(function (resolve) { setTimeout(resolve, 5000); });
       const check = await imageApi("check", { id: id });
       const status = $("coraImageStatus");
-      if (check.faulted) throw new Error("درخواست توسط سرویس متوقف شد؛ دوباره تلاش کن.");
+      if (check.faulted) throw new Error("درخواست توسط سرویس متوقف شد؛ تصویر قبلی حفظ شد.");
       if (check.done || Number(check.finished || 0) > 0) {
         const result = await imageApi("status", { id: id });
-        if (result.images && result.images.length) {
-          let finalImages = result.images;
-          if (upscale) {
-            if (status) status.textContent = "تصویر پایه آماده شد؛ درخواست ارتقای هوشمند ×4…";
-            try {
-              const up = await imageApi("upscale_submit", { image_url: result.images[0].url, upscaler: "RealESRGAN_x4plus" });
-              const upStarted = Date.now();
-              let enlarged = null;
-              while (Date.now() - upStarted < 300000) {
-                await new Promise(function (resolve) { setTimeout(resolve, 8000); });
-                const state = await imageApi("upscale_status", { id: up.id });
-                if (state.done && state.url) { enlarged = state.url; break; }
-                if (state.faulted) break;
-                if (status) status.textContent = "ارتقای ×4 در صف پردازش GPU…";
-              }
-              if (enlarged) finalImages = [{url: enlarged, upscaled: true}];
-              else if (status) status.textContent = "ارتقا تکمیل نشد؛ تصویر پایه حفظ شد.";
-            } catch (upError) {
-              if (status) status.textContent = "ارتقای رایگان در دسترس نبود؛ تصویر پایه حفظ شد. " + upError.message;
-            }
-          }
-          const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
-          const added = finalImages.map(function (item) { return { url: item.url, prompt: promptText, resolution: upscale && item.upscaled ? "AI Upscale ×4 · 4096px" : "Base generation", created_at: new Date().toISOString() }; });
-          localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
-          if (status && !status.textContent.includes("ارتقا")) status.textContent = upscale && finalImages[0].upscaled ? "تصویر 4K آماده شد." : "تصویر پایه آماده شد.";
-          renderControl();
-          return;
-        }
-        if (result.faulted) throw new Error("درخواست توسط سرویس متوقف شد؛ دوباره تلاش کن.");
+        if (result.images && result.images.length && result.images[0].url) return result.images[0];
+        if (result.faulted) throw new Error("درخواست توسط سرویس متوقف شد.");
         throw new Error("سرویس تولید را کامل کرد اما تصویری برنگرداند.");
       }
-      if (status) status.textContent = "در صف تولید تصویر… " + (check.wait_time != null ? "تخمین صف: " + check.wait_time + " ثانیه" : "");
+      if (status) status.textContent = "در صف GPUهای رایگان… " + (check.wait_time != null ? "تخمین صف: " + check.wait_time + " ثانیه" : "");
     }
-    throw new Error("درخواست بیش از ۵ دقیقه در صف ماند.");
+    throw new Error("درخواست بیش از پنج دقیقه در صف ماند.");
+  }
+
+  async function imageToWebpBase64(url) {
+    const response = await fetch(url, { cache: "no-store", mode: "cors" });
+    if (!response.ok) throw new Error("دریافت تصویر برای لایه بعدی ناموفق بود.");
+    const blob = await response.blob();
+    const bitmap = await createImageBitmap(blob);
+    const scale = Math.min(1, 1536 / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(256, Math.round(bitmap.width * scale / 64) * 64);
+    const height = Math.max(256, Math.round(bitmap.height * scale / 64) * 64);
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("مرورگر نتوانست تصویر را آماده کند.");
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const webp = await new Promise(function (resolve, reject) {
+      canvas.toBlob(function (value) { value ? resolve(value) : reject(new Error("تبدیل تصویر به WebP ناموفق بود.")); }, "image/webp", 0.94);
+    });
+    const bytes = new Uint8Array(await webp.arrayBuffer());
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+    }
+    return { data: btoa(binary), width: width, height: height };
+  }
+
+  async function runImagePipeline(baseUrl, promptText, upscale, passes) {
+    const status = $("coraImageStatus");
+    let currentUrl = baseUrl;
+    let completed = 0;
+    const modelsUsed = [];
+    const total = Math.max(4, Math.min(7, Number(passes) || 4));
+    for (let stage = 1; stage <= total; stage++) {
+      try {
+        if (status) status.textContent = "لایهٔ بازسازی " + stage + " از " + total + " · حفظ موضوع و ترکیب تصویر…";
+        const source = await imageToWebpBase64(currentUrl);
+        const job = await imageApi("refine_submit", {
+          source_image: source.data,
+          prompt: promptText,
+          width: source.width,
+          height: source.height,
+          stage: stage
+        });
+        const result = await waitForImageJob(job.id);
+        currentUrl = result.url;
+        completed++;
+        if (result.model) modelsUsed.push(result.model);
+      } catch (error) {
+        if (status) status.textContent = "بازسازی در لایهٔ " + stage + " متوقف شد؛ بهترین نسخهٔ موجود حفظ شد. " + error.message;
+        break;
+      }
+    }
+    let finalUrl = currentUrl;
+    let finalUpscaled = false;
+    if (upscale) {
+      try {
+        if (status) status.textContent = "لایهٔ نهایی · افزایش وضوح ×4…";
+        const up = await imageApi("upscale_submit", { image_url: currentUrl, upscaler: "4xNomos8kSC" });
+        const upStarted = Date.now();
+        while (Date.now() - upStarted < 300000) {
+          await new Promise(function (resolve) { setTimeout(resolve, 8000); });
+          const state = await imageApi("upscale_status", { id: up.id });
+          if (state.done && state.url) { finalUrl = state.url; finalUpscaled = true; break; }
+          if (state.faulted) break;
+          if (status) status.textContent = "لایهٔ نهایی ×4 در صف GPU…";
+        }
+      } catch (error) {
+        if (status) status.textContent = "ارتقای ×4 در دسترس نبود؛ نسخهٔ بازسازی‌شده حفظ شد. " + error.message;
+      }
+    }
+    const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
+    const added = [{
+      url: finalUrl,
+      prompt: promptText,
+      resolution: (finalUpscaled ? "Nomos 8K ×4" : "بازسازی چندلایه") + " · " + completed + "/" + total + " layers",
+      provider: "FLUX + AI Horde",
+      models: modelsUsed,
+      created_at: new Date().toISOString()
+    }];
+    localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
+    if (status) status.textContent = "خروجی آماده شد · " + completed + " لایه از " + total + " لایه تکمیل شد." + (completed < total ? " نسخهٔ بهترِ موجود حفظ شد." : "");
+    renderControl();
   }
 
   async function loadControlDashboard() {
@@ -1040,18 +1099,19 @@
           await new Promise(function (resolve) { setTimeout(resolve, cooldown); });
         }
         const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale });
+        const passes = Math.max(4, Math.min(7, Number(data.passes) || 4));
         if (result.image && result.image.url) {
-          const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
-          history.unshift({ url: result.image.url, prompt: promptText, resolution: "FLUX · " + result.image.width + "×" + result.image.height, provider: result.image.provider || "FLUX", created_at: new Date().toISOString() });
-          localStorage.setItem("cora.image.history", JSON.stringify(history.slice(0, 20)));
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
-          controlNotice = result.message || "تصویر پایه با Pollinations آماده شد.";
+          controlNotice = "تصویر پایه آماده شد؛ زنجیرهٔ بازسازی " + passes + " لایه‌ای شروع می‌شود.";
           renderControl();
+          await runImagePipeline(result.image.url, promptText, upscale, passes);
           return;
         }
         controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
         renderControl();
-        await pollImageJob(result.id, promptText, upscale);
+        const passes = Math.max(4, Math.min(7, Number(data.passes) || 4));
+        const baseImage = await waitForImageJob(result.id);
+        await runImagePipeline(baseImage.url, promptText, upscale, passes);
       } else if (type === "provider") {
         data.priority = Number(data.priority || 100);
         data.query_params = parseJsonInput(data.query_params, "Query parameters");
