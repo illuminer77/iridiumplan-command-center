@@ -58,9 +58,9 @@ assert.match(edge,/action==="refine_submit"/);
 assert.match(edge,/source_processing:"img2img"/);
 assert.match(edge,/const denoisingStrength=\[0,0\.22,0\.19,0\.16,0\.14,0\.12,0\.10,0\.09\]/);
 assert.match(edge,/denoising_strength:denoisingStrength/);
-assert.match(edge,/slice\(0,10\)/);
+assert.match(edge,/slow_workers:false/);
 assert.match(edge,/enhance=false/);
-assert.match(edge,/model=sana/);
+assert.match(edge,/model=flux/);
 
 assert.match(app,/async function prepareImagePrompt\(originalPrompt\)/);
 assert.match(app,/coreCall\("chat"/);
@@ -75,6 +75,9 @@ assert.match(app,/candidateModels\.size/);
 assert.match(app,/function imageProgress\(title, percent, detail, etaSeconds, resetClock\)/);
 assert.match(app,/coraImageProgressFill/);
 assert.match(app,/setTimeout\(resolve, 2000\)/);
-assert.match(app,/value:"1",label:"۱ لایه · سریع‌ترین"/);
-assert.match(app,/value:"7",label:"۷ لایه · حداکثر جزئیات"/);
-assert.match(app,/const requestedSize = 768/);
+assert.match(app,/value:"0",label:"بدون بازسازی · سریع‌ترین"/);
+assert.match(app,/value:"7",label:"۷ مرحله · بسیار کند"/);
+assert.match(app,/const requestedSize = 1024/);
+
+assert.match(app,/const total = Math.max\(0, Math.min\(7, Number\(passes\) \|\| 0\)\)/);
+assert.doesNotMatch(edge,/### woman, female, girl, person, people, human, face, portrait, beauty shot/);
