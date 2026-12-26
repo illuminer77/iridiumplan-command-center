@@ -1,0 +1,54 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
+const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:cors});
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+ const authorization=req.headers.get("Authorization");if(!authorization?.startsWith("Bearer "))return json({error:"AUTH_REQUIRED"},401);
+ const url=Deno.env.get("SUPABASE_URL");const key=Deno.env.get("SUPABASE_ANON_KEY")??Deno.env.get("SUPABASE_PUBLISHABLE_KEY");if(!url||!key)return json({error:"SERVER_CONFIG_MISSING"},500);
+ const sb=createClient(url,key,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
+ const {data:auth,error:authError}=await sb.auth.getUser(authorization.slice(7).trim());if(authError||!auth.user)return json({error:"SESSION_INVALID"},401);
+ const {data:profile,error:profileError}=await sb.from("user_profiles").select("account_role,is_active").eq("user_id",auth.user.id).single();
+ if(profileError||!profile||profile.account_role!=="owner"||profile.is_active!==true)return json({error:"OWNER_ACCESS_REQUIRED"},403);
+ let body:Record<string,unknown>;try{body=await req.json();if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"INVALID_JSON"},400);}catch{return json({error:"INVALID_JSON"},400);}
+ const action=typeof body.action==="string"?body.action:"";const apiKey="0000000000";const base="https://aihorde.net/api/v2";const agent="Iridiumplan-CORA:1.1:owner-integration";
+ try{
+  if(action==="submit"){
+   const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
+   const width=Number(body.width)||512,height=Number(body.height)||512;
+   if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
+   const payload={prompt,params:{width,height,steps:20,cfg_scale:7,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:true,slow_workers:true,allow_downgrade:true,dry_run:false};
+   const response=await fetch(base+"/generate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
+   const data=await response.json().catch(()=>({}));if(!response.ok||!data.id){const msg=data.message||data.errors?.[0]?.message||"AI Horde request failed";const kudos=response.status===403||/kudos|upfront/i.test(String(msg)+" "+String(data.rc||""));return json({error:kudos?"FREE_CAPACITY_UNAVAILABLE":"HORDE_SUBMIT_FAILED",message:kudos?"در حال حاضر ظرفیت رایگان برای این درخواست در دسترس نیست؛ هیچ اعتباری مصرف نشده است.":msg,upstream_status:response.status,requested:{width,height}},kudos?429:502);}
+   return json({ok:true,id:data.id,kudos:data.kudos??null,requested:{width,height},message:"در صف GPUهای داوطلبانه ثبت شد؛ ممکن است سرویس وضوح را برای ظرفیت رایگان کاهش دهد."},202);
+  }
+  if(action==="upscale_submit"){
+   const imageUrl=typeof body.image_url==="string"?body.image_url.trim():"";
+   let u:URL;try{u=new URL(imageUrl);if(u.protocol!=="https:"||!(u.hostname.endsWith("r2.cloudflarestorage.com")||u.hostname.endsWith("r2.dev")||u.hostname.endsWith("aihorde.net")))throw 0;}catch{return json({error:"INVALID_SOURCE_IMAGE",message:"آدرس تصویر منبع معتبر نیست."},400);}
+   const upscaler=typeof body.upscaler==="string"?body.upscaler:"RealESRGAN_x4plus";
+   const allowed=["RealESRGAN_x4plus","RealESRGAN_x2plus","NMKD_Siax","4x_AnimeSharp","4xLSDIRplus","4xNomos8kSC","4xNomosWebPhoto_RealPLKSR"];
+   if(!allowed.includes(upscaler))return json({error:"INVALID_UPSCALER"},400);
+   const response=await fetch(base+"/interrogate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify({source_image:imageUrl,forms:[{name:upscaler}],slow_workers:true}),signal:AbortSignal.timeout(30000)});
+   const data=await response.json().catch(()=>({}));if(!response.ok||!data.id){const msg=data.message||data.errors?.[0]?.message||"AI Horde upscale request failed";return json({error:/kudos|upfront/i.test(String(msg))?"UPSCALE_KUDOS_REQUIRED":"UPSCALE_SUBMIT_FAILED",message:/kudos|upfront/i.test(String(msg))?"این ارتقای وضوح در حال حاضر برای حساب ناشناس Kudos می‌خواهد؛ تولید پایه انجام شده است.":msg,upstream_status:response.status},response.status===403?429:502);}
+   return json({ok:true,id:data.id,upscaler},202);
+  }
+  if(action==="upscale_status"){
+   const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
+   const response=await fetch(base+"/interrogate/status/"+encodeURIComponent(id),{headers:{apikey:apiKey,"Client-Agent":agent},signal:AbortSignal.timeout(15000)});const data=await response.json().catch(()=>({}));if(!response.ok)return json({error:"HORDE_UPSCALE_STATUS_FAILED",upstream_status:response.status},502);
+   const forms=Array.isArray(data.forms)?data.forms:[];const completed=forms.find((f:any)=>f.state==="done"&&f.result&&typeof f.result.url==="string");
+   return json({ok:true,done:data.done===true||Boolean(completed),url:completed?.result?.url||null,forms:forms.map((f:any)=>({form:f.form,state:f.state,upscaler:f.result?.upscaler_used||null})),faulted:data.faulted===true});
+  }
+  if(action==="check"){
+   const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
+   const response=await fetch(base+"/generate/check/"+encodeURIComponent(id),{headers:{apikey:apiKey,"Client-Agent":agent},signal:AbortSignal.timeout(15000)});const data=await response.json().catch(()=>({}));if(!response.ok)return json({error:"HORDE_CHECK_FAILED",upstream_status:response.status},502);
+   return json({ok:true,done:data.done===true||Number(data.finished||0)>=1,finished:Number(data.finished||0),processing:Number(data.processing||0),waiting:Number(data.waiting||0),wait_time:data.wait_time??null,queue_position:data.queue_position??null,faulted:data.faulted===true});
+  }
+  if(action==="status"){
+   const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
+   const response=await fetch(base+"/generate/status/"+encodeURIComponent(id),{headers:{apikey:apiKey,"Client-Agent":agent},signal:AbortSignal.timeout(15000)});const data=await response.json().catch(()=>({}));if(!response.ok)return json({error:"HORDE_STATUS_FAILED",upstream_status:response.status},502);
+   const images=Array.isArray(data.generations)?data.generations.map((g:any)=>{let imageUrl:string|null=null;try{const u=new URL(String(g.img||""));if(u.protocol==="https:")imageUrl=u.href;}catch{}return{url:imageUrl,seed:g.seed??null,worker:g.worker_name??null};}).filter((g:any)=>g.url):[];
+   return json({ok:true,done:data.done===true||Number(data.finished||0)>=1,wait_time:data.wait_time??null,queue_position:data.queue_position??null,images,faulted:data.faulted===true});
+  }
+  return json({error:"UNKNOWN_ACTION"},400);
+ }catch(error){return json({error:"UPSTREAM_UNAVAILABLE",message:error instanceof Error?error.message:"AI Horde unavailable"},502);}
+});
