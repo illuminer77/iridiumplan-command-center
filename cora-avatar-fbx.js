@@ -240,7 +240,7 @@
       const stageWidth = host.clientWidth || 600, stageHeight = host.clientHeight || 700;
       camera = new THREE.PerspectiveCamera(29, stageWidth / stageHeight, 0.01, 100);
       const head = findHead();
-      cameraDistance = 1.28;
+      cameraDistance = 0.95;
       cameraTarget = head.position.clone().add(new THREE.Vector3(0, 0.105, 0));
       const faceTarget = cameraTarget;
       camera.position.copy(faceTarget).add(head.forward.clone().multiplyScalar(cameraDistance));
