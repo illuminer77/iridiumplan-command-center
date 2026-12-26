@@ -1185,6 +1185,8 @@
       updateBlink(now);
       updateMorphs();
       updateParticleRig(now);
+      const idleTime = (now - startTime) * 0.001;
+      if (hairGroup) { hairGroup.rotation.z = Math.sin(idleTime * 0.72) * 0.008 + targetX * 0.006; hairGroup.rotation.x = Math.sin(idleTime * 0.53 + 0.8) * 0.004; }
       root.rotation.y += (targetX * 0.13 - root.rotation.y) * 0.035;
       root.rotation.x += (-targetY * 0.055 - root.rotation.x) * 0.035;
       if (leftEyeGroup && leftEyeBase) {
