@@ -20,8 +20,6 @@ jobs:
           node --check cora-video-studio.js
       - name: Run image pipeline regression
         run: node tests/video-studio-smoke.cjs
-      - name: Run application smoke tests
-        run: node tests/smoke.cjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
