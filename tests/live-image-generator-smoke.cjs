@@ -26,7 +26,6 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
       assert.ok(app.includes("FLUX") && app.includes("cora-image-open"), "Live Image Generator must expose the no-key provider");
       assert.ok(studio.includes('data-act="enhance-image"') && studio.includes("async function enhanceShotImage(index=n)") && studio.includes("upscale_submit") && studio.includes("upscale_status"), "Storyboard must expose AI ×4 enhancement");
       assert.ok(studio.includes("async function generateAllShotImages()") && studio.includes("batchBusy=true"), "Storyboard must support sequential batch generation");
-      assert.ok(studio.includes("data-act=\\"enhance-image\\"") && studio.includes("async function enhanceShotImage(index=n)") && studio.includes("upscale_submit") && studio.includes("upscale_status"), "Storyboard must expose AI ×4 enhancement");
       console.log("LIVE_IMAGE_GENERATOR_OK", JSON.stringify({ attempt, html: htmlResponse.status, app: appResponse.status, studio: studioResponse.status }));
       return;
     } catch (error) {
