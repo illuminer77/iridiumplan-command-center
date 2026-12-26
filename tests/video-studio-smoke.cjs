@@ -9,5 +9,19 @@ assert.match(js,/action:"chat",prompt:ask,stream:false/);
 assert.match(js,/Authorization/);
 assert.match(js,/p\.ratio===.*selected/);
 assert.match(js,/startsWith\("data:image\//);
+
+// Image Generator integration: the free base tier must be the default.
+const app=fs.readFileSync("app.js","utf8");
+assert.match(html,/id="imageGeneratorButton"/);
+assert.match(app,/\$\("imageGeneratorButton"\)\.addEventListener\("click", function \(\) \{ openSettings\(\); activeControlTab = "images"; renderControl\(\); \}\)/);
+assert.match(app,/const selected = String\(data\.size \|\| "1k"\)/);
+assert.match(app,/\{value:"1k",label:"پایهٔ رایگان · 1024px"\}/);
+assert.match(app,/\{value:"4k",label:"ارتقای اختیاری ×4 · ممکن است به Kudos نیاز داشته باشد"\}/);
+assert.match(js,/async function generateShotImage\(index=n\)/);
+assert.match(js,/imageCall\("submit"/);
+assert.match(js,/imageCall\("status"/);
+assert.match(js,/p\.shots\[index\]\.image=imageUrl/);
+assert.match(js,/async function generateAllShotImages\(\)/);
+
 new Function(js);
 console.log("CORA Video Studio syntax and regression checks passed");
