@@ -63,7 +63,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       }
     });
     await page.route("https://mock.r2.dev/**", route => route.fulfill({ status: 200, contentType: "image/png", body: png }));
-    await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/**", route => route.fulfill({ status: 200, contentType: "image/jpeg", body: png }));
+    await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/**", route => route.fulfill({ status: 200, contentType: "image/png", body: png }));
 
     await page.goto(base + "?browser-smoke=" + Date.now(), { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
@@ -74,7 +74,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     assert.equal(size, "1k", "free base generation must be selected by default");
     await page.locator('form[data-form="image"] textarea[name="prompt"]').fill("cinematic storyboard image, browser smoke test");
     await page.locator('form[data-form="image"] button[type="submit"]').click();
-    await page.waitForFunction(() => document.querySelector("#coraImageResults a.cora-image-open")?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/"), { timeout: 30000 });
+    await page.waitForFunction(() => { const a=document.querySelector("#coraImageResults a.cora-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 30000 });
     await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
 
     await page.locator("#closeSettings").click();
@@ -84,7 +84,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     await page.locator("#sdesc").fill("A cinematic test shot.");
     await page.locator("#sprompt").fill("A cinematic test shot, realistic lighting.");
     await page.locator('[data-act="generate-image"]').click();
-    await page.waitForFunction(() => document.querySelector("#cvs .vprev a.v-image-open")?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/"), { timeout: 30000 });
+    await page.waitForFunction(() => { const a=document.querySelector("#cvs .vprev a.v-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 30000 });
     await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
 
     await page.locator('[data-act="add"]').click();
