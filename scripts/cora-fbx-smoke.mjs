@@ -83,6 +83,11 @@ try {
   await renderPage.waitForTimeout(1200);
   mkdirSync("artifacts", { recursive: true });
   await renderPage.screenshot({ path: "artifacts/cora-tablet-viewport.png", fullPage: true });
+  for (const direction of ["positiveZ", "negativeZ", "positiveX", "negativeX"]) {
+    await renderPage.evaluate(direction => window.CoraFace.debugCamera(direction), direction);
+    await renderPage.waitForTimeout(150);
+    await renderPage.screenshot({ path: `artifacts/cora-view-${direction}.png`, fullPage: true });
+  }
   const rendered = await renderPage.evaluate(() => ({
     debug: window.CoraFace.getDebugInfo(),
     renderer: document.getElementById("entityCgi").dataset.renderer,
