@@ -30,10 +30,10 @@ Deno.serve(async(req:Request)=>{
        const ext=contentType==="image/png"?"png":contentType==="image/webp"?"webp":"jpg";
        const path="generated/"+auth.user.id+"/"+crypto.randomUUID()+"."+ext;
        const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType,cacheControl:"31536000",upsert:false});
-       if(!uploaded.error){
-        const publicUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
-        if(publicUrl)return json({ok:true,provider:"Pollinations · FLUX",image:{url:publicUrl,provider:"Pollinations · FLUX",width:pollWidth,height:pollHeight,seed},message:"تصویر با مدل FLUX ساخته و در فضای ابری ذخیره شد."});
-       }
+       if(uploaded.error)return json({error:"IMAGE_STORAGE_FAILED",message:"تصویر ساخته شد اما ذخیره‌سازی آن ناموفق بود: "+uploaded.error.message},502);
+       const publicUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
+       if(!publicUrl)return json({error:"IMAGE_PUBLIC_URL_FAILED",message:"تصویر ذخیره شد اما نشانی نمایش آن ساخته نشد."},502);
+       return json({ok:true,provider:"Pollinations · FLUX",image:{url:publicUrl,provider:"Pollinations · FLUX",width:pollWidth,height:pollHeight,seed},message:"تصویر با مدل FLUX ساخته و در فضای ابری ذخیره شد."});
       }
      }
     }catch{}
