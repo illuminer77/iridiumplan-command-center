@@ -900,11 +900,11 @@
     const cards = history.slice(0, 8).map(function (item) {
       return "<article class='cora-image-result'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.resolution || "خروجی") + "</small></article>";
     }).join("");
-    return controlCard("CORA Image Generator · Free Horde + AI Upscaler",
-      "<p>تولید پایه رایگان با AI Horde و سپس ارتقای تصویر با RealESRGAN x4. خروجی 4096 پیکسل است؛ مرحلهٔ ارتقا ممکن است به‌دلیل ظرفیت یا Kudos سرویس رد شود.</p>" +
+    return controlCard("CORA Image Generator · AI Horde",
+      "<p>حالت پیش‌فرض: تولید پایهٔ رایگان با وضوح 1024 پیکسل. ارتقای ×4 اختیاری است و ممکن است به Kudos یا ظرفیت جداگانه نیاز داشته باشد.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      controlSelect("خروجی", "size", [{value:"4k",label:"4K · تولید 1024 سپس ارتقای AI ×4"},{value:"3k",label:"3K · تولید مستقیم 3072"},{value:"2k",label:"2K · تولید مستقیم 2048"}]) +
+      controlSelect("خروجی", "size", [{value:"1k",label:"پایهٔ رایگان · 1024px"},{value:"4k",label:"ارتقای اختیاری ×4 · ممکن است به Kudos نیاز داشته باشد"}]) +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
@@ -1021,7 +1021,7 @@
       if (type === "image") {
         const promptText = String(data.prompt || "").trim();
         if (!promptText) throw new Error("توصیف تصویر را وارد کن.");
-        const selected = String(data.size || "4k");
+        const selected = String(data.size || "1k");
         const upscale = selected === "4k";
         const requestedSize = selected === "3k" ? 3072 : selected === "2k" ? 2048 : 1024;
         const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize });
