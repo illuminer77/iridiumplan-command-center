@@ -80,7 +80,7 @@ try {
     const c = document.getElementById("entityCgi");
     return c && (c.dataset.renderer === "renderpeople-sophia-photogrammetry" || c.dataset.renderer === "fallback");
   }, null, { timeout: 90000 });
-  await renderPage.waitForTimeout(1200);
+  await renderPage.waitForTimeout(450);
   mkdirSync("artifacts", { recursive: true });
   await renderPage.screenshot({ path: "artifacts/cora-tablet-viewport.png", fullPage: true });
   for (const direction of ["fullPositiveZ", "fullNegativeZ", "fullPositiveX", "fullNegativeX", "fullPositiveY", "fullNegativeY"]) {
