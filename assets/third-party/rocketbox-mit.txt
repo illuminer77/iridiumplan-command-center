@@ -1,0 +1,6 @@
+Microsoft Rocketbox Avatar Library — MIT License
+Copyright (c) 2020 Microsoft.
+Redistributed from memoriesrohit/avatar-studio/models/aisha_formal.glb.
+The source repository THIRD_PARTY_NOTICES.md attributes its models and animations to Microsoft Rocketbox under MIT.
+Permission is granted to use, copy, modify, publish, distribute, sublicense, and sell copies, subject to retaining this notice.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
