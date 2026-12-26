@@ -968,6 +968,7 @@
           return;
         }
         if (result.faulted) throw new Error("درخواست توسط سرویس متوقف شد؛ دوباره تلاش کن.");
+        throw new Error("سرویس تولید را کامل کرد اما تصویری برنگرداند.");
       }
       if (status) status.textContent = "در صف تولید تصویر… " + (check.wait_time != null ? "تخمین صف: " + check.wait_time + " ثانیه" : "");
     }
