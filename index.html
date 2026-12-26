@@ -153,13 +153,13 @@ window.supabase={
 (()=>{"use strict";
 const canvas=document.getElementById("coraEqualizer");if(!canvas)return;
 const ctx=canvas.getContext("2d");if(!ctx)return;
-const TAU=Math.PI*2,N=96,bars=new Float32Array(N);
+const TAU=Math.PI*2,N=64,bars=new Float32Array(N);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 const COLORS={ready:["#d9b66f","#a88bff"],listening:["#72dff4","#a88bff"],thinking:["#f0cf87","#d9b66f"],speaking:["#f0d7ff","#d9b66f"],joy:["#ffd98a","#e6b5ff"],empathy:["#72dff4","#8c9dff"]};
-const stars=Array.from({length:36},(_,i)=>({a:i*2.39996,r:1.08+(i%9)*.05,s:.6+(i%3)*.5,v:.02+(i%5)*.008}));
-let w=0,h=0,raf=0,last=0,t=0,level=0,target=0,lastVoice=-1e9,progress=0,state="ready",emotion="neutral",alive=true;
+const stars=Array.from({length:18},(_,i)=>({a:i*2.39996,r:1.08+(i%9)*.05,s:.6+(i%3)*.5,v:.02+(i%5)*.008}));
+let w=0,h=0,raf=0,last=0,lastPaint=0,t=0,level=0,target=0,lastVoice=-1e9,progress=0,state="ready",emotion="neutral",alive=true;
 function resize(){
- const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+ const r=canvas.getBoundingClientRect(),dpr=1;
  w=r.width;h=r.height;
  if(w<2||h<2)return;
  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
@@ -204,7 +204,7 @@ function render(dt){
  }
  arc(R*.68,t*.5,TAU*.28,a,2,.9);arc(R*.68,t*.5+Math.PI,TAU*.18,b,2,.7);
  arc(R*1.28,-t*.18,TAU*.4,a,1,.4);arc(R*1.38,t*.12+2,TAU*.22,b,1,.35);
- for(let i=0;i<60;i++)arc(R*1.47,i/60*TAU,.008,a,i%5?2:5,.22);
+ for(let i=0;i<24;i++)arc(R*1.47,i/24*TAU,.012,a,i%4?2:4,.22);
  if(state==="speaking"&&progress>0)arc(R*.72,-Math.PI/2,TAU*progress,"#f0d7ff",2.5,1);
  const orb=ctx.createRadialGradient(-core*.35,-core*.4,0,0,0,core);
  orb.addColorStop(0,"#fff8ea");orb.addColorStop(.25,a);orb.addColorStop(.7,b+"aa");orb.addColorStop(1,"#14102a");
@@ -224,7 +224,7 @@ function loop(ms){
  if(!alive)return;
  raf=requestAnimationFrame(loop);
  const dt=last?Math.min(.05,(ms-last)/1000):.016;last=ms;
- if(!reduced.matches||state!=="ready")render(dt);
+ if(ms-lastPaint>=40){lastPaint=ms;if(!reduced.matches||state!=="ready")render(dt);}
 }
 const ro=new ResizeObserver(resize);
 function start(){if(raf)return;alive=true;last=0;ro.observe(canvas);resize();raf=requestAnimationFrame(loop)}
