@@ -995,6 +995,7 @@
     let currentUrl = baseUrl;
     let completed = 0;
     const modelsUsed = [];
+    const candidateModels = new Set();
     const total = Math.max(4, Math.min(7, Number(passes) || 4));
     for (let stage = 1; stage <= total; stage++) {
       try {
@@ -1007,6 +1008,7 @@
           height: source.height,
           stage: stage
         });
+        if (Array.isArray(job.models)) job.models.forEach(function (name) { if (name) candidateModels.add(String(name)); });
         const result = await waitForImageJob(job.id);
         currentUrl = result.url;
         completed++;
@@ -1044,7 +1046,8 @@
       created_at: new Date().toISOString()
     }];
     localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
-    if (status) status.textContent = "خروجی آماده شد · " + completed + " لایه از " + total + " لایه تکمیل شد." + (completed < total ? " نسخهٔ بهترِ موجود حفظ شد." : "");
+    controlNotice = "خروجی آماده شد · " + completed + " لایه از " + total + " لایه تکمیل شد." + (completed < total ? "؛ بهترین نسخهٔ موجود حفظ شد." : "") + (candidateModels.size ? " مدل‌های فعال در صف انتخاب: " + Array.from(candidateModels).slice(0, 10).join("، ") : "");
+    if (status) status.textContent = controlNotice;
     renderControl();
   }
 
