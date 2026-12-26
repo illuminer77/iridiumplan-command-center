@@ -338,8 +338,11 @@
       utterance.onerror = event => {
         if (generation !== voiceGeneration) return;
         nativeSpeech = null; voiceBusy = false; voiceAbort = null;
-        if (event.error !== "canceled" && event.error !== "interrupted") $("chatStatus").textContent = "صدای دستگاه در دسترس نیست: " + event.error;
-        if (voiceQueue.length && voiceEnabled) playNextSpeech(); else setCoraState("آماده‌ام", "ready");
+        if (event.error !== "canceled" && event.error !== "interrupted") {
+          $("chatStatus").textContent = "صدای دستگاه در دسترس نبود؛ سرویس صوتی جایگزین فعال می‌شود.";
+          voiceQueue.unshift(text);
+          playNextSpeech(true);
+        } else if (voiceQueue.length && voiceEnabled) playNextSpeech(); else setCoraState("آماده‌ام", "ready");
       };
       voiceBusy = true;
       window.speechSynthesis.speak(utterance);
@@ -347,11 +350,12 @@
     } catch (_) { nativeSpeech = null; return false; }
   }
 
-  async function playNextSpeech() {
+  async function playNextSpeech(serverOnly) {
     if (voiceBusy || !voiceEnabled || !voiceQueue.length) return;
     voiceBusy = true;
     const generation = voiceGeneration;
     const text = voiceQueue.shift();
+    if (!serverOnly && playNativeSpeech(text, generation)) return;
     const aborter = new AbortController();
     voiceAbort = aborter;
     try {
