@@ -218,6 +218,9 @@
       }
       if (destroyed) return;
       model.name = "CoraRenderpeopleSophia";
+      // This Renderpeople FBX is Z-up; rotate its body axis into Three.js Y-up before fitting.
+      model.rotation.x = Math.PI / 2;
+      model.updateMatrixWorld(true);
       const initialBounds = new THREE.Box3().setFromObject(model);
       const initialSize = initialBounds.getSize(new THREE.Vector3());
       if (!initialSize.y || !Number.isFinite(initialSize.y)) throw new Error("ابعاد مدل دریافت نشد.");
