@@ -30,7 +30,7 @@ Deno.serve(async(req:Request)=>{
       const retryAfter=Number(poll.headers.get("retry-after")||0);
       await new Promise(resolve=>setTimeout(resolve,Math.min(8000,retryAfter>0?retryAfter*1000:2000*(attempt+1))));
      }
-     if(!poll)throw new Error("FLUX provider did not respond");
+     if(!poll)throw new Error("Pollinations Sana did not respond");
      const contentType=(poll.headers.get("content-type")||"").split(";")[0].toLowerCase();
      if(poll.ok&&contentType.startsWith("image/")){
       const bytes=new Uint8Array(await poll.arrayBuffer());
@@ -41,7 +41,7 @@ Deno.serve(async(req:Request)=>{
        if(uploaded.error)return json({error:"IMAGE_STORAGE_FAILED",message:"تصویر ساخته شد اما ذخیره‌سازی آن ناموفق بود: "+uploaded.error.message},502);
        const publicUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
        if(!publicUrl)return json({error:"IMAGE_PUBLIC_URL_FAILED",message:"تصویر ذخیره شد اما نشانی نمایش آن ساخته نشد."},502);
-       return json({ok:true,provider:"Pollinations · FLUX",image:{url:publicUrl,provider:"Pollinations · FLUX",width:pollWidth,height:pollHeight,seed},message:"تصویر با مدل FLUX ساخته و در فضای ابری ذخیره شد."});
+       return json({ok:true,provider:"Pollinations · Sana",image:{url:publicUrl,provider:"Pollinations · Sana",width:pollWidth,height:pollHeight,seed},message:"تصویر با مدل FLUX ساخته و در فضای ابری ذخیره شد."});
       }
      }
     }catch{}
