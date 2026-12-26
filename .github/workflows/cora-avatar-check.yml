@@ -61,7 +61,8 @@ jobs:
         with:
           name: cora-tablet-render-proof
           path: artifacts/cora-tablet-viewport.png
-          if-no-files-found: error\n      - name: Verify pinned photogrammetry asset is downloadable
+          if-no-files-found: error
+      - name: Verify pinned photogrammetry asset is downloadable
         shell: bash
         run: |
           set -euo pipefail
