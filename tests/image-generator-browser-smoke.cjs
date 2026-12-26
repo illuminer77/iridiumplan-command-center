@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 
 const base = "https://illuminer77.github.io/iridiumplan-command-center/";
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz3sAAAAASUVORK5CYII=", "base64");
+const pollinationsDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz3sAAAAASUVORK5CYII=";
 
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
@@ -10,6 +11,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
     const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 });
     const pageErrors = [];
     let jobs = 0;
+    let asyncJobs = 0;
     page.on("pageerror", error => pageErrors.push(error.message));
 
     await page.addInitScript(() => {
@@ -35,7 +37,18 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
       const body = route.request().postDataJSON() || {};
       if (body.action === "submit") {
         jobs += 1;
-        await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ ok: true, id: "browser-job-" + jobs }) });
+        if (jobs <= 2) {
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+            ok: true, provider: "Pollinations",
+            image: { url: pollinationsDataUrl, provider: "Pollinations", width: 768, height: 432, seed: jobs },
+            message: "تصویر پایه با Pollinations ساخته شد."
+          }) });
+        } else {
+          asyncJobs += 1;
+          await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({
+            ok: true, id: "browser-job-" + asyncJobs, provider: "AI Horde", models: ["Deliberate 3.0"]
+          }) });
+        }
       } else if (body.action === "check") {
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, done: true, finished: 1, processing: 0, waiting: 0, faulted: false }) });
       } else if (body.action === "status") {
@@ -60,7 +73,8 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
     assert.equal(size, "1k", "free base generation must be selected by default");
     await page.locator('form[data-form="image"] textarea[name="prompt"]').fill("cinematic storyboard image, browser smoke test");
     await page.locator('form[data-form="image"] button[type="submit"]').click();
-    await page.waitForFunction(() => document.querySelector("#coraImageResults img")?.src.includes("browser-job-1.png"), { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector("#coraImageResults img")?.src.startsWith("data:image/png;base64,"), { timeout: 30000 });
+    await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
 
     await page.locator("#closeSettings").click();
     await page.locator('button[aria-label="استودیوی ویدئو"]').click();
@@ -69,23 +83,31 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
     await page.locator("#sdesc").fill("A cinematic test shot.");
     await page.locator("#sprompt").fill("A cinematic test shot, realistic lighting.");
     await page.locator('[data-act="generate-image"]').click();
-    await page.waitForFunction(() => document.querySelector("#cvs .vprev img")?.src.includes("browser-job-2.png"), { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector("#cvs .vprev img")?.src.startsWith("data:image/png;base64,"), { timeout: 30000 });
+    await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
 
     await page.locator('[data-act="add"]').click();
     await page.locator("#sdesc").fill("Second storyboard shot.");
     await page.locator("#sprompt").fill("Second cinematic shot, same visual continuity.");
     await page.locator('[data-act="generate-all"]').click();
-    await page.waitForFunction(() => Array.from(document.querySelectorAll("#cvs .vshot img")).filter(img => img.src.includes("browser-job-")).length === 2, { timeout: 30000 });
+    await page.waitForFunction(() => {
+      const imgs = Array.from(document.querySelectorAll("#cvs .vshot img"));
+      return imgs.length === 2 && imgs.some(img => img.src.startsWith("data:image/png;base64,")) && imgs.some(img => img.src.startsWith("https://mock.r2.dev/"));
+    }, { timeout: 30000 });
 
     await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
     await page.locator('button[aria-label="استودیوی ویدئو"]').click();
     await page.waitForSelector("#cvs.open", { timeout: 15000 });
-    await page.waitForFunction(() => document.querySelectorAll("#cvs .vshot img[src^='https://mock.r2.dev/']").length === 2, { timeout: 15000 });
+    await page.waitForFunction(() => {
+      const imgs = Array.from(document.querySelectorAll("#cvs .vshot img"));
+      return imgs.length === 2 && imgs.some(img => img.src.startsWith("data:image/png;base64,")) && imgs.some(img => img.src.startsWith("https://mock.r2.dev/"));
+    }, { timeout: 15000 });
 
     assert.equal(jobs, 3, "one main image, one per-shot image, and one batch image should be requested");
+    assert.equal(asyncJobs, 1, "AI Horde fallback must remain available when Pollinations is rate-limited");
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
-    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", jobs, storyboardImages: 2, persistence: true }));
+    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", jobs, pollinationsImages: 2, aiHordeFallbacks: asyncJobs, storyboardImages: 2, persistence: true }));
   } finally {
     await browser.close();
   }
