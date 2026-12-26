@@ -1,0 +1,32 @@
+name: CORA radial equalizer checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "app.js"
+      - "app.css"
+      - "iridium-ecosystem.js"
+      - "tests/equalizer-smoke.cjs"
+      - ".github/workflows/equalizer-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  equalizer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check iridium-ecosystem.js
+          node --check tests/equalizer-smoke.cjs
+      - name: Check equalizer and app integration
+        run: node tests/equalizer-smoke.cjs
