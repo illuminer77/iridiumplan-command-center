@@ -119,7 +119,7 @@ button{cursor:pointer}
 .status-pill.running,.status-pill.succeeded{color:#8bdff0;border-color:rgba(139,223,240,.25)}
 
 .portrait-voice-controls{position:absolute;z-index:4;top:16px;right:16px;display:flex;gap:8px;direction:rtl}
-.portrait-voice-button{min-height:42px;padding:0 14px;border:1px solid rgba(217,182,111,.45);border-radius:14px;background:rgba(12,13,25,.82);backdrop-filter:blur(12px);color:#f5edff;font:600 12px/1.2 inherit;display:flex;align-items:center;justify-content:center;gap:7px;box-shadow:0 8px 28px rgba(0,0,0,.28)}
+.portrait-voice-button{min-height:42px;padding:0 14px;border:1px solid rgba(217,182,111,.45);border-radius:14px;background:rgba(12,13,25,.82);backdrop-filter:blur(12px);color:#f5edff;font:600 12px/1.2 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:7px;box-shadow:0 8px 28px rgba(0,0,0,.28)}
 .portrait-voice-button.listen{background:linear-gradient(135deg,rgba(169,139,255,.28),rgba(217,182,111,.16));border-color:rgba(198,169,246,.62)}
 .portrait-voice-button.listening{background:rgba(182,70,100,.32);border-color:#ff9baa;animation:cora-listen-pulse 1.2s ease-in-out infinite}
 .portrait-voice-button.audio.muted{opacity:.62;border-color:rgba(255,255,255,.2)}
