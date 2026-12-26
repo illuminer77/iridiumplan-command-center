@@ -80,6 +80,7 @@ assert.equal(initial.faceMeshName, "cora-face-surface");
     assert.equal(speaking.mouthSealVisible, false, "The mouth seal must retract during speech.");
     assert.equal(speaking.teethVisible, true, "Teeth must appear when Cora speaks.");
     assert.equal(speaking.mouthCavityVisible, true, "The mouth cavity must open during speech.");
+    await page.screenshot({ path: path.join(root, "cora-facecap-speaking.png") });
     assert.deepEqual(errors, [], "The model and Three.js runtime must load without browser errors.");
     console.log("PASS: Reference-derived female 3D head rendered within the optimized mobile budget at " + initial.particleCount + " live surface particles; " + initial.morphNames.length + " morph targets; jaw/blink and speech controls verified.");
     console.log("MORPHS: " + initial.morphNames.join(", "));
