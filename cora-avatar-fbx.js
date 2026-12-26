@@ -21,7 +21,7 @@
   let emotion = "neutral", state = "ready", voice = 0, mouth = 0, blink = 0, viseme = "neutral";
   let speechText = "", speechProgress = 0, targetX = 0, targetY = 0, gazeX = 0, gazeY = 0;
   let blinkAt = 0, blinkStart = -1, startAt = 0, lastFrame = 0, lastAnimTime = 0, frameCount = 0;
-  let debugError = "", animationMixer = null, activeAction = null, cameraTarget = null, cameraDistance = 1.28, headDiagnostics = null, modelBoundsInfo = null;
+  let debugError = "", animationMixer = null, activeAction = null, cameraTarget = null, cameraDistance = 1.28, headDiagnostics = null, modelBoundsInfo = null, modelBaseRotation = null;
 
   function loadThree() {
     if (THREE && FBXLoader) return Promise.resolve();
@@ -169,7 +169,11 @@
       animationMixer.update(delta);
     }
     lastAnimTime = now;
-    if (model) { model.rotation.y = gazeX * 0.035; model.rotation.x = -gazeY * 0.018; }
+    if (model && modelBaseRotation) {
+      model.rotation.copy(modelBaseRotation);
+      model.rotation.y += gazeX * 0.035;
+      model.rotation.x -= gazeY * 0.018;
+    }
     applyMorphs(now);
     renderer.render(scene, camera);
     lastFrame = now;
@@ -220,6 +224,7 @@
       model.name = "CoraRenderpeopleSophia";
       // This Renderpeople FBX is Z-up; rotate its body axis into Three.js Y-up before fitting.
       model.rotation.x = Math.PI / 2;
+      modelBaseRotation = model.rotation.clone();
       model.updateMatrixWorld(true);
       const initialBounds = new THREE.Box3().setFromObject(model);
       const initialSize = initialBounds.getSize(new THREE.Vector3());
@@ -356,7 +361,7 @@
     }
     if (renderer) { renderer.dispose(); renderer.forceContextLoss(); }
     renderer = null; scene = null; camera = null; model = null; particles = null;
-    headBone = null; morphMeshes = []; morphMaps = []; animationMixer = null; activeAction = null;
+    headBone = null; morphMeshes = []; morphMaps = []; animationMixer = null; activeAction = null; modelBaseRotation = null;
     ready = false; loading = false; failed = false; frameCount = 0;
     if (canvas) { canvas.dataset.ready = "0"; canvas.dataset.renderer = "unmounted"; }
     if (previousFace && typeof previousFace.destroy === "function") previousFace.destroy();
