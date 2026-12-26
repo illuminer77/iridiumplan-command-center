@@ -36,6 +36,8 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
       if (body.action === "submit") {
         jobs += 1;
         await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ ok: true, id: "browser-job-" + jobs }) });
+      } else if (body.action === "check") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, done: true, finished: 1, processing: 0, waiting: 0, faulted: false }) });
       } else if (body.action === "status") {
         const id = String(body.id || "browser-job-1");
         await route.fulfill({
