@@ -11,7 +11,7 @@ const headers = {
 (async () => {
   const modelResponse = await fetch(api + "/status/models", { headers: { "Client-Agent": headers["Client-Agent"] } });
   const liveModels = modelResponse.ok ? await modelResponse.json().catch(() => []) : [];
-  const preferred = ["Realistic Vision", "Deliberate 3.0", "Juggernaut XL"];
+  const preferred = ["Realistic Vision", "Deliberate 3.0"];
   const selectedModels = preferred.map(name => liveModels.find(model => model.name === name && Number(model.count || 0) > 0)).filter(Boolean).sort((a,b) => Number(a.eta || 0) - Number(b.eta || 0)).map(model => model.name);
   const payload = {
     prompt: "Cinematic storyboard test frame, a quiet futuristic film set at dawn, realistic lighting, no text.",
