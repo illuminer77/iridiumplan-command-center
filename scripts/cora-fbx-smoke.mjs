@@ -5,7 +5,6 @@ const modelUrl = "https://raw.githubusercontent.com/s0ck3t/VideoIntoBlenderModel
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 try {
   const page = await browser.newPage();
-  page.on("pageerror", error => { globalThis.__pageError = error.message; });
   await page.setContent(`<!doctype html>
     <script type="importmap">
       {"imports":{
