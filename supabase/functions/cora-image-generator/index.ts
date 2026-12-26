@@ -22,7 +22,14 @@ Deno.serve(async(req:Request)=>{
     const qualityPrompt="High-end cinematic still photography, professional art direction, coherent composition, natural anatomy and realistic proportions, detailed materials, controlled lighting. "+prompt;
     const pollUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(qualityPrompt)+"?model=flux&width="+pollWidth+"&height="+pollHeight+"&seed="+seed+"&enhance=true&nologo=true";
     try{
-     const poll=await fetch(pollUrl,{signal:AbortSignal.timeout(110000)});
+     let poll:Response|null=null;
+     for(let attempt=0;attempt<3;attempt++){
+      poll=await fetch(pollUrl,{signal:AbortSignal.timeout(30000)});
+      if(poll.ok||![429,502,503,504].includes(poll.status)||attempt===2)break;
+      const retryAfter=Number(poll.headers.get("retry-after")||0);
+      await new Promise(resolve=>setTimeout(resolve,Math.min(8000,retryAfter>0?retryAfter*1000:2000*(attempt+1))));
+     }
+     if(!poll)throw new Error("FLUX provider did not respond");
      const contentType=(poll.headers.get("content-type")||"").split(";")[0].toLowerCase();
      if(poll.ok&&contentType.startsWith("image/")){
       const bytes=new Uint8Array(await poll.arrayBuffer());
