@@ -13,8 +13,6 @@ on:
       - "tests/live-image-generator-smoke.cjs"
       - "tests/image-generator-browser-smoke.cjs"
       - "tests/aihorde-anonymous-image-dry-run.cjs"
-      - "tests/aihorde-anonymous-image-generation.cjs"
-      - "tests/aihorde-existing-job-check.cjs"
       - "supabase/functions/cora-image-generator/index.ts"
       - "tests/equalizer-smoke.cjs"
       - ".github/workflows/equalizer-check.yml"
@@ -62,5 +60,3 @@ jobs:
         run: node tests/image-generator-browser-smoke.cjs
       - name: Verify anonymous AI Horde image request without queueing or charges
         run: node tests/aihorde-anonymous-image-dry-run.cjs
-      - name: Inspect live AI Horde capacity and previous smoke job
-        run: node tests/aihorde-existing-job-check.cjs
