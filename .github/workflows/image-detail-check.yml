@@ -1,0 +1,22 @@
+name: CORA image detail regression
+on:
+  push:
+    branches:
+      - "fix/**"
+  pull_request:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  image-detail:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check Video Studio syntax
+        run: node --check cora-video-studio.js
+      - name: Run Video Studio detail regression
+        run: node tests/video-studio-smoke.cjs
