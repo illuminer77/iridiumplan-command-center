@@ -248,3 +248,10 @@ button{cursor:pointer}
 @media(prefers-reduced-motion:reduce){
   .equalizer-stage .portrait-voice-button.listening{animation:none}
 }
+
+.cora-image-form{margin-top:12px}
+.cora-image-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.cora-image-result{min-width:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:rgba(255,255,255,.025)}
+.cora-image-result img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#090c18}
+.cora-image-result p{padding:8px;margin:0;color:var(--muted);font-size:10px;line-height:1.6}
+@media(max-width:620px){.cora-image-grid{grid-template-columns:1fr 1fr}}
