@@ -43,6 +43,11 @@ jobs:
           node --check cora-video-studio.js
           node --check tests/video-studio-smoke.cjs
           node --check tests/equalizer-smoke.cjs
+          node --check tests/live-image-generator-smoke.cjs
+          node --check tests/image-generator-browser-smoke.cjs
+          node --check tests/aihorde-anonymous-image-dry-run.cjs
+          node --check tests/aihorde-anonymous-image-generation.cjs
+          node --check tests/aihorde-existing-job-check.cjs
       - name: Check equalizer and app integration
         run: node tests/equalizer-smoke.cjs
       - name: Check CORA Video Studio regressions
