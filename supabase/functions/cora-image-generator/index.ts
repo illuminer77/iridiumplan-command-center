@@ -32,7 +32,7 @@ Deno.serve(async(req:Request)=>{
        if(uploaded.error)return json({error:"IMAGE_STORAGE_FAILED",message:"تصویر ساخته شد اما ذخیره‌سازی آن ناموفق بود: "+uploaded.error.message},502);
        const publicUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
        if(!publicUrl)return json({error:"IMAGE_PUBLIC_URL_FAILED",message:"تصویر ذخیره شد اما نشانی نمایش آن ساخته نشد."},502);
-       return json({ok:true,provider:"Pollinations · FLUX Schnell",image:{url:publicUrl,provider:"Pollinations · Sana",width:pollWidth,height:pollHeight,seed},message:"تصویر با مدل FLUX ساخته و در فضای ابری ذخیره شد."});
+       return json({ok:true,provider:"Pollinations · FLUX Schnell",image:{url:publicUrl,provider:"Pollinations · FLUX Schnell",width:pollWidth,height:pollHeight,seed},message:"تصویر با مدل FLUX ساخته و در فضای ابری ذخیره شد."});
       }
      }
     }catch{}
