@@ -61,6 +61,8 @@ Deno.serve(async(req:Request)=>{
    const sourceImage=typeof body.source_image==="string"?body.source_image.trim():"";
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";
    const width=Number(body.width)||768,height=Number(body.height)||768;
+   const stage=Math.max(1,Math.min(7,Math.round(Number(body.stage)||1)));
+   const denoisingStrength=[0,0.22,0.19,0.16,0.14,0.12,0.10,0.09][stage];
    if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
    if(!sourceImage||sourceImage.length>14*1024*1024||!/^[A-Za-z0-9+/=]+$/.test(sourceImage))return json({error:"INVALID_SOURCE_IMAGE",message:"تصویر مرجع باید WebP معتبر و کمتر از ۱۰ مگابایت باشد."},400);
    if(![width,height].every(v=>Number.isInteger(v)&&v>=256&&v<=1536&&v%64===0))return json({error:"INVALID_DIMENSIONS"},400);
@@ -70,7 +72,7 @@ Deno.serve(async(req:Request)=>{
    if(!models.length)return json({error:"NO_FREE_WORKERS",message:"در حال حاضر هیچ GPU رایگان سازگار آنلاین نیست؛ تصویر فعلی حفظ شد."},503);
    const explicitPeople=/(person|people|woman|women|man|men|girl|boy|human|portrait|face|character|crowd|actor|actress|زن|مرد|انسان|آدم|دختر|پسر|چهره|پرتره|بازیگر|جمعیت)/i.test(prompt);
    const safePrompt=explicitPeople?prompt:prompt+" ### woman, female, girl, person, people, human, face, portrait, beauty shot";
-   const payload:any={prompt:safePrompt,source_image:sourceImage,source_processing:"img2img",models,params:{width,height,steps:24,cfg_scale:6.2,denoising_strength:0.14,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:false,slow_workers:true,allow_downgrade:true,dry_run:false};
+   const payload:any={prompt:safePrompt,source_image:sourceImage,source_processing:"img2img",models,params:{width,height,steps:28,cfg_scale:6.2,denoising_strength:denoisingStrength,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:false,slow_workers:true,allow_downgrade:true,dry_run:false};
    const response=await fetch(base+"/generate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||!data.id)return json({error:"REFINE_SUBMIT_FAILED",message:data.message||data.errors?.[0]?.message||"هیچ موتور رایگان نتوانست مرحله بازسازی را بپذیرد.",upstream_status:response.status},response.status===403?429:502);
