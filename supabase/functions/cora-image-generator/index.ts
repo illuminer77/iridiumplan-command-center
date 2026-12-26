@@ -21,7 +21,7 @@ Deno.serve(async(req:Request)=>{
     const scale=Math.min(1,768/Math.max(width,height));const pollWidth=Math.max(1,Math.round(width*scale));const pollHeight=Math.max(1,Math.round(height*scale));const seed=Math.floor(Math.random()*2147483647);
     const explicitPeople=/((person|people|woman|women|man|men|girl|boy|human|portrait|face|character|crowd|actor|actress)|زن|مرد|انسان|آدم|دختر|پسر|چهره|پرتره|بازیگر|جمعیت)/i.test(prompt);
     const negativePrompt=explicitPeople?"":"woman, female, girl, person, people, human, face, portrait, beauty shot";
-    const pollUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?model=flux&width="+pollWidth+"&height="+pollHeight+"&seed="+seed+"&enhance=false&nologo=true&negative_prompt="+encodeURIComponent(negativePrompt);
+    const pollUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?model=sana&width="+pollWidth+"&height="+pollHeight+"&seed="+seed+"&enhance=false&nologo=true&negative_prompt="+encodeURIComponent(negativePrompt);
     try{
      let poll:Response|null=null;
      for(let attempt=0;attempt<3;attempt++){
