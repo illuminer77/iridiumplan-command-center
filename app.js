@@ -933,7 +933,7 @@
   }
 
   async function prepareImagePrompt(originalPrompt) {
-    if (!/[\\u0600-\\u06FF]/.test(originalPrompt)) return originalPrompt;
+    if (!/[\u0600-\u06FF]/.test(originalPrompt)) return originalPrompt;
     try {
       const result = await coreCall("chat", {
         prompt: "Translate this image request into precise, natural English for a text-to-image model. Preserve the exact requested subject, objects, action, setting, and constraints. Do not add people, women, faces, characters, decorative subjects, or details that were not requested. If a word is ambiguous, translate it literally and do not invent a subject. Return only the English prompt, no explanation. User prompt: " + originalPrompt,
