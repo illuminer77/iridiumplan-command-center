@@ -14,7 +14,7 @@ assert.match(js,/p\.ratio===.*selected/);
 assert.match(js,/startsWith\("data:image\//);
 assert.match(app,/\$\("imageGeneratorButton"\)\.addEventListener\("click", function \(\) \{ openSettings\(\); activeControlTab = "images"; renderControl\(\); \}\)/);
 assert.match(app,/const selected = String\(data\.size \|\| "1k"\)/);
-assert.match(app,/\{value:"1k",label:"پایه · FLUX"\}/);
+assert.match(app,/\{value:"1k",label:"پایه رایگان · Sana"\}/);
 assert.match(app,/\{value:"4k",label:"کیفیت حداکثری · ارتقای نهایی ×4"\}/);
 assert.match(app,/\], false, "4k"\)/);
 assert.match(app,/imageApi\("check"/);
@@ -59,6 +59,7 @@ assert.match(edge,/source_processing:"img2img"/);
 assert.match(edge,/denoising_strength:0\.14/);
 assert.match(edge,/slice\(0,10\)/);
 assert.match(edge,/enhance=false/);
+assert.match(edge,/model=sana/);
 
 assert.match(app,/async function prepareImagePrompt\(originalPrompt\)/);
 assert.match(app,/coreCall\("chat"/);
