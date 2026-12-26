@@ -21,8 +21,9 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
         htmlResponse.text(), appResponse.text(), studioResponse.text()
       ]);
       assert.ok(html.includes('id="imageGeneratorButton"'), "Live UI must expose Image Generator");
-      assert.ok(app.includes('پایهٔ رایگان · تا 1024px'), "Live app must include the free base tier");
+      assert.ok(app.includes('پایهٔ رایگان · Pollinations 768px'), "Live app must include the free base tier");
       assert.ok(app.includes('activeControlTab = "images"'), "Image Generator button must open its tab");
+      assert.ok(app.includes("Pollinations"), "Live Image Generator must expose the no-key provider");
       assert.ok(studio.includes("async function generateShotImage(index=n)"), "Storyboard must generate an individual shot image");
       assert.ok(studio.includes("async function generateAllShotImages()"), "Storyboard must support sequential batch generation");
       console.log("LIVE_IMAGE_GENERATOR_OK", JSON.stringify({ attempt, html: htmlResponse.status, app: appResponse.status, studio: studioResponse.status }));
