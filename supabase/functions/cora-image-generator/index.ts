@@ -1,7 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:cors});
-const bytesToBase64=(bytes:Uint8Array)=>{let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary);};
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
@@ -20,12 +19,22 @@ Deno.serve(async(req:Request)=>{
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
    if(body.upscale!==true){
     const scale=Math.min(1,768/Math.max(width,height));const pollWidth=Math.max(1,Math.round(width*scale));const pollHeight=Math.max(1,Math.round(height*scale));const seed=Math.floor(Math.random()*2147483647);
-    const pollUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?width="+pollWidth+"&height="+pollHeight+"&seed="+seed+"&nologo=true";
+    const qualityPrompt="High-end cinematic still photography, professional art direction, coherent composition, natural anatomy and realistic proportions, detailed materials, controlled lighting. "+prompt;
+    const pollUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(qualityPrompt)+"?model=flux&width="+pollWidth+"&height="+pollHeight+"&seed="+seed+"&enhance=true&nologo=true";
     try{
-     const poll=await fetch(pollUrl,{signal:AbortSignal.timeout(90000)});const contentType=(poll.headers.get("content-type")||"").split(";")[0].toLowerCase();
+     const poll=await fetch(pollUrl,{signal:AbortSignal.timeout(110000)});
+     const contentType=(poll.headers.get("content-type")||"").split(";")[0].toLowerCase();
      if(poll.ok&&contentType.startsWith("image/")){
       const bytes=new Uint8Array(await poll.arrayBuffer());
-      if(bytes.length>1000&&bytes.length<=8*1024*1024){const encoded=bytesToBase64(bytes);return json({ok:true,provider:"Pollinations",image:{url:"data:"+contentType+";base64,"+encoded,provider:"Pollinations",width:pollWidth,height:pollHeight,seed},message:"تصویر پایه با Pollinations ساخته شد."});}
+      if(bytes.length>1000&&bytes.length<=12*1024*1024){
+       const ext=contentType==="image/png"?"png":contentType==="image/webp"?"webp":"jpg";
+       const path="generated/"+auth.user.id+"/"+crypto.randomUUID()+"."+ext;
+       const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType,cacheControl:"31536000",upsert:false});
+       if(!uploaded.error){
+        const publicUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
+        if(publicUrl)return json({ok:true,provider:"Pollinations · FLUX",image:{url:publicUrl,provider:"Pollinations · FLUX",width:pollWidth,height:pollHeight,seed},message:"تصویر با مدل FLUX ساخته و در فضای ابری ذخیره شد."});
+       }
+      }
      }
     }catch{}
    }
