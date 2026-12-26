@@ -1113,14 +1113,24 @@
           renderControl();
           await new Promise(function (resolve) { setTimeout(resolve, cooldown); });
         }
-        const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale });
+        const preferHorde = localStorage.getItem("cora.image.providerPriority") === "horde";
+        let result;
+        try {
+          result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale, prefer_horde: preferHorde });
+        } catch (providerError) {
+          if (!preferHorde) throw providerError;
+          localStorage.setItem("cora.image.providerPriority", "pollinations");
+          result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale, prefer_horde: false });
+        }
         if (result.image && result.image.url) {
+          localStorage.setItem("cora.image.providerPriority", "pollinations");
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
           controlNotice = "تصویر پایه آماده شد؛ زنجیرهٔ بازسازی " + passes + " لایه‌ای شروع می‌شود.";
           renderControl();
           await runImagePipeline(result.image.url, promptText, upscale, passes, originalPrompt);
           return;
         }
+        localStorage.setItem("cora.image.providerPriority", "horde");
         controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
         renderControl();
         const baseImage = await waitForImageJob(result.id);
