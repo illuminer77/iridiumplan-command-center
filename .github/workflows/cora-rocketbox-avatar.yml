@@ -1,6 +1,9 @@
 name: Download and validate CORA realistic avatar
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/cora-rocketbox-avatar.yml"
 permissions:
   contents: write
 jobs:
