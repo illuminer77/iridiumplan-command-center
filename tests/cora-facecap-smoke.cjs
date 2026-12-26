@@ -31,6 +31,7 @@ const { chromium } = require("playwright");
   try {
     const appHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
     const appJs = fs.readFileSync(path.join(root, "app.js"), "utf8");
+    new vm.Script(appJs, { filename: "app.js" });
     assert.match(appHtml, /id="coraListenButton"/, "The portrait must expose a direct talk/listen control.");
     assert.match(appHtml, /id="coraAudioButton"/, "The portrait must expose an audio toggle.");
     assert.match(appJs, /function playNativeSpeech\(/, "Device speech fallback must exist if cloud TTS fails.");
