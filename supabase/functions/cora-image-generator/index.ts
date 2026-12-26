@@ -19,7 +19,7 @@ Deno.serve(async(req:Request)=>{
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
    const modelResponse=await fetch(base+"/status/models",{headers:{"Client-Agent":agent},signal:AbortSignal.timeout(12000)}).catch(()=>null);
    const liveModels=modelResponse?.ok?await modelResponse.json().catch(()=>[]):[];
-   const preferred=["Realistic Vision","Deliberate 3.0","Juggernaut XL"];
+   const preferred=["Realistic Vision","Deliberate 3.0"];
    let selectedModels=preferred.map(name=>Array.isArray(liveModels)?liveModels.find((m:any)=>m.name===name&&Number(m.count||0)>0):null).filter(Boolean).sort((a:any,b:any)=>Number(a.eta||0)-Number(b.eta||0)).map((m:any)=>m.name);
    if(!selectedModels.length&&Array.isArray(liveModels))selectedModels=liveModels.filter((m:any)=>Number(m.count||0)>0&&!/(nsfw|hentai|pony|uncensored|adult)/i.test(String(m.name||""))).sort((a:any,b:any)=>Number(a.eta||999999)-Number(b.eta||999999)).slice(0,5).map((m:any)=>m.name);
    const payload:any={prompt,params:{width,height,steps:20,cfg_scale:7,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:true,slow_workers:true,allow_downgrade:true,dry_run:false};
