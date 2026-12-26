@@ -4,13 +4,22 @@ import { resolve } from "node:path";
 import { createServer } from "node:http";
 import { createReadStream, mkdirSync } from "node:fs";
 
-const modelUrl = "https://raw.githubusercontent.com/s0ck3t/VideoIntoBlenderModel/c1f1fa8f01524d60197c4d65306349e266d339cb/assets/rigs/renderpeople_sophia.fbx";
 let server;
 const browser = await chromium.launch({
   headless: true,
   args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-webgl", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=swiftshader"]
 });
 try {
+  server = createServer((req, res) => {
+    if (req.url === "/assets/cora-renderpeople-sophia.fbx") {
+      res.writeHead(200, { "Content-Type": "application/octet-stream", "Access-Control-Allow-Origin": "*" });
+      createReadStream(resolve("assets/cora-renderpeople-sophia.fbx")).pipe(res);
+    } else { res.writeHead(404); res.end("Not found"); }
+  });
+  await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
+  const port = server.address().port;
+  const modelUrl = `http://127.0.0.1:${port}/assets/cora-renderpeople-sophia.fbx`;
+
   const parsePage = await browser.newPage();
   await parsePage.setContent(`<!doctype html>
     <script type="importmap">
@@ -48,15 +57,6 @@ try {
   assert.ok(parsed.result.morphMeshes > 0, "No facial morph mesh was found");
   assert.ok(parsed.result.hasHead, "No head bone was found");
   assert.ok(parsed.result.height > 100, `Unexpected source model height: ${parsed.result.height}`);
-
-  server = createServer((req, res) => {
-    if (req.url === "/assets/cora-renderpeople-sophia.fbx") {
-      res.writeHead(200, { "Content-Type": "application/octet-stream", "Access-Control-Allow-Origin": "*" });
-      createReadStream(resolve("assets/cora-renderpeople-sophia.fbx")).pipe(res);
-    } else { res.writeHead(404); res.end("Not found"); }
-  });
-  await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
-  const port = server.address().port;
 
   const renderPage = await browser.newPage({ viewport: { width: 800, height: 1333 }, deviceScaleFactor: 1 });
   await renderPage.setContent(`<!doctype html><head><base href="http://127.0.0.1:${port}/"></head><style>
