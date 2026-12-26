@@ -19,7 +19,13 @@ const jobId = "8aa1b316-4ae3-438a-a4f8-c4abb4d1c527";
     const response = await fetch(api + "/generate/status/" + jobId, { method: "DELETE", headers: { apikey: "0000000000", "Client-Agent": "Iridiumplan-CORA:1.1:anonymous-free-image-smoke" }, signal: AbortSignal.timeout(20000) });
     cancellation = { status: response.status, body: await response.json().catch(() => ({})) };
   }
-  console.log("AI_HORDE_PREVIOUS_SMOKE_JOB", JSON.stringify({ check, cancellation }));
+  let resultSummary = null;
+  if (check.done) {
+    const resultResponse = await fetch(api + "/generate/status/" + jobId, { headers: { apikey: "0000000000", "Client-Agent": "Iridiumplan-CORA:1.1:anonymous-free-image-smoke" }, signal: AbortSignal.timeout(20000) });
+    const result = await resultResponse.json().catch(() => ({}));
+    resultSummary = { status: resultResponse.status, done: result.done, faulted: result.faulted, generations: Array.isArray(result.generations) ? result.generations.length : 0, message: result.message || null };
+  }
+  console.log("AI_HORDE_PREVIOUS_SMOKE_JOB", JSON.stringify({ check, cancellation, resultSummary }));
 })().catch(error => {
   console.error(error);
   process.exit(1);
