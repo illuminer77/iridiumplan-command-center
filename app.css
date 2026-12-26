@@ -127,3 +127,15 @@ button{cursor:pointer}
 @keyframes cora-listen-pulse{50%{box-shadow:0 0 0 7px rgba(255,120,150,.12),0 0 26px rgba(255,120,150,.25)}}
 @media(max-width:1050px){.workspace{grid-template-rows:minmax(340px,46dvh) minmax(340px,1fr);align-content:start}.portrait-stage{min-height:340px}.conversation-panel{min-height:340px}}
 @media(max-width:620px){.workspace{grid-template-rows:minmax(280px,39dvh) minmax(340px,1fr);padding:8px;gap:8px}.portrait-stage{min-height:280px}.conversation-panel{min-height:340px}.portrait-voice-controls{top:10px;right:10px;gap:6px}.portrait-voice-button{min-height:38px;padding:0 10px;border-radius:12px}.portrait-voice-button span{font-size:10px}}
+
+
+/* CORA audio equalizer — replaces the portrait renderer */
+.equalizer-stage{display:grid;place-items:center;min-height:540px;background:radial-gradient(ellipse at 50% 48%,rgba(113,81,180,.20),rgba(8,9,18,.96) 68%);isolation:isolate}
+.equalizer-orbit{position:absolute;left:50%;top:48%;width:min(72%,620px);aspect-ratio:1;border:1px solid rgba(168,139,255,.10);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.equalizer-orbit-one{box-shadow:0 0 70px rgba(151,115,255,.07),inset 0 0 70px rgba(151,115,255,.04);animation:eqOrbit 18s linear infinite}
+.equalizer-orbit-two{width:min(56%,480px);border-style:dashed;border-color:rgba(217,182,111,.12);animation:eqOrbit 28s linear infinite reverse}
+.cora-equalizer{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
+.portrait-caption{z-index:2}
+.portrait-voice-controls{z-index:3}
+@keyframes eqOrbit{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@media(max-width:620px){.equalizer-stage{min-height:0}.equalizer-orbit{width:88%}.equalizer-orbit-two{width:68%}}
