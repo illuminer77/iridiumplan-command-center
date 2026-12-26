@@ -18,9 +18,7 @@ Deno.serve(async(req:Request)=>{
    const width=Number(body.width)||512,height=Number(body.height)||512;
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
    if(body.upscale!==true&&body.prefer_horde!==true){
-    const scale=Math.min(1,768/Math.max(width,height));const pollWidth=Math.max(1,Math.round(width*scale));const pollHeight=Math.max(1,Math.round(height*scale));const seed=Math.floor(Math.random()*2147483647);
-    const explicitPeople=/((person|people|woman|women|man|men|girl|boy|human|portrait|face|character|crowd|actor|actress)|زن|مرد|انسان|آدم|دختر|پسر|چهره|پرتره|بازیگر|جمعیت)/i.test(prompt);
-    const negativePrompt=explicitPeople?"":"woman, female, girl, person, people, human, face, portrait, beauty shot";
+    const scale=Math.min(1,1024/Math.max(width,height));const pollWidth=Math.max(1,Math.round(width*scale));const pollHeight=Math.max(1,Math.round(height*scale));const seed=Math.floor(Math.random()*2147483647);
     const pollUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?model=flux&width="+pollWidth+"&height="+pollHeight+"&seed="+seed+"&enhance=false&nologo=true&negative_prompt="+encodeURIComponent(negativePrompt);
     try{
      let poll:Response|null=null;
@@ -49,9 +47,7 @@ Deno.serve(async(req:Request)=>{
    const modelResponse=await fetch(base+"/status/models",{headers:{"Client-Agent":agent},signal:AbortSignal.timeout(12000)}).catch(()=>null);
    const liveModels=modelResponse?.ok?await modelResponse.json().catch(()=>[]):[];
    const selectedModels=Array.isArray(liveModels)?liveModels.filter((m:any)=>Number(m.count||0)>0&&!/(nsfw|hentai|pony|uncensored|adult)/i.test(String(m.name||""))).sort((a:any,b:any)=>Number(a.eta||999999)-Number(b.eta||999999)).slice(0,10).map((m:any)=>m.name):[];
-   const explicitPeople=/((person|people|woman|women|man|men|girl|boy|human|portrait|face|character|crowd|actor|actress)|زن|مرد|انسان|آدم|دختر|پسر|چهره|پرتره|بازیگر|جمعیت)/i.test(prompt);
-   const safePrompt=explicitPeople?prompt:prompt+" ### woman, female, girl, person, people, human, face, portrait, beauty shot";
-   const payload:any={prompt:safePrompt,params:{width,height,steps:24,cfg_scale:6.5,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:false,slow_workers:true,allow_downgrade:true,dry_run:false};
+   const payload:any={prompt,params:{width,height,steps:24,cfg_scale:6.5,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:false,slow_workers:false,allow_downgrade:true,dry_run:false};
    if(selectedModels.length)payload.models=selectedModels;
    const response=await fetch(base+"/generate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
    const data=await response.json().catch(()=>({}));if(!response.ok||!data.id){const msg=data.message||data.errors?.[0]?.message||"AI Horde request failed";const kudos=response.status===403||/kudos|upfront/i.test(String(msg)+" "+String(data.rc||""));return json({error:kudos?"FREE_CAPACITY_UNAVAILABLE":"HORDE_SUBMIT_FAILED",message:kudos?"در حال حاضر ظرفیت رایگان برای این درخواست در دسترس نیست؛ هیچ اعتباری مصرف نشده است.":msg,upstream_status:response.status,requested:{width,height}},kudos?429:502);}
@@ -70,9 +66,7 @@ Deno.serve(async(req:Request)=>{
    const liveModels=modelResponse?.ok?await modelResponse.json().catch(()=>[]):[];
    const models=Array.isArray(liveModels)?liveModels.filter((m:any)=>Number(m.count||0)>0&&!/(nsfw|hentai|pony|uncensored|adult)/i.test(String(m.name||""))).sort((a:any,b:any)=>Number(a.eta||999999)-Number(b.eta||999999)).slice(0,10).map((m:any)=>m.name):[];
    if(!models.length)return json({error:"NO_FREE_WORKERS",message:"در حال حاضر هیچ GPU رایگان سازگار آنلاین نیست؛ تصویر فعلی حفظ شد."},503);
-   const explicitPeople=/(person|people|woman|women|man|men|girl|boy|human|portrait|face|character|crowd|actor|actress|زن|مرد|انسان|آدم|دختر|پسر|چهره|پرتره|بازیگر|جمعیت)/i.test(prompt);
-   const safePrompt=explicitPeople?prompt:prompt+" ### woman, female, girl, person, people, human, face, portrait, beauty shot";
-   const payload:any={prompt:safePrompt,source_image:sourceImage,source_processing:"img2img",models,params:{width,height,steps:28,cfg_scale:6.2,denoising_strength:denoisingStrength,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:false,slow_workers:true,allow_downgrade:true,dry_run:false};
+   const payload:any={prompt,source_image:sourceImage,source_processing:"img2img",models,params:{width,height,steps:28,cfg_scale:6.2,denoising_strength:denoisingStrength,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:false,slow_workers:false,allow_downgrade:true,dry_run:false};
    const response=await fetch(base+"/generate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||!data.id)return json({error:"REFINE_SUBMIT_FAILED",message:data.message||data.errors?.[0]?.message||"هیچ موتور رایگان نتوانست مرحله بازسازی را بپذیرد.",upstream_status:response.status},response.status===403?429:502);
@@ -84,7 +78,7 @@ Deno.serve(async(req:Request)=>{
    const upscaler=typeof body.upscaler==="string"?body.upscaler:"RealESRGAN_x4plus";
    const allowed=["RealESRGAN_x4plus","RealESRGAN_x2plus","NMKD_Siax","4x_AnimeSharp","4xLSDIRplus","4xNomos8kSC","4xNomosWebPhoto_RealPLKSR"];
    if(!allowed.includes(upscaler))return json({error:"INVALID_UPSCALER"},400);
-   const response=await fetch(base+"/interrogate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify({source_image:imageUrl,forms:[{name:upscaler}],slow_workers:true}),signal:AbortSignal.timeout(30000)});
+   const response=await fetch(base+"/interrogate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify({source_image:imageUrl,forms:[{name:upscaler}],slow_workers:false}),signal:AbortSignal.timeout(30000)});
    const data=await response.json().catch(()=>({}));if(!response.ok||!data.id){const msg=data.message||data.errors?.[0]?.message||"AI Horde upscale request failed";return json({error:/kudos|upfront/i.test(String(msg))?"UPSCALE_KUDOS_REQUIRED":"UPSCALE_SUBMIT_FAILED",message:/kudos|upfront/i.test(String(msg))?"این ارتقای وضوح در حال حاضر برای حساب ناشناس Kudos می‌خواهد؛ تولید پایه انجام شده است.":msg,upstream_status:response.status},response.status===403?429:502);}
    return json({ok:true,id:data.id,upscaler},202);
   }
