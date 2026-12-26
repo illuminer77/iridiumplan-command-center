@@ -20,7 +20,7 @@
   let faceMeshes = [], morphMaps = [], sourceMeshes = [], particleGroups = [], particleMaterial = null, particleCount = 0, aura = null, auraMaterial = null, rimLight = null;
   let host = null, canvas = null, resizeObserver = null, raf = 0;
   let leftEyeGroup = null, rightEyeGroup = null, leftEyeBase = null, rightEyeBase = null, mouthSeal = null, mouthLine = null, teethMesh = null;
-  let faceSurface = null, headShell = null, headGroup = null, hairGroup = null, hairTexture = null, avatarImage = null, eyeTextureSources = [];
+  let faceSurface = null, headShell = null, headGroup = null, hairGroup = null, hairTexture = null, avatarImage = null, irisTexture = null, eyeTextureSources = [];
   let eyeParts = [], mouthCavity = null, upperTeeth = null, lowerTeeth = null, tongue = null, mouthHeight = 0, lowerTeethBaseY = 0, mouthCavityBaseY = 0;
   const texturePixelCache = new WeakMap();
   let initialized = false, modelReady = false, destroyed = false, visible = true;
@@ -116,7 +116,8 @@
     const faceScale = new THREE.Vector3();
     faceMatrix.decompose(facePosition, faceQuaternion, faceScale);
     faceScale.x *= 0.88;
-    faceScale.y *= 1.02;
+    faceScale.y *= 1.10;
+    facePosition.y += 0.025;
     faceMatrix.compose(facePosition, faceQuaternion, faceScale);
     const shellMatrix = inverseRoot.clone().multiply(shell.matrixWorld);
     if (face.parent) face.parent.remove(face);
@@ -180,7 +181,7 @@
     const faceBounds = new THREE.Box3().setFromObject(faceSurface);
     const faceSize = faceBounds.getSize(new THREE.Vector3());
     const cutoff = faceBounds.min.y + faceSize.y * 0.265;
-    const cutoffZ = faceBounds.min.z - faceSize.z * 0.22;
+    const cutoffZ = faceBounds.min.z - faceSize.z * 0.45;
     const geometry = headShell.geometry;
     const position = geometry.attributes.position;
     const sourceIndex = geometry.index;
@@ -471,103 +472,47 @@
     hairShell.renderOrder = 2;
     hairGroup.add(hairShell);
 
-    const crownCanvas = document.createElement("canvas");
-    crownCanvas.width = 256;
-    crownCanvas.height = 128;
-    const crownContext = crownCanvas.getContext("2d", { willReadFrequently: true });
-    crownContext.drawImage(image, 26, 0, Math.max(1, w - 52), Math.min(55, h), 0, 0, crownCanvas.width, crownCanvas.height);
-    const crownData = crownContext.getImageData(0, 0, crownCanvas.width, crownCanvas.height);
-    for (let i = 0; i < crownData.data.length; i += 4) {
-      const r = crownData.data[i], g = crownData.data[i + 1], b = crownData.data[i + 2];
-      const brightness = (r + g + b) / 3;
-      const skin = r > g * 1.08 && g > b * 0.92 && brightness > 68;
-      const alpha = skin ? 0 : Math.max(0, Math.min(1, (brightness - 9) / 30));
-      crownData.data[i + 3] = Math.round(crownData.data[i + 3] * alpha);
-    }
-    crownContext.putImageData(crownData, 0, 0);
-    const crownTexture = new THREE.CanvasTexture(crownCanvas);
-    crownTexture.colorSpace = THREE.SRGBColorSpace;
-    crownTexture.needsUpdate = true;
-    const crown = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 64, 40, 0, Math.PI * 2, 0, 1.10),
-      new THREE.MeshBasicMaterial({ map: crownTexture, transparent: true, alphaTest: 0.035, side: THREE.DoubleSide, depthWrite: false, depthTest: true, toneMapped: false })
-    );
-    crown.name = "cora-hair-crown";
-    const skullWidth = Math.max(0.7, shellMax.x - shellMin.x);
-    const skullHeight = Math.max(0.8, shellMax.y - shellMin.y);
-    const skullDepth = Math.max(0.7, shellMax.z - shellMin.z);
-    const skullCx = (shellMin.x + shellMax.x) * 0.5;
-    const skullCz = (shellMin.z + shellMax.z) * 0.5;
-    crown.scale.set(skullWidth * 0.50, skullHeight * 0.13, skullDepth * 0.50);
-    crown.position.set(skullCx, shellMax.y - skullHeight * 0.09, skullCz - skullDepth * 0.10);
-    crown.frustumCulled = false;
-    crown.renderOrder = 2;
-    hairGroup.add(crown);
+
   }
 
   function buildEyes() {
     eyeParts = [];
     eyeTextureSources = [];
-    if (!faceSurface || !root || !avatarImage) return;
+    if (!faceSurface || !root) return;
     root.updateMatrixWorld(true);
 
-    function createEyeTexture(side, landmarkIndices) {
-      const canvas = document.createElement("canvas");
-      canvas.width = 160;
-      canvas.height = 72;
-      const ctx = canvas.getContext("2d");
-      let source = "portrait-fallback";
-      const material = Array.isArray(faceSurface.material) ? faceSurface.material[0] : faceSurface.material;
-      const sourceTexture = material && material.map;
-      const sourceImage = sourceTexture && (sourceTexture.image || (sourceTexture.source && sourceTexture.source.data));
-      const uv = faceSurface.geometry && faceSurface.geometry.attributes && faceSurface.geometry.attributes.uv;
-      let usedUV = null;
-
-      if (sourceImage && uv && uv.count > Math.max(...landmarkIndices)) {
-        const points = landmarkIndices.map(index => ({ u: uv.getX(index), v: uv.getY(index) }));
-        const minU0 = Math.min(...points.map(point => point.u));
-        const maxU0 = Math.max(...points.map(point => point.u));
-        const minV0 = Math.min(...points.map(point => point.v));
-        const maxV0 = Math.max(...points.map(point => point.v));
-        const padU = Math.max(0.012, (maxU0 - minU0) * 0.30);
-        const padV = Math.max(0.012, (maxV0 - minV0) * 0.65);
-        const minU = Math.max(0, minU0 - padU), maxU = Math.min(1, maxU0 + padU);
-        const minV = Math.max(0, minV0 - padV), maxV = Math.min(1, maxV0 + padV);
-        const sourceWidth = sourceImage.width || sourceImage.naturalWidth || 0;
-        const sourceHeight = sourceImage.height || sourceImage.naturalHeight || 0;
-        if (sourceWidth > 0 && sourceHeight > 0) {
-          try {
-            ctx.drawImage(sourceImage, minU * sourceWidth, (1 - maxV) * sourceHeight,
-              (maxU - minU) * sourceWidth, (maxV - minV) * sourceHeight,
-              0, 0, canvas.width, canvas.height);
-            const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-            let darkPixels = 0;
-            for (let i = 0; i < pixels.length; i += 4) {
-              if ((pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3 < 92 && pixels[i + 3] > 100) darkPixels++;
-            }
-            if (darkPixels > canvas.width * canvas.height * 0.025) {
-              source = "face-mesh-uv";
-              usedUV = { minU, maxU, minV, maxV };
-            } else {
-              ctx.clearRect(0, 0, canvas.width, canvas.height);
-            }
-          } catch (_) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-          }
-        }
+    if (!irisTexture) {
+      const irisCanvas = document.createElement("canvas");
+      irisCanvas.width = 128;
+      irisCanvas.height = 128;
+      const ctx = irisCanvas.getContext("2d");
+      const gradient = ctx.createRadialGradient(64, 64, 3, 64, 64, 62);
+      gradient.addColorStop(0, "#24140d");
+      gradient.addColorStop(0.18, "#55331f");
+      gradient.addColorStop(0.42, "#9a7047");
+      gradient.addColorStop(0.72, "#63432a");
+      gradient.addColorStop(1, "#1a100b");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 112; i++) {
+        const angle = (i / 112) * Math.PI * 2;
+        const inner = 18 + (i % 7) * 2;
+        const outer = 56 - (i % 5) * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(64 + Math.cos(angle) * inner, 64 + Math.sin(angle) * inner);
+        ctx.lineTo(64 + Math.cos(angle) * outer, 64 + Math.sin(angle) * outer);
+        ctx.strokeStyle = i % 3 === 0 ? "rgba(224,177,116,0.48)" : "rgba(36,20,12,0.38)";
+        ctx.lineWidth = i % 4 === 0 ? 1.6 : 0.8;
+        ctx.stroke();
       }
-
-      if (source === "portrait-fallback") {
-        const crop = side === "left"
-          ? { x: 58, y: 95, width: 50, height: 24 }
-          : { x: 116, y: 95, width: 50, height: 24 };
-        ctx.drawImage(avatarImage, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
-      }
-      eyeTextureSources.push({ side, source, uv: usedUV });
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.needsUpdate = true;
-      return texture;
+      ctx.beginPath();
+      ctx.arc(64, 64, 59, 0, Math.PI * 2);
+      ctx.strokeStyle = "#1a100b";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      irisTexture = new THREE.CanvasTexture(irisCanvas);
+      irisTexture.colorSpace = THREE.SRGBColorSpace;
+      irisTexture.needsUpdate = true;
     }
 
     function createEye(side, cornerA, cornerB, upperIndex, lowerIndex) {
@@ -577,7 +522,7 @@
       const pLower = faceLandmarkWorld(lowerIndex);
       const centerWorld = pA.clone().add(pB).add(pUpper).add(pLower).multiplyScalar(0.25);
       const eyeWidth = pA.distanceTo(pB);
-      const eyeHeight = Math.max(pUpper.distanceTo(pLower), eyeWidth * 0.18);
+      const eyeHeight = Math.max(pUpper.distanceTo(pLower), eyeWidth * 0.22);
       const normalWorld = faceNormalWorld(cornerA).add(faceNormalWorld(cornerB)).add(faceNormalWorld(upperIndex)).add(faceNormalWorld(lowerIndex)).normalize();
       if (normalWorld.z < 0) normalWorld.negate();
       const centerRoot = root.worldToLocal(centerWorld.clone());
@@ -589,35 +534,55 @@
       eyeAnchor.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normalRoot);
       root.add(eyeAnchor);
 
-      const eyeMotion = new THREE.Group();
-      eyeMotion.name = "cora-eye-motion-" + side;
-      eyeMotion.position.z = eyeWidth * 0.035;
-      eyeAnchor.add(eyeMotion);
+      const scleraShape = new THREE.Shape();
+      scleraShape.moveTo(-1, 0);
+      scleraShape.bezierCurveTo(-0.58, 0.58, 0.58, 0.58, 1, 0);
+      scleraShape.bezierCurveTo(0.58, -0.58, -0.58, -0.58, -1, 0);
+      const sclera = new THREE.Mesh(
+        new THREE.ShapeGeometry(scleraShape, 40),
+        new THREE.MeshBasicMaterial({ color: 0xd7c9bd, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+      );
+      sclera.name = "cora-eye-sclera-" + side;
+      sclera.scale.set(eyeWidth * 0.50, eyeHeight * 0.72, 1);
+      sclera.renderOrder = 2;
+      eyeAnchor.add(sclera);
 
-      const eyeShape = new THREE.Shape();
-      eyeShape.moveTo(-1, 0);
-      eyeShape.bezierCurveTo(-0.58, 0.58, 0.58, 0.58, 1, 0);
-      eyeShape.bezierCurveTo(0.58, -0.58, -0.58, -0.58, -1, 0);
-      const eyeMaterial = new THREE.MeshBasicMaterial({
-        map: createEyeTexture(side, side === "left" ? [33, 133, 159, 145] : [362, 263, 386, 374]),
-        color: 0xffffff,
-        side: THREE.DoubleSide,
-        transparent: false,
-        depthWrite: false,
-        depthTest: false,
-        toneMapped: false
-      });
-      const eyePatch = new THREE.Mesh(new THREE.ShapeGeometry(eyeShape, 40), eyeMaterial);
-      eyePatch.name = "cora-eye-texture-" + side;
-      eyePatch.scale.set(eyeWidth * 0.50, eyeHeight * 0.82, 1);
-      eyePatch.renderOrder = 2;
-      eyeMotion.add(eyePatch);
+      const irisGroup = new THREE.Group();
+      irisGroup.name = "cora-eye-motion-" + side;
+      irisGroup.position.z = eyeWidth * 0.055;
+      eyeAnchor.add(irisGroup);
+
+      const iris = new THREE.Mesh(
+        new THREE.CircleGeometry(eyeWidth * 0.215, 48),
+        new THREE.MeshBasicMaterial({ map: irisTexture, side: THREE.DoubleSide, depthWrite: false, depthTest: false, toneMapped: false })
+      );
+      iris.name = "cora-iris-" + side;
+      iris.renderOrder = 5;
+      irisGroup.add(iris);
+
+      const pupil = new THREE.Mesh(
+        new THREE.CircleGeometry(eyeWidth * 0.092, 32),
+        new THREE.MeshBasicMaterial({ color: 0x080604, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+      );
+      pupil.name = "cora-pupil-" + side;
+      pupil.position.z = eyeWidth * 0.008;
+      pupil.renderOrder = 6;
+      irisGroup.add(pupil);
+
+      const highlight = new THREE.Mesh(
+        new THREE.CircleGeometry(eyeWidth * 0.026, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfff4e8, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+      );
+      highlight.name = "cora-eye-highlight-" + side;
+      highlight.position.set(-eyeWidth * 0.045, eyeWidth * 0.045, eyeWidth * 0.016);
+      highlight.renderOrder = 7;
+      irisGroup.add(highlight);
 
       eyeParts.push({
-        side, group: eyeAnchor, sclera: eyePatch, irisGroup: eyeMotion,
-        eyeWidth, eyeHeight, baseScleraScale: eyePatch.scale.clone(), baseIrisScale: eyeMotion.scale.clone()
+        side, group: eyeAnchor, sclera, irisGroup, eyeWidth, eyeHeight,
+        baseScleraScale: sclera.scale.clone(), baseIrisScale: irisGroup.scale.clone()
       });
-      return eyeMotion;
+      return irisGroup;
     }
 
     leftEyeGroup = createEye("left", 33, 133, 159, 145);
@@ -831,7 +796,7 @@
       p.copy(va).multiplyScalar(wa).addScaledVector(vb, wb).addScaledVector(vc, wc);
       let color;
       let transparentTextureSample = false;
-      if (textureInfo && uvAttribute && (mode === "skin" || mode === "hair" || mode === "lip" || mode === "eye")) {
+      if (textureInfo && uvAttribute && (mode === "skin" || mode === "hair" || mode === "lip" || mode === "eye" || mode === "iris")) {
         const u = uvAttribute.getX(a) * wa + uvAttribute.getX(b) * wb + uvAttribute.getX(c) * wc;
         const v = uvAttribute.getY(a) * wa + uvAttribute.getY(b) * wb + uvAttribute.getY(c) * wc;
         color = sampleTexturePixel(textureInfo, u, v) || null;
@@ -904,7 +869,10 @@
       else if (mesh === headShell) { mode = "skin"; count = compact ? 900 : 1100; }
       else if (mesh.name === "cora-hair-shell") { mode = "hair"; count = compact ? 650 : 850; }
       else if (mesh.name === "cora-hair-crown") { mode = "hair"; count = compact ? 220 : 280; }
-      else if (mesh.name.indexOf("cora-eye-texture-") === 0) { mode = "eye"; count = 90; }
+      else if (mesh.name.indexOf("cora-eye-sclera-") === 0) { mode = "eye"; count = 48; }
+      else if (mesh.name.indexOf("cora-iris-") === 0) { mode = "iris"; count = 56; }
+      else if (mesh.name.indexOf("cora-pupil-") === 0) { mode = "pupil"; count = 24; }
+      else if (mesh.name.indexOf("cora-eye-highlight-") === 0) { mode = "highlight"; count = 8; }
       else if (mesh.name === "cora-mouth-seal") { mode = "skin"; count = 90; }
       else if (mesh.name === "cora-mouth-line") { mode = "lip"; count = 70; }
       else if (mesh.name === "cora-mouth-cavity") { mode = "lip"; count = 70; }
@@ -1203,6 +1171,7 @@
 
     for (const eye of eyeParts) {
       eye.sclera.scale.y = eye.baseScleraScale.y * (1 - blink * 0.90);
+      eye.irisGroup.scale.y = eye.baseIrisScale.y * (1 - blink * 0.96);
     }
   }
 
@@ -1373,7 +1342,7 @@
       if (renderer.forceContextLoss) renderer.forceContextLoss();
     }
     renderer = null; scene = null; camera = null; root = null; faceSurface = null;
-    headShell = null; headGroup = null; hairGroup = null; hairTexture = null; avatarImage = null;
+    headShell = null; headGroup = null; hairGroup = null; hairTexture = null; avatarImage = null; irisTexture = null;
     faceMeshes = []; morphMaps = []; sourceMeshes = []; particleGroups = []; particleMaterial = null; particleCount = 0;
     aura = null; auraMaterial = null; rimLight = null;
     leftEyeGroup = null; rightEyeGroup = null; leftEyeBase = null; rightEyeBase = null;
