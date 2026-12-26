@@ -126,10 +126,6 @@
       particles.rotation.y = Math.sin((now - startAt) * 0.00018) * 0.12 + gazeX * 0.035;
       particles.rotation.z = Math.sin((now - startAt) * 0.00013) * 0.035;
     }
-    if (headBone && headBaseRotation) {
-      headBone.rotation.y = headBaseRotation.y;
-      headBone.rotation.x = headBaseRotation.x;
-    }
   }
 
   function updateBlink(now) {
