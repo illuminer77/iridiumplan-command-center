@@ -39,7 +39,7 @@ try {
     liveUrl: base + "/",
     title,
     loginUi: await page.locator("#login").count(),
-    coraRenderer: typeof await page.evaluate(() => window.CoraFace.mount),
+    coraRenderer: await page.evaluate(() => typeof window.CoraFace.mount),
     modelAssetBytes: assetBytes.byteLength
   }, null, 2));
 } finally {
