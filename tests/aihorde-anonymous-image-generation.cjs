@@ -30,21 +30,33 @@ const headers = {
   assert.equal(submitted.status, 202, "Anonymous free image request must be accepted: " + JSON.stringify(job));
   assert.ok(job.id, "AI Horde must return a generation job id");
 
-  const deadline = Date.now() + 240000;
+  console.log("AI_HORDE_JOB_ACCEPTED", job.id);
+  const deadline = Date.now() + 300000;
   let generation = null;
   while (Date.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    const response = await fetch(api + "/generate/status/" + encodeURIComponent(job.id), {
+    await new Promise(resolve => setTimeout(resolve, 9000));
+    const checkResponse = await fetch(api + "/generate/check/" + encodeURIComponent(job.id), {
       headers: { apikey: "0000000000", "Client-Agent": headers["Client-Agent"] },
       signal: AbortSignal.timeout(20000)
     });
-    const status = await response.json().catch(() => ({}));
-    assert.equal(response.status, 200, "AI Horde status lookup must succeed: " + JSON.stringify(status));
-    if (Array.isArray(status.generations) && status.generations.length) {
-      generation = status.generations[0];
+    const check = await checkResponse.json().catch(() => ({}));
+    assert.equal(checkResponse.status, 200, "AI Horde check lookup must succeed: " + JSON.stringify(check));
+    assert.equal(check.faulted, false, "AI Horde must not fault the anonymous image request");
+    if (check.done || Number(check.finished || 0) > 0) {
+      let response, status;
+      for (let retry = 0; retry < 3; retry++) {
+        response = await fetch(api + "/generate/status/" + encodeURIComponent(job.id), {
+          headers: { apikey: "0000000000", "Client-Agent": headers["Client-Agent"] },
+          signal: AbortSignal.timeout(20000)
+        });
+        status = await response.json().catch(() => ({}));
+        if (response.status !== 429) break;
+        await new Promise(resolve => setTimeout(resolve, 10000));
+      }
+      assert.equal(response.status, 200, "AI Horde result lookup must succeed: " + JSON.stringify(status));
+      generation = Array.isArray(status.generations) ? status.generations[0] : null;
       break;
     }
-    assert.equal(status.faulted, false, "AI Horde must not fault the anonymous image request");
   }
   assert.ok(generation && generation.img, "AI Horde must return a completed image within four minutes");
   const imageResponse = await fetch(generation.img, { signal: AbortSignal.timeout(30000) });
