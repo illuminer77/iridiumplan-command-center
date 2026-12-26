@@ -8,6 +8,8 @@ on:
       - "app.js"
       - "app.css"
       - "iridium-ecosystem.js"
+      - "cora-video-studio.js"
+      - "tests/video-studio-smoke.cjs"
       - "tests/equalizer-smoke.cjs"
       - ".github/workflows/equalizer-check.yml"
   workflow_dispatch:
@@ -27,6 +29,8 @@ jobs:
         run: |
           node --check app.js
           node --check iridium-ecosystem.js
+          node --check cora-video-studio.js
+          node --check tests/video-studio-smoke.cjs
           node --check tests/equalizer-smoke.cjs
       - name: Check equalizer and app integration
         run: node tests/equalizer-smoke.cjs
