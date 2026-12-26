@@ -56,7 +56,12 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Load Sophia FBX and verify rig plus ARKit shapes
         run: node scripts/cora-fbx-smoke.mjs
-      - name: Upload real rendered avatar screenshot\n        uses: actions/upload-artifact@v4\n        with:\n          name: cora-tablet-render-proof\n          path: artifacts/cora-tablet-viewport.png\n          if-no-files-found: error\n      - name: Verify pinned photogrammetry asset is downloadable
+      - name: Upload real rendered avatar screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-tablet-render-proof
+          path: artifacts/cora-tablet-viewport.png
+          if-no-files-found: error\n      - name: Verify pinned photogrammetry asset is downloadable
         shell: bash
         run: |
           set -euo pipefail
