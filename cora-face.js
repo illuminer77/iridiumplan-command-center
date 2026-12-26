@@ -544,7 +544,7 @@
       );
       sclera.name = "cora-eye-sclera-" + side;
       sclera.scale.set(eyeWidth * 0.50, eyeHeight * 0.72, 1);
-      sclera.renderOrder = 2;
+      sclera.renderOrder = 5;
       eyeAnchor.add(sclera);
 
       const irisGroup = new THREE.Group();
@@ -557,7 +557,7 @@
         new THREE.MeshBasicMaterial({ map: irisTexture, side: THREE.DoubleSide, depthWrite: false, depthTest: false, toneMapped: false })
       );
       iris.name = "cora-iris-" + side;
-      iris.renderOrder = 5;
+      iris.renderOrder = 6;
       irisGroup.add(iris);
 
       const pupil = new THREE.Mesh(
@@ -566,7 +566,7 @@
       );
       pupil.name = "cora-pupil-" + side;
       pupil.position.z = eyeWidth * 0.008;
-      pupil.renderOrder = 6;
+      pupil.renderOrder = 7;
       irisGroup.add(pupil);
 
       const highlight = new THREE.Mesh(
@@ -575,7 +575,7 @@
       );
       highlight.name = "cora-eye-highlight-" + side;
       highlight.position.set(-eyeWidth * 0.045, eyeWidth * 0.045, eyeWidth * 0.016);
-      highlight.renderOrder = 7;
+      highlight.renderOrder = 8;
       irisGroup.add(highlight);
 
       eyeParts.push({
@@ -1349,7 +1349,8 @@
     mouthSeal = null; mouthLine = null; teethMesh = null; mouthCavity = null;
     upperTeeth = null; lowerTeeth = null; tongue = null; mouthHeight = 0; lowerTeethBaseY = 0; mouthCavityBaseY = 0;
     eyeParts = []; eyeTextureSources = []; sceneNodes = []; meshInfo = []; frames = 0;
-    initialized = false; modelReady = false; errorText = ""; lastFrame = 0;
+    initialized = false; modelReady = false; errorText = ""; lastFrame = 0; lastParticleUpdate = 0; host = null;
+    if (canvas) { canvas.dataset.ready = "0"; canvas.dataset.renderer = "unmounted"; }
   }
   function getDebugInfo() {
     const jawKey = faceSurface && faceSurface.morphTargetDictionary ? Object.keys(faceSurface.morphTargetDictionary).find(k => normalizedMorph(k) === "jawopen") : null;
