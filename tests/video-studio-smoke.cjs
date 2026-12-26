@@ -63,3 +63,7 @@ assert.match(edge,/enhance=false/);
 assert.match(app,/async function prepareImagePrompt\(originalPrompt\)/);
 assert.match(app,/coreCall\("chat"/);
 assert.match(app,/Do not add people, women, faces/);
+
+assert.match(app,/cora\.image\.providerPriority/);
+assert.match(app,/prefer_horde:preferHorde/);
+assert.match(edge,/body\.prefer_horde!==true/);
