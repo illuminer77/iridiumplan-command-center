@@ -933,39 +933,43 @@
   async function pollImageJob(id, promptText, upscale) {
     const started = Date.now();
     while (Date.now() - started < 300000) {
-      await new Promise(function (resolve) { setTimeout(resolve, 4000); });
-      const result = await imageApi("status", { id: id });
+      await new Promise(function (resolve) { setTimeout(resolve, 5000); });
+      const check = await imageApi("check", { id: id });
       const status = $("coraImageStatus");
-      if (result.done && result.images && result.images.length) {
-        let finalImages = result.images;
-        if (upscale) {
-          if (status) status.textContent = "تصویر پایه آماده شد؛ درخواست ارتقای هوشمند ×4…";
-          try {
-            const up = await imageApi("upscale_submit", { image_url: result.images[0].url, upscaler: "RealESRGAN_x4plus" });
-            const upStarted = Date.now();
-            let enlarged = null;
-            while (Date.now() - upStarted < 300000) {
-              await new Promise(function (resolve) { setTimeout(resolve, 5000); });
-              const state = await imageApi("upscale_status", { id: up.id });
-              if (state.done && state.url) { enlarged = state.url; break; }
-              if (state.faulted) break;
-              if (status) status.textContent = "ارتقای ×4 در صف پردازش GPU…";
+      if (check.faulted) throw new Error("درخواست توسط سرویس متوقف شد؛ دوباره تلاش کن.");
+      if (check.done || Number(check.finished || 0) > 0) {
+        const result = await imageApi("status", { id: id });
+        if (result.images && result.images.length) {
+          let finalImages = result.images;
+          if (upscale) {
+            if (status) status.textContent = "تصویر پایه آماده شد؛ درخواست ارتقای هوشمند ×4…";
+            try {
+              const up = await imageApi("upscale_submit", { image_url: result.images[0].url, upscaler: "RealESRGAN_x4plus" });
+              const upStarted = Date.now();
+              let enlarged = null;
+              while (Date.now() - upStarted < 300000) {
+                await new Promise(function (resolve) { setTimeout(resolve, 8000); });
+                const state = await imageApi("upscale_status", { id: up.id });
+                if (state.done && state.url) { enlarged = state.url; break; }
+                if (state.faulted) break;
+                if (status) status.textContent = "ارتقای ×4 در صف پردازش GPU…";
+              }
+              if (enlarged) finalImages = [{url: enlarged, upscaled: true}];
+              else if (status) status.textContent = "ارتقا تکمیل نشد؛ تصویر پایه حفظ شد.";
+            } catch (upError) {
+              if (status) status.textContent = "ارتقای رایگان در دسترس نبود؛ تصویر پایه حفظ شد. " + upError.message;
             }
-            if (enlarged) finalImages = [{url: enlarged, upscaled: true}];
-            else if (status) status.textContent = "ارتقا تکمیل نشد؛ تصویر پایه حفظ شد.";
-          } catch (upError) {
-            if (status) status.textContent = "ارتقای رایگان در دسترس نبود؛ تصویر پایه حفظ شد. " + upError.message;
           }
+          const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
+          const added = finalImages.map(function (item) { return { url: item.url, prompt: promptText, resolution: upscale && item.upscaled ? "AI Upscale ×4 · 4096px" : "Base generation", created_at: new Date().toISOString() }; });
+          localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
+          if (status && !status.textContent.includes("ارتقا")) status.textContent = upscale && finalImages[0].upscaled ? "تصویر 4K آماده شد." : "تصویر پایه آماده شد.";
+          renderControl();
+          return;
         }
-        const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
-        const added = finalImages.map(function (item) { return { url: item.url, prompt: promptText, resolution: upscale && item.upscaled ? "AI Upscale ×4 · 4096px" : "Base generation", created_at: new Date().toISOString() }; });
-        localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
-        if (status && !status.textContent.includes("ارتقا")) status.textContent = upscale && finalImages[0].upscaled ? "تصویر 4K آماده شد." : "تصویر پایه آماده شد.";
-        renderControl();
-        return;
+        if (result.faulted) throw new Error("درخواست توسط سرویس متوقف شد؛ دوباره تلاش کن.");
       }
-      if (status) status.textContent = "در صف تولید تصویر… " + (result.wait_time != null ? "تخمین صف: " + result.wait_time + " ثانیه" : "");
-      if (result.faulted) throw new Error("درخواست توسط سرویس متوقف شد؛ دوباره تلاش کن.");
+      if (status) status.textContent = "در صف تولید تصویر… " + (check.wait_time != null ? "تخمین صف: " + check.wait_time + " ثانیه" : "");
     }
     throw new Error("درخواست بیش از ۵ دقیقه در صف ماند.");
   }
