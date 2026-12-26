@@ -488,9 +488,9 @@
       const ctx = irisCanvas.getContext("2d");
       const gradient = ctx.createRadialGradient(64, 64, 3, 64, 64, 62);
       gradient.addColorStop(0, "#1c100b");
-      gradient.addColorStop(0.18, "#42291a");
-      gradient.addColorStop(0.42, "#765133");
-      gradient.addColorStop(0.72, "#4a2f1e");
+      gradient.addColorStop(0.18, "#3d291b");
+      gradient.addColorStop(0.42, "#6a4a2f");
+      gradient.addColorStop(0.72, "#4a3524");
       gradient.addColorStop(1, "#120a06");
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, 128, 128);
@@ -501,7 +501,7 @@
         ctx.beginPath();
         ctx.moveTo(64 + Math.cos(angle) * inner, 64 + Math.sin(angle) * inner);
         ctx.lineTo(64 + Math.cos(angle) * outer, 64 + Math.sin(angle) * outer);
-        ctx.strokeStyle = i % 3 === 0 ? "rgba(185,135,88,0.30)" : "rgba(30,18,12,0.34)";
+        ctx.strokeStyle = i % 3 === 0 ? "rgba(150,105,66,0.18)" : "rgba(30,18,12,0.28)";
         ctx.lineWidth = i % 4 === 0 ? 1.6 : 0.8;
         ctx.stroke();
       }
@@ -553,7 +553,7 @@
       eyeAnchor.add(irisGroup);
 
       const iris = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.18, 48),
+        new THREE.CircleGeometry(eyeWidth * 0.16, 48),
         new THREE.MeshBasicMaterial({ map: irisTexture, side: THREE.DoubleSide, depthWrite: false, depthTest: false, toneMapped: false })
       );
       iris.name = "cora-iris-" + side;
@@ -561,7 +561,7 @@
       irisGroup.add(iris);
 
       const pupil = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.082, 32),
+        new THREE.CircleGeometry(eyeWidth * 0.075, 32),
         new THREE.MeshBasicMaterial({ color: 0x080604, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       pupil.name = "cora-pupil-" + side;
@@ -570,7 +570,7 @@
       irisGroup.add(pupil);
 
       const highlight = new THREE.Mesh(
-        new THREE.CircleGeometry(eyeWidth * 0.026, 20),
+        new THREE.CircleGeometry(eyeWidth * 0.021, 20),
         new THREE.MeshBasicMaterial({ color: 0xfff4e8, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
       );
       highlight.name = "cora-eye-highlight-" + side;
