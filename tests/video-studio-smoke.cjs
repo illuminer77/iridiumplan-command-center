@@ -15,7 +15,7 @@ const app=fs.readFileSync("app.js","utf8");
 assert.match(html,/id="imageGeneratorButton"/);
 assert.match(app,/\$\("imageGeneratorButton"\)\.addEventListener\("click", function \(\) \{ openSettings\(\); activeControlTab = "images"; renderControl\(\); \}\)/);
 assert.match(app,/const selected = String\(data\.size \|\| "1k"\)/);
-assert.match(app,/\{value:"1k",label:"پایهٔ رایگان · 1024px"\}/);
+assert.match(app,/\{value:"1k",label:"پایهٔ رایگان · تا 1024px"\}/);
 assert.match(app,/\{value:"4k",label:"ارتقای اختیاری ×4 · ممکن است به Kudos نیاز داشته باشد"\}/);
 assert.match(js,/async function generateShotImage\(index=n\)/);
 assert.match(js,/imageCall\("submit"/);
