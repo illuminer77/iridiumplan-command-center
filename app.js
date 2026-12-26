@@ -902,11 +902,11 @@
       return "<article class='cora-image-result'><a class='cora-image-open' href='" + escapeText(item.url) + "' target='_blank' rel='noopener' aria-label='باز کردن تصویر در اندازه اصلی'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'></a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a href='" + escapeText(item.url) + "' target='_blank' rel='noopener'>باز کردن تصویر</a></small></article>";
     }).join("");
     return controlCard("CORA Image Generator · FLUX Schnell + AI Horde",
-      "<p>حالت سریع به‌صورت پیش‌فرض با یک مرحله اجرا می‌شود. برای جزئیات بیشتر می‌توانی ۲، ۴ یا ۷ مرحله را انتخاب کنی؛ سرعت صف GPU رایگان به ظرفیت لحظه‌ای شبکه وابسته است.</p>" +
+      "<p>حالت پیش‌فرض فقط یک تولید مستقیم است. بازسازی‌های اضافی اختیاری‌اند و زمان را زیاد می‌کنند؛ سرعت صف GPU رایگان به ظرفیت لحظه‌ای شبکه وابسته است.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
       controlSelect("سرعت و وضوح", "size", [{value:"1k",label:"سریع · بدون ارتقای ×4"},{value:"4k",label:"وضوح بیشتر · ارتقای ×4"}], false, "1k") +
-      controlSelect("تعداد لایه‌های بازسازی", "passes", [{value:"1",label:"۱ لایه · سریع‌ترین"},{value:"2",label:"۲ لایه · سریع"},{value:"4",label:"۴ لایه · دقیق"},{value:"7",label:"۷ لایه · حداکثر جزئیات"}], false, "1") +
+      controlSelect("بازسازی اضافی", "passes", [{value:"0",label:"بدون بازسازی · سریع‌ترین"},{value:"1",label:"۱ مرحله · بهبود بیشتر"},{value:"2",label:"۲ مرحله · جزئیات بیشتر"},{value:"4",label:"۴ مرحله · کندتر"},{value:"7",label:"۷ مرحله · بسیار کند"}], false, "0") +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
@@ -1033,7 +1033,7 @@
     let completed = 0;
     const modelsUsed = [];
     const candidateModels = new Set();
-    const total = Math.max(4, Math.min(7, Number(passes) || 4));
+    const total = Math.max(0, Math.min(7, Number(passes) || 0));
     for (let stage = 1; stage <= total; stage++) {
       try {
         imageProgress("بازسازی تصویر · مرحله " + stage + " از " + total, 20 + ((stage - 1) / total) * 68, "ارسال تصویر قبلی و پرامپت اصلی به مدل بازسازی", 0);
@@ -1077,13 +1077,13 @@
     const added = [{
       url: finalUrl,
       prompt: originalPrompt || promptText,
-      resolution: (finalUpscaled ? "Nomos 8K ×4" : "بازسازی چندلایه") + " · " + completed + "/" + total + " layers",
+      resolution: (finalUpscaled ? "Nomos 8K ×4" : (total ? "بازسازی چندمرحله‌ای" : "تولید مستقیم")) + " · " + completed + "/" + total + " layers",
       provider: "Pollinations FLUX Schnell + AI Horde",
       models: modelsUsed,
       created_at: new Date().toISOString()
     }];
     localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
-    controlNotice = "خروجی آماده شد · " + completed + " لایه از " + total + " لایه تکمیل شد." + (completed < total ? "؛ بهترین نسخهٔ موجود حفظ شد." : "") + (candidateModels.size ? " مدل‌های فعال در صف انتخاب: " + Array.from(candidateModels).slice(0, 10).join("، ") : "");
+    controlNotice = "خروجی آماده شد · " + (total ? completed + " مرحله از " + total + " مرحلهٔ بازسازی" : "تولید مستقیم") + (completed < total ? "؛ بهترین نسخهٔ موجود حفظ شد." : "") + (candidateModels.size ? " مدل‌های فعال در صف انتخاب: " + Array.from(candidateModels).slice(0, 10).join("، ") : "");
     renderControl();
     finishImageProgress(controlNotice, false);
   }
@@ -1145,8 +1145,8 @@
         const promptText = await prepareImagePrompt(originalPrompt);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
-        const passes = Math.max(1, Math.min(7, Number(data.passes) || 1));
-        const requestedSize = 768;
+        const passes = Math.max(0, Math.min(7, Number(data.passes) || 0));
+        const requestedSize = 1024;
         // No artificial client-side delay; provider limits are handled by failover.
         const preferHorde = localStorage.getItem("cora.image.providerPriority") === "horde";
         let result;
@@ -1160,7 +1160,7 @@
         if (result.image && result.image.url) {
           localStorage.setItem("cora.image.providerPriority", "pollinations");
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
-          controlNotice = "تصویر پایه آماده شد؛ زنجیرهٔ بازسازی " + passes + " لایه‌ای شروع می‌شود.";
+          controlNotice = passes ? "تصویر پایه آماده شد؛ " + passes + " مرحلهٔ بازسازی اختیاری شروع می‌شود." : "تصویر با یک مرحلهٔ مستقیم آماده شد؛ بازسازی اضافی اجرا نشد.";
           renderControl();
           await runImagePipeline(result.image.url, promptText, upscale, passes, originalPrompt);
           return;
