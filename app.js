@@ -901,10 +901,10 @@
       return "<article class='cora-image-result'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.resolution || "خروجی") + "</small></article>";
     }).join("");
     return controlCard("CORA Image Generator · AI Horde",
-      "<p>حالت پایه رایگان است؛ درخواست تا 1024 پیکسل است و با توجه به ظرفیت رایگان ممکن است وضوح کاهش یابد. ارتقای ×4 اختیاری است و ممکن است به Kudos نیاز داشته باشد.</p>" +
+      "<p>تولید پایه با Pollinations Classic بدون کلید و حساب است؛ خروجی تا 768px و محدودیت یک تصویر در هر 45 ثانیه برای هر IP دارد. در صورت محدودیت، AI Horde مسیر جایگزین است. ارتقای ×4 اختیاری است و ممکن است به Kudos نیاز داشته باشد.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      controlSelect("خروجی", "size", [{value:"1k",label:"پایهٔ رایگان · تا 1024px"},{value:"4k",label:"ارتقای اختیاری ×4 · ممکن است به Kudos نیاز داشته باشد"}]) +
+      controlSelect("خروجی", "size", [{value:"1k",label:"پایهٔ رایگان · Pollinations 768px"},{value:"4k",label:"ارتقای اختیاری ×4 · ممکن است به Kudos نیاز داشته باشد"}]) +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
@@ -1029,8 +1029,24 @@
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
         const requestedSize = selected === "3k" ? 3072 : selected === "2k" ? 2048 : 1024;
-        const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize });
-        controlNotice = (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.") + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
+        const lastImageAt = Number(localStorage.getItem("cora.pollinations.last") || 0);
+        const cooldown = Math.max(0, 46000 - (Date.now() - lastImageAt));
+        if (cooldown > 0) {
+          controlNotice = "سهمیهٔ رایگان تصویر؛ " + Math.ceil(cooldown / 1000) + " ثانیه تا درخواست بعدی…";
+          renderControl();
+          await new Promise(function (resolve) { setTimeout(resolve, cooldown); });
+        }
+        const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale });
+        if (result.image && result.image.url) {
+          const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
+          history.unshift({ url: result.image.url, prompt: promptText, resolution: "Pollinations · " + result.image.width + "×" + result.image.height, provider: "Pollinations", created_at: new Date().toISOString() });
+          localStorage.setItem("cora.image.history", JSON.stringify(history.slice(0, 20)));
+          localStorage.setItem("cora.pollinations.last", String(Date.now()));
+          controlNotice = result.message || "تصویر پایه با Pollinations آماده شد.";
+          renderControl();
+          return;
+        }
+        controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
         renderControl();
         await pollImageJob(result.id, promptText, upscale);
       } else if (type === "provider") {
