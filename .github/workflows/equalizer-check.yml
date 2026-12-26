@@ -13,6 +13,7 @@ on:
       - "tests/live-image-generator-smoke.cjs"
       - "tests/image-generator-browser-smoke.cjs"
       - "tests/aihorde-anonymous-image-dry-run.cjs"
+      - "tests/pollinations-classic-image-smoke.cjs"
       - "supabase/functions/cora-image-generator/index.ts"
       - "tests/equalizer-smoke.cjs"
       - ".github/workflows/equalizer-check.yml"
@@ -44,6 +45,7 @@ jobs:
           node --check tests/live-image-generator-smoke.cjs
           node --check tests/image-generator-browser-smoke.cjs
           node --check tests/aihorde-anonymous-image-dry-run.cjs
+          node --check tests/pollinations-classic-image-smoke.cjs
           node --check tests/aihorde-anonymous-image-generation.cjs
           node --check tests/aihorde-existing-job-check.cjs
       - name: Check equalizer and app integration
@@ -60,3 +62,5 @@ jobs:
         run: node tests/image-generator-browser-smoke.cjs
       - name: Verify anonymous AI Horde image request without queueing or charges
         run: node tests/aihorde-anonymous-image-dry-run.cjs
+      - name: Verify no-key Pollinations image generation
+        run: node tests/pollinations-classic-image-smoke.cjs
