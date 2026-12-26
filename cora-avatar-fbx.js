@@ -3,6 +3,7 @@
   "use strict";
 
   const MODEL_URL = "https://cdn.jsdelivr.net/gh/s0ck3t/VideoIntoBlenderModel@c1f1fa8f01524d60197c4d65306349e266d339cb/assets/rigs/renderpeople_sophia.fbx";
+  const RAW_MODEL_URL = "https://raw.githubusercontent.com/s0ck3t/VideoIntoBlenderModel/c1f1fa8f01524d60197c4d65306349e266d339cb/assets/rigs/renderpeople_sophia.fbx";
   const THREE_VERSION = "0.180.0";
   const THREE_CDN = "https://cdn.jsdelivr.net/npm/three@" + THREE_VERSION;
   const COLORS = {
@@ -206,7 +207,11 @@
       if (destroyed) return;
       const loader = new FBXLoader();
       loader.setCrossOrigin("anonymous");
-      model = await loader.loadAsync(MODEL_URL);
+      try {
+        model = await loader.loadAsync(MODEL_URL);
+      } catch (cdnError) {
+        model = await loader.loadAsync(RAW_MODEL_URL);
+      }
       if (destroyed) return;
       model.name = "CoraRenderpeopleSophia";
       const initialBounds = new THREE.Box3().setFromObject(model);
