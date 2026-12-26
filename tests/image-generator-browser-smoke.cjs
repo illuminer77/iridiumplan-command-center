@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 
 const base = "https://illuminer77.github.io/iridiumplan-command-center/";
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz3sAAAAASUVORK5CYII=", "base64");
-const pollinationsDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz3sAAAAASUVORK5CYII=";
+const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/browser-smoke.jpg";
 
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
@@ -40,7 +40,7 @@ const pollinationsDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAA
         if (jobs <= 2) {
           await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
             ok: true, provider: "Pollinations",
-            image: { url: pollinationsDataUrl, provider: "Pollinations", width: 768, height: 432, seed: jobs },
+            image: { url: pollinationsImageUrl, provider: "Pollinations · FLUX", width: 768, height: 432, seed: jobs },
             message: "تصویر پایه با Pollinations ساخته شد."
           }) });
         } else {
@@ -62,7 +62,7 @@ const pollinationsDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAA
         await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "UNEXPECTED_ACTION" }) });
       }
     });
-    await page.route("https://mock.r2.dev/**", route => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+    await page.route("https://mock.r2.dev/**", route => route.fulfill({ status: 200, contentType: "image/png", body: png }));\n    await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/**", route => route.fulfill({ status: 200, contentType: "image/jpeg", body: png }));
 
     await page.goto(base + "?browser-smoke=" + Date.now(), { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
@@ -73,7 +73,7 @@ const pollinationsDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAA
     assert.equal(size, "1k", "free base generation must be selected by default");
     await page.locator('form[data-form="image"] textarea[name="prompt"]').fill("cinematic storyboard image, browser smoke test");
     await page.locator('form[data-form="image"] button[type="submit"]').click();
-    await page.waitForFunction(() => document.querySelector("#coraImageResults img")?.src.startsWith("data:image/png;base64,"), { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector("#coraImageResults a.cora-image-open")?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/"), { timeout: 30000 });
     await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
 
     await page.locator("#closeSettings").click();
@@ -83,7 +83,7 @@ const pollinationsDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAA
     await page.locator("#sdesc").fill("A cinematic test shot.");
     await page.locator("#sprompt").fill("A cinematic test shot, realistic lighting.");
     await page.locator('[data-act="generate-image"]').click();
-    await page.waitForFunction(() => document.querySelector("#cvs .vprev img")?.src.startsWith("data:image/png;base64,"), { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector("#cvs .vprev a.v-image-open")?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/"), { timeout: 30000 });
     await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
 
     await page.locator('[data-act="add"]').click();
@@ -92,7 +92,7 @@ const pollinationsDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAA
     await page.locator('[data-act="generate-all"]').click();
     await page.waitForFunction(() => {
       const imgs = Array.from(document.querySelectorAll("#cvs .vshot img"));
-      return imgs.length === 2 && imgs.some(img => img.src.startsWith("data:image/png;base64,")) && imgs.some(img => img.src.startsWith("https://mock.r2.dev/"));
+      return imgs.length === 2 && imgs.some(img => img.src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/")) && imgs.some(img => img.src.startsWith("https://mock.r2.dev/"));
     }, { timeout: 30000 });
 
     await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
@@ -101,7 +101,7 @@ const pollinationsDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAA
     await page.waitForSelector("#cvs.open", { timeout: 15000 });
     await page.waitForFunction(() => {
       const imgs = Array.from(document.querySelectorAll("#cvs .vshot img"));
-      return imgs.length === 2 && imgs.some(img => img.src.startsWith("data:image/png;base64,")) && imgs.some(img => img.src.startsWith("https://mock.r2.dev/"));
+      return imgs.length === 2 && imgs.some(img => img.src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/")) && imgs.some(img => img.src.startsWith("https://mock.r2.dev/"));
     }, { timeout: 15000 });
 
     assert.equal(jobs, 3, "one main image, one per-shot image, and one batch image should be requested");
