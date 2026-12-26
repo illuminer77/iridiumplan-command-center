@@ -8,6 +8,7 @@ on:
       - "app.js"
       - "index.html"
       - "assets/CORA-PHOTOGRAMMETRY-SOURCE.md"
+      - "scripts/cora-fbx-smoke.mjs"
       - ".github/workflows/cora-avatar-check.yml"
   workflow_dispatch:
 
