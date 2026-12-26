@@ -10,7 +10,7 @@ const fs = require("node:fs/promises");
   assert.match(response.headers.get("content-type") || "", /^image\//i, "Pollinations must return image bytes");
   const bytes = Buffer.from(await response.arrayBuffer());
   assert.ok(bytes.length > 10000, "Pollinations image must contain a real image payload");
-  await fs.writeFile("pollinations-classic-smoke.bin", bytes);
+  await fs.writeFile("pollinations-flux-smoke.jpg", bytes);
   console.log("POLLINATIONS_FLUX_IMAGE_OK", JSON.stringify({
     bytes: bytes.length,
     content_type: response.headers.get("content-type"),
