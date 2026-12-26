@@ -37,14 +37,10 @@ Deno.serve(async(req:Request)=>{
      }
     }catch{}
    }
-   const modelResponse=await fetch(base+"/status/models",{headers:{"Client-Agent":agent},signal:AbortSignal.timeout(12000)}).catch(()=>null);
-   const liveModels=modelResponse?.ok?await modelResponse.json().catch(()=>[]):[];
-   const selectedModels=Array.isArray(liveModels)?liveModels.filter((m:any)=>Number(m.count||0)>0&&!/(nsfw|hentai|pony|uncensored|adult)/i.test(String(m.name||""))).sort((a:any,b:any)=>Number(a.eta||999999)-Number(b.eta||999999)).slice(0,10).map((m:any)=>m.name):[];
-   const payload:any={prompt,params:{width,height,steps:24,cfg_scale:6.5,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:false,slow_workers:false,allow_downgrade:true,dry_run:false};
-   if(selectedModels.length)payload.models=selectedModels;
+   const payload:any={prompt,params:{width,height,steps:24,cfg_scale:6,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:false,slow_workers:false,allow_downgrade:true,dry_run:false};
    const response=await fetch(base+"/generate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
    const data=await response.json().catch(()=>({}));if(!response.ok||!data.id){const msg=data.message||data.errors?.[0]?.message||"AI Horde request failed";const kudos=response.status===403||/kudos|upfront/i.test(String(msg)+" "+String(data.rc||""));return json({error:kudos?"FREE_CAPACITY_UNAVAILABLE":"HORDE_SUBMIT_FAILED",message:kudos?"در حال حاضر ظرفیت رایگان برای این درخواست در دسترس نیست؛ هیچ اعتباری مصرف نشده است.":msg,upstream_status:response.status,requested:{width,height}},kudos?429:502);}
-   return json({ok:true,id:data.id,kudos:data.kudos??null,requested:{width,height},models:selectedModels,message:"در صف GPUهای داوطلبانه ثبت شد؛ مدل‌های در دسترس با صف کوتاه‌تر انتخاب شدند و ممکن است سرویس وضوح را برای ظرفیت رایگان کاهش دهد."},202);
+   return json({ok:true,id:data.id,kudos:data.kudos??null,requested:{width,height},message:"در صف GPUهای سازگار ثبت شد؛ زمان نهایی به ظرفیت لحظه‌ای شبکه وابسته است."},202);
   }
   if(action==="refine_submit"){
    const sourceImage=typeof body.source_image==="string"?body.source_image.trim():"";
@@ -55,15 +51,11 @@ Deno.serve(async(req:Request)=>{
    if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
    if(!sourceImage||sourceImage.length>14*1024*1024||!/^[A-Za-z0-9+/=]+$/.test(sourceImage))return json({error:"INVALID_SOURCE_IMAGE",message:"تصویر مرجع باید WebP معتبر و کمتر از ۱۰ مگابایت باشد."},400);
    if(![width,height].every(v=>Number.isInteger(v)&&v>=256&&v<=1536&&v%64===0))return json({error:"INVALID_DIMENSIONS"},400);
-   const modelResponse=await fetch(base+"/status/models",{headers:{"Client-Agent":agent},signal:AbortSignal.timeout(12000)}).catch(()=>null);
-   const liveModels=modelResponse?.ok?await modelResponse.json().catch(()=>[]):[];
-   const models=Array.isArray(liveModels)?liveModels.filter((m:any)=>Number(m.count||0)>0&&!/(nsfw|hentai|pony|uncensored|adult)/i.test(String(m.name||""))).sort((a:any,b:any)=>Number(a.eta||999999)-Number(b.eta||999999)).slice(0,10).map((m:any)=>m.name):[];
-   if(!models.length)return json({error:"NO_FREE_WORKERS",message:"در حال حاضر هیچ GPU رایگان سازگار آنلاین نیست؛ تصویر فعلی حفظ شد."},503);
-   const payload:any={prompt,source_image:sourceImage,source_processing:"img2img",models,params:{width,height,steps:28,cfg_scale:6.2,denoising_strength:denoisingStrength,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:false,slow_workers:false,allow_downgrade:true,dry_run:false};
+   const payload:any={prompt,source_image:sourceImage,source_processing:"img2img",params:{width,height,steps:22,cfg_scale:6,denoising_strength:denoisingStrength,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,replacement_filter:false,slow_workers:false,allow_downgrade:true,dry_run:false};
    const response=await fetch(base+"/generate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||!data.id)return json({error:"REFINE_SUBMIT_FAILED",message:data.message||data.errors?.[0]?.message||"هیچ موتور رایگان نتوانست مرحله بازسازی را بپذیرد.",upstream_status:response.status},response.status===403?429:502);
-   return json({ok:true,id:data.id,models,kudos:data.kudos??null,message:"مرحله بازسازی با مجموعه‌ای از مدل‌های فعال رایگان ثبت شد."},202);
+   return json({ok:true,id:data.id,kudos:data.kudos??null,message:"مرحله بازسازی با GPU سازگار ثبت شد."},202);
   }
   if(action==="upscale_submit"){
    const imageUrl=typeof body.image_url==="string"?body.image_url.trim():"";
