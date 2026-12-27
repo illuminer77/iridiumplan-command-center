@@ -1,0 +1,29 @@
+name: OVH anonymous free SDXL image test
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/ovh-sdxl-anonymous-smoke.cjs"
+      - ".github/workflows/ovh-sdxl-anonymous-smoke.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate one real image with no key and no credit
+        run: node tests/ovh-sdxl-anonymous-smoke.cjs
+      - name: Upload SDXL output for visual inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-ovh-sdxl-image
+          path: ovh-sdxl-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
