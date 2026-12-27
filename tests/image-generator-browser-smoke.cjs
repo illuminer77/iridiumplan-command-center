@@ -86,7 +86,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/cora-generated/**", async route => {
       const method = route.request().method();
       if (method === "OPTIONS") {
-        await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST,OPTIONS", "access-control-allow-headers": "authorization,apikey,content-type,x-upsert,x-client-info" } });
+        await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST,OPTIONS", "access-control-allow-headers": "authorization,apikey,content-type,cache-control,x-upsert,x-client-info" } });
       } else if (method === "POST") {
         storageUploads += 1;
         await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ Key: "cora-generated/cora-video-studio/enhanced-smoke.webp", Id: "browser-smoke-enhancement" }) });
