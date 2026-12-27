@@ -1108,14 +1108,17 @@
         if (status) status.textContent = "آماده‌ام";
       }
     } catch (error) {
-      errorText = error && error.message ? error.message : String(error);
+      const message = error && error.message ? error.message : String(error);
+      // Release partially-created WebGL resources and allow a later mount to retry.
+      destroy();
+      errorText = message;
       if (canvas) {
         canvas.dataset.ready = "0";
         canvas.dataset.renderer = "unavailable";
-        canvas.setAttribute("aria-label", "چهره سه‌بعدی Cora بارگذاری نشد");
+        canvas.setAttribute("aria-label", "چهره سه‌بعدی Cora بارگذاری نشد؛ با ورود دوباره تلاش می‌شود");
       }
       const status = document.getElementById("coraState");
-      if (status) status.textContent = "خطا در بارگذاری چهره سه‌بعدی";
+      if (status) status.textContent = "بارگذاری چهره ناموفق بود؛ با ورود دوباره تلاش می‌کنم";
       console.error("Cora 3D face:", error);
     }
   }
