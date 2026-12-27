@@ -87,7 +87,7 @@ assert.doesNotMatch(app.slice(promptPreparationStart, promptPreparationEnd), /fe
 
 assert.doesNotMatch(app,/cora\.image\.providerPriority|preferHorde|prefer_horde/);
 assert.doesNotMatch(edge,/generatePollinationsClassic\(prompt,width,height\)/);
-assert.match(edge,/retry-after/);
+assert.match(app,/retry-after/);
 assert.match(app,/window\.CoraImageEngine/);
 assert.match(app,/async function generatePollinationsImage\(promptText, width, height, onProgress\)/);
 assert.match(app,/image\.pollinations\.ai\/prompt/);
