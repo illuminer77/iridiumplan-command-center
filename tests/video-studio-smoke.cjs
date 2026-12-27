@@ -58,6 +58,8 @@ assert.match(app,/async function runImagePipeline\(baseUrl, promptText, upscale,
 assert.match(app,/imageApi\("refine_submit"/);
 const edge=fs.readFileSync("supabase/functions/cora-image-generator/index.ts","utf8");
 assert.match(edge,/action==="interpret_prompt"/);
+assert.match(app,/Kilo Gateway با مدل‌های رایگان Nemotron/);
+assert.match(app,/اطلاعات شخصی یا محرمانه وارد نکن/);
 assert.match(edge,/image_prompt/);
 assert.ok(edge.includes("https://api.kilo.ai/api/gateway/chat/completions"));
 assert.ok(edge.includes("nvidia/nemotron-3.5-lightning:free"));
