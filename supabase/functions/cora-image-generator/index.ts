@@ -33,25 +33,39 @@ Deno.serve(async(req:Request)=>{
    const source=typeof body.prompt==="string"?body.prompt.trim():"";
    if(!source||source.length>1600)return json({ok:false,error:"INVALID_PROMPT"},400);
    const instruction="You are a precise image-intent compiler. Convert the user's request into a concise, detailed English image-generation prompt. Preserve the actual requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. For a requested exact number of stages, describe exactly that many distinct panels and explicitly prohibit extra panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 120 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt.";
-   let response:Response;
-   try{
-    response=await fetch("https://api.kilo.ai/api/gateway/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({model:"nvidia/nemotron-3.5-lightning:free",temperature:0.1,max_tokens:900,response_format:{type:"json_object"},messages:[{role:"system",content:instruction},{role:"user",content:source}]}),signal:AbortSignal.timeout(25000)});
-   }catch{return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",message:"پردازشگر زبانی رایگان در دسترس نیست؛ برای جلوگیری از تولید تصویر بی‌ربط، تصویر ساخته نشد."},503);}
-   if(!response.ok)return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:response.status,message:"پردازشگر زبانی رایگان درخواست را نپذیرفت؛ تصویر ساخته نشد."},503);
-   const data=await response.json().catch(()=>null);
-   const message=data?.choices?.[0]?.message||{};
-   const rawContent=message.content;
-   const content=(typeof rawContent==="string"?rawContent:Array.isArray(rawContent)?rawContent.map((part:any)=>typeof part==="string"?part:part?.text||"").join("\\n"):String(rawContent||"")).trim();
-   if(message.refusal||/متأسفانه|متاسفانه|نمی‌توانم|نمی‌تونم|cannot help|can't help|not allowed|explicit sexual/i.test(content)){
-    return json({ok:false,error:"PROMPT_REFUSED",message:"پردازشگر زبانی رایگان این نوع درخواست را نمی‌پذیرد؛ هیچ تصویری ساخته نشد."},422);
+   let imagePrompt="";
+   let interpreterModel="";
+   let lastUpstreamStatus=0;
+   const interpreterModels=["nvidia/nemotron-3.5-lightning:free","nvidia/nemotron-3.5-super-vl:free"];
+   for(const model of interpreterModels){
+    try{
+     const response=await fetch("https://api.kilo.ai/api/gateway/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({model,temperature:0.1,max_tokens:900,response_format:{type:"json_object"},messages:[{role:"system",content:instruction},{role:"user",content:source}]}),signal:AbortSignal.timeout(20000)});
+     if(!response.ok){lastUpstreamStatus=response.status;continue;}
+     const data=await response.json().catch(()=>null);
+     const message=data?.choices?.[0]?.message||{};
+     const rawContent=message.content;
+     const content=(typeof rawContent==="string"?rawContent:Array.isArray(rawContent)?rawContent.map((part:any)=>typeof part==="string"?part:part?.text||"").join("\\n"):String(rawContent||"")).trim();
+     if(message.refusal||/متأسفانه|متاسفانه|نمی‌توانم|نمی‌تونم|cannot help|can't help|not allowed|explicit sexual/i.test(content)){
+      return json({ok:false,error:"PROMPT_REFUSED",message:"پردازشگر زبانی رایگان این نوع درخواست را نمی‌پذیرد؛ هیچ تصویری ساخته نشد."},422);
+     }
+     let parsed:any=null;
+     try{parsed=JSON.parse(content);}catch{
+      const first=content.indexOf("{"),last=content.lastIndexOf("}");
+      if(first>=0&&last>first){try{parsed=JSON.parse(content.slice(first,last+1));}catch{}}
+     }
+     const candidate=typeof parsed?.image_prompt==="string"?parsed.image_prompt.trim():"";
+     if(candidate.length>=40&&candidate.length<=1400){
+      imagePrompt=candidate;
+      interpreterModel=model;
+      break;
+     }
+    }catch(error){
+     console.warn("[cora-image-generator] free prompt model unavailable",model,String(error).slice(0,160));
+    }
    }
-   let parsed:any=null;
-   try{parsed=JSON.parse(content);}catch{
-    const first=content.indexOf("{"),last=content.lastIndexOf("}");
-    if(first>=0&&last>first){try{parsed=JSON.parse(content.slice(first,last+1));}catch{}}
+   if(!imagePrompt){
+    return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:lastUpstreamStatus||null,message:"پردازشگرهای زبانی رایگان فعلاً پاسخ معتبر ندادند؛ برای جلوگیری از تولید تصویر بی‌ربط، درخواست متوقف شد."},503);
    }
-   let imagePrompt=typeof parsed?.image_prompt==="string"?parsed.image_prompt.trim():"";
-   if(imagePrompt.length<40||imagePrompt.length>1400)return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_OUTPUT",message:"مدل فهم درخواست، دستور تصویری معتبر برنگرداند؛ برای جلوگیری از تولید تصویر بی‌ربط، ساخت تصویر متوقف شد."},422);
    const normalized=source.normalize("NFKC").replace(/[\u200c\u064b-\u065f]/g," ").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
    const numberWords:any={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,"یک":1,"دو":2,"سه":3,"چهار":4,"پنج":5,"شش":6,"هفت":7,"هشت":8,"نه":9,"ده":10};
    const countMatch=normalized.match(/(?:exactly\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\s*[-–]?\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
@@ -60,8 +74,8 @@ Deno.serve(async(req:Request)=>{
     if(requestedCount===7)imagePrompt+=" FINAL COMPOSITION CONSTRAINT: show exactly seven and only seven distinct numbered panels in a single landscape infographic, arranged as four panels across the top row and three panels across the bottom row. No 3-by-3 grid, no eighth or ninth panel, no blank cells, no duplicate stages. Each panel contains one complete, clearly recognizable, different stage in the correct sequence, with a large visible number from 1 to 7.";
     else imagePrompt+=" FINAL COMPOSITION CONSTRAINT: show exactly "+requestedCount+" and only "+requestedCount+" distinct numbered panels in one image, with no extra, blank, or duplicate panels. Each panel contains one complete, clearly recognizable, different stage in the correct sequence.";
    }
-   if(imagePrompt.length>1550||imagePrompt.split(/\s+/).length>160)return json({ok:false,error:"PROMPT_INTERPRETER_OUTPUT_TOO_LONG",message:"دستور تصویری از ظرفیت موتور تصویر بیشتر است؛ برای جلوگیری از حذف جزئیات، تصویر ساخته نشد."},502);
-   return json({ok:true,image_prompt:imagePrompt,interpreter:"Kilo · Nemotron Free",model:data?.model||"nvidia/nemotron-3.5-super-vl:free",source_length:source.length,cost:0});
+   if(imagePrompt.length>1550||imagePrompt.split(/\s+/).length>160)return json({ok:false,error:"PROMPT_INTERPRETER_OUTPUT_TOO_LONG",message:"دستور تصویری از ظرفیت موتور تصویر بیشتر است؛ برای جلوگیری از حذف جزئیات، تصویر ساخته نشد."},422);
+   return json({ok:true,image_prompt:imagePrompt,interpreter:"Kilo · Nemotron Free",model:interpreterModel,source_length:source.length,cost:0});
   }
   if(action==="submit"){
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
