@@ -12,6 +12,47 @@ Deno.serve(async(req:Request)=>{
  if(profileError||!profile||profile.account_role!=="owner"||profile.is_active!==true)return json({error:"OWNER_ACCESS_REQUIRED"},403);
  let body:Record<string,unknown>;try{body=await req.json();if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"INVALID_JSON"},400);}catch{return json({error:"INVALID_JSON"},400);}
  const action=typeof body.action==="string"?body.action:"";const apiKey="0000000000";const base="https://aihorde.net/api/v2";const agent="Iridiumplan-CORA:1.1:owner-integration";
+ async function generateCloudflareFlux(prompt:string){
+  const accountId=Deno.env.get("CLOUDFLARE_ACCOUNT_ID")?.trim();
+  const token=Deno.env.get("CLOUDFLARE_API_TOKEN")?.trim();
+  if(!accountId||!token||!/^[a-f0-9]{32}$/i.test(accountId)||!/^[A-Za-z0-9_\-]{25,}$/.test(token))return{ok:false,error:"CLOUDFLARE_CONFIG_MISSING",message:"تنظیمات Cloudflare معتبر نیست؛ مسیر رایگان جایگزین فعال می‌شود."};
+  const endpoint="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(accountId)+"/ai/run/@cf/black-forest-labs/flux-1-schnell";
+  const response=await fetch(endpoint,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({prompt:prompt.slice(0,2048),steps:4}),signal:AbortSignal.timeout(90000)});
+  const data:any=await response.json().catch(()=>({}));
+  if(!response.ok||data.success!==true||typeof data.result?.image!=="string")return{ok:false,error:"CLOUDFLARE_GENERATION_FAILED",status:response.status,quota:/limit|quota|neurons|billing/i.test(JSON.stringify(data.errors||data.messages||[])),message:"Cloudflare FLUX در حال حاضر تصویر تولید نکرد."};
+  let binary:string;try{binary=atob(data.result.image);}catch{return{ok:false,error:"CLOUDFLARE_INVALID_IMAGE"};}
+  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  if(bytes.length<1000||bytes.length>12*1024*1024)return{ok:false,error:"CLOUDFLARE_IMAGE_SIZE_INVALID"};
+  if(bytes[0]!==0xff||bytes[1]!==0xd8||bytes[2]!==0xff)return{ok:false,error:"CLOUDFLARE_IMAGE_FORMAT_INVALID"};
+  const path="generated/"+auth.user.id+"/"+crypto.randomUUID()+".jpg";
+  const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType:"image/jpeg",cacheControl:"3600",upsert:false});
+  if(uploaded.error)return{ok:false,error:"IMAGE_STORAGE_FAILED",message:uploaded.error.message};
+  const publicUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
+  if(!publicUrl)return{ok:false,error:"IMAGE_PUBLIC_URL_FAILED"};
+  return{ok:true,image:{url:publicUrl,provider:"Cloudflare Workers AI · FLUX.1 Schnell",width:null,height:null},message:"تصویر با FLUX.1 Schnell ساخته و ذخیره شد.",usage:data.result.usage??null};
+ }
+  async function generatePollinationsClassic(prompt:string){
+  try{
+   const url=new URL("https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt.slice(0,1600)));
+   url.searchParams.set("width","768");url.searchParams.set("height","768");url.searchParams.set("seed",String(Math.floor(Math.random()*1000000000)));url.searchParams.set("nologo","true");
+   const response=await fetch(url.href,{headers:{Accept:"image/*"},signal:AbortSignal.timeout(90000),redirect:"follow"});
+   const contentType=(response.headers.get("content-type")||"").split(";")[0].toLowerCase();
+   if(!response.ok||!contentType.startsWith("image/"))return{ok:false,error:"POLLINATIONS_GENERATION_FAILED",status:response.status,retryAfter:response.headers.get("retry-after"),message:response.status===402||response.status===429?"سهمیه رایگان این سرویس موقتاً پر شده است؛ کمی بعد دوباره تلاش کن.":"سرویس رایگان تولید تصویر فعلاً پاسخ تصویری نداد."};
+   const bytes=new Uint8Array(await response.arrayBuffer());
+   if(bytes.length<1000||bytes.length>12*1024*1024)return{ok:false,error:"POLLINATIONS_IMAGE_SIZE_INVALID"};
+   const isJpeg=bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
+   const isPng=bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47;
+   const isWebp=bytes[0]===0x52&&bytes[1]===0x49&&bytes[2]===0x46&&bytes[3]===0x46&&bytes[8]===0x57&&bytes[9]===0x45&&bytes[10]===0x42&&bytes[11]===0x50;
+   if(!isJpeg&&!isPng&&!isWebp)return{ok:false,error:"POLLINATIONS_IMAGE_FORMAT_INVALID"};
+   const ext=isPng?"png":isWebp?"webp":"jpg";
+   const path="generated/"+auth.user.id+"/"+crypto.randomUUID()+"."+ext;
+   const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType,cacheControl:"3600",upsert:false});
+   if(uploaded.error)return{ok:false,error:"IMAGE_STORAGE_FAILED",message:uploaded.error.message};
+   const publicUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
+   if(!publicUrl)return{ok:false,error:"IMAGE_PUBLIC_URL_FAILED"};
+   return{ok:true,image:{url:publicUrl,provider:"Pollinations Classic · Sana (free, no key)",width:768,height:768},message:"تصویر با سرویس رایگان Pollinations ساخته و در فضای ابری ذخیره شد."};
+  }catch(error){return{ok:false,error:"POLLINATIONS_UPSTREAM_UNAVAILABLE",message:error instanceof Error?error.message:"Pollinations unavailable"};}
+ }
  async function submitFreeStableDiffusion(payload:Record<string,unknown>){
   const headers={apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent};
   const quoteResponse=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:true}),signal:AbortSignal.timeout(20000)});
@@ -32,25 +73,11 @@ Deno.serve(async(req:Request)=>{
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
    const width=Number(body.width)||512,height=Number(body.height)||512;
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
-   if(body.upscale!==true&&body.prefer_horde!==true){
-    const scale=Math.min(1,1024/Math.max(width,height));const pollWidth=Math.max(1,Math.round(width*scale));const pollHeight=Math.max(1,Math.round(height*scale));const seed=Math.floor(Math.random()*2147483647);
-    const pollUrl="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?model=flux&width="+pollWidth+"&height="+pollHeight+"&seed="+seed+"&enhance=false&nologo=true";
-    try{
-     const poll=await fetch(pollUrl,{signal:AbortSignal.timeout(12000)});
-     const contentType=(poll.headers.get("content-type")||"").split(";")[0].toLowerCase();
-     if(poll.ok&&contentType.startsWith("image/")){
-      const bytes=new Uint8Array(await poll.arrayBuffer());
-      if(bytes.length>1000&&bytes.length<=12*1024*1024){
-       const ext=contentType==="image/png"?"png":contentType==="image/webp"?"webp":"jpg";
-       const path="generated/"+auth.user.id+"/"+crypto.randomUUID()+"."+ext;
-       const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType,cacheControl:"31536000",upsert:false});
-       if(uploaded.error)return json({error:"IMAGE_STORAGE_FAILED",message:"تصویر ساخته شد اما ذخیره‌سازی آن ناموفق بود: "+uploaded.error.message},502);
-       const publicUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
-       if(!publicUrl)return json({error:"IMAGE_PUBLIC_URL_FAILED",message:"تصویر ذخیره شد اما نشانی نمایش آن ساخته نشد."},502);
-       return json({ok:true,provider:"Pollinations · FLUX Schnell",image:{url:publicUrl,provider:"Pollinations · FLUX Schnell",width:pollWidth,height:pollHeight,seed},message:"تصویر با مدل FLUX ساخته و در فضای ابری ذخیره شد."});
-      }
-     }
-    }catch{}
+   if(body.upscale!==true){
+    const cloudflare=await generateCloudflareFlux(prompt);
+    if(cloudflare.ok)return json({ok:true,provider:"Cloudflare Workers AI · FLUX.1 Schnell",image:cloudflare.image,message:cloudflare.message,usage:cloudflare.usage});
+    const pollinations=await generatePollinationsClassic(prompt);
+    if(pollinations.ok)return json({ok:true,provider:"Pollinations Classic · Sana",image:pollinations.image,message:pollinations.message});
    }
    const payload:any={prompt,models:["stable_diffusion"],params:{width,height,steps:24,cfg_scale:6,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,shared:true,replacement_filter:false,slow_workers:true,allow_downgrade:true};
    const submitted=await submitFreeStableDiffusion(payload);
