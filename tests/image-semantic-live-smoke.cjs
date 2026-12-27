@@ -20,6 +20,7 @@ async function interpret(prompt) {
       model: "nvidia/nemotron-3.5-super-vl:free",
       temperature: 0.1,
       max_tokens: 2048,
+      reasoning: { effort: "none" },
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: "You are a precise image-intent compiler. Convert the user's request into a concise, detailed English image-generation prompt. Preserve the actual requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. For a requested exact number of stages, describe exactly that many distinct panels and explicitly prohibit extra panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 100 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt." },
