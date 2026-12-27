@@ -1,0 +1,58 @@
+name: AI Horde anonymous zero-cost semantic smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/ai-horde-semantic-smoke.yml"
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Quote and generate only if strictly zero-cost
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs/promises';
+          const base = 'https://aihorde.net/api/v2';
+          const headers = { apikey: '0000000000', 'Content-Type': 'application/json', 'Client-Agent': 'Iridiumplan-CORA:1.1:semantic-smoke' };
+          const payload = {
+            prompt: 'A single clearly recognizable green butterfly caterpillar, elongated segmented larval body with multiple tiny legs, eating the edge of a fresh green leaf, strict side profile, full subject visible, realistic macro wildlife photograph, plain softly blurred natural background. This is a caterpillar larva, NOT a butterfly, NOT wings, NOT an adult insect. No text, no collage.',
+            models: ['stable_diffusion'],
+            params: { width: 768, height: 768, steps: 28, cfg_scale: 7, n: 1, sampler_name: 'k_euler', karras: true },
+            nsfw: false, censor_nsfw: true, trusted_workers: false, r2: true, shared: true,
+            replacement_filter: false, slow_workers: true, allow_downgrade: true
+          };
+          const q = await fetch(base + '/generate/async', { method:'POST', headers, body:JSON.stringify({...payload,dry_run:true}) });
+          const quote = await q.json();
+          console.log('HORDE_QUOTE', JSON.stringify({status:q.status, kudos:quote.kudos, message:quote.message, errors:quote.errors}));
+          if (!q.ok || !Number.isFinite(Number(quote.kudos))) throw new Error('Cannot verify exact Horde cost; no generation submitted.');
+          if (Number(quote.kudos) !== 0) throw new Error('Horde quote is not zero; no generation submitted.');
+          const submitted = await fetch(base + '/generate/async', { method:'POST', headers, body:JSON.stringify({...payload,dry_run:false}) });
+          const job = await submitted.json();
+          if (!submitted.ok || !job.id) throw new Error('Horde submission failed: ' + JSON.stringify(job));
+          console.log('HORDE_SUBMITTED', JSON.stringify({id:job.id,kudos:job.kudos}));
+          let result;
+          for (let i=0;i<90;i++) {
+            await new Promise(r=>setTimeout(r,10000));
+            const res = await fetch(base + '/generate/status/' + job.id, {headers});
+            result = await res.json();
+            console.log('HORDE_POLL', JSON.stringify({poll:i+1,done:result.done,waiting:result.waiting,processing:result.processing,finished:result.finished,faulted:result.faulted}));
+            if (result.done || result.faulted) break;
+          }
+          if (!result?.done || !Array.isArray(result.generations) || !result.generations[0]?.img) throw new Error('No completed image: ' + JSON.stringify(result));
+          const img = await fetch(result.generations[0].img);
+          if (!img.ok || !(img.headers.get('content-type')||'').startsWith('image/')) throw new Error('Horde image download failed');
+          const bytes = new Uint8Array(await img.arrayBuffer());
+          if (bytes.length < 10000) throw new Error('Horde image too small');
+          await fs.mkdir('horde-semantic-artifact',{recursive:true});
+          await fs.writeFile('horde-semantic-artifact/caterpillar.png',bytes);
+          await fs.writeFile('horde-semantic-artifact/result.json',JSON.stringify({quote,job,result:{done:result.done,finished:result.finished,generation:result.generations[0]}},null,2));
+          console.log('HORDE_IMAGE_OK', JSON.stringify({bytes:bytes.length,content_type:img.headers.get('content-type'),worker:result.generations[0].worker_name,model:result.generations[0].model}));
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: horde-semantic-smoke
+          path: horde-semantic-artifact/
+          if-no-files-found: ignore
