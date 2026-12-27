@@ -1,0 +1,40 @@
+name: Pollinations seven-panel composite test
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/pollinations-seven-panels.cjs"
+      - "tests/assemble-pollinations-seven-panels.py"
+      - ".github/workflows/pollinations-seven-panels.yml"
+  workflow_dispatch:
+concurrency:
+  group: cora-pollinations-seven-panels
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  composite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install image composition library
+        run: python -m pip install pillow
+      - name: Generate seven individual stage illustrations without keys or credits
+        run: node tests/pollinations-seven-panels.cjs
+      - name: Assemble exactly seven panels
+        run: python tests/assemble-pollinations-seven-panels.py
+      - name: Upload seven source panels and final composite
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-pollinations-seven-panel-composite
+          path: pollinations-seven-panel-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
