@@ -27,7 +27,7 @@ async function interpret(prompt) {
     "If the user requests an exact number of stages in one image, specify exactly that number of separate sequential panels in one composition.",
     "For people, require clear recognizable faces and anatomically natural bodies, hands, and limbs.",
     "Add only details necessary to render the requested scene clearly.",
-    "Return ONLY valid JSON with this shape: {\\"image_prompt\\":\\"English visual prompt\\\"}.",
+    "Return only one JSON object with one string field named image_prompt.",
     "USER REQUEST (verbatim): " + JSON.stringify(prompt),
     "JSON:"
   ].join("\\n");
