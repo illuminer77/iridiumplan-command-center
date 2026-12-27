@@ -67,6 +67,7 @@ assert.match(edge, /panels\.push\(\{title,image_prompt:panelPrompt\}\)/);
 assert.match(edge, /requested_count:requestedCount/);
 assert.match(edge, /cost:0/);
 assert.match(edge, /quoted!==0/);
+assert.doesNotMatch(edge, /action==="(?:refine_submit|upscale_submit|upscale_status)"/);
 assert.doesNotMatch(edge, /async function generatePollinationsClassic/);
 assert.doesNotMatch(edge, /https:\/\/image\.pollinations\.ai\/prompt\//);
 
