@@ -923,7 +923,7 @@
       headers: { "Content-Type": "application/json", "apikey": KEY, "Authorization": "Bearer " + session.access_token },
       body: JSON.stringify(Object.assign({ action: action }, extra || {})),
       cache: "no-store",
-      signal: AbortSignal.timeout(25000)
+      signal: AbortSignal.timeout(120000)
     });
     const raw = await response.text();
     let data = {};
