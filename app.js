@@ -1171,11 +1171,18 @@
         signal: AbortSignal.timeout(90000)
       });
       if (response.status === 429 && attempt === 0) {
-        const retryAfter = Number(response.headers.get("retry-after") || 0);
-        const waitMs = Math.max(31000, Math.min(90000, retryAfter > 0 ? retryAfter * 1000 : 31000));
-        if (onProgress) onProgress("OVH محدودیت لحظه‌ای اعلام کرد؛ تلاش مجدد پس از " + Math.ceil(waitMs / 1000) + " ثانیه.");
-        await new Promise(resolve => setTimeout(resolve, waitMs));
-        continue;
+        const retryHeader = response.headers.get("retry-after") || "";
+        const retrySeconds = Number(retryHeader);
+        const retryDate = Number.isFinite(retrySeconds) && retrySeconds > 0 ? retrySeconds * 1000 : Math.max(0, Date.parse(retryHeader) - Date.now());
+        if (retryDate > 0) {
+          const waitMs = Math.max(31000, Math.min(180000, retryDate));
+          if (onProgress) onProgress("OVH محدودیت لحظه‌ای اعلام کرد؛ تلاش مجدد پس از " + Math.ceil(waitMs / 1000) + " ثانیه.");
+          await new Promise(resolve => setTimeout(resolve, waitMs));
+          continue;
+        }
+        const rateLimit = new Error("سهمیه ناشناس OVH فعلاً پر است؛ مسیر رایگان جایگزین فعال می‌شود.");
+        rateLimit.code = "OVH_SDXL_RATE_LIMIT";
+        throw rateLimit;
       }
       if (!response.ok) {
         const detail = await response.text().catch(function () { return ""; });
