@@ -1043,43 +1043,13 @@
     generate: generatePollinationsImage
   };
 
-  async function prepareImagePrompt(originalPrompt) {
+  function prepareImagePrompt(originalPrompt) {
     const source = String(originalPrompt || "").trim();
-    if (!source) return source;
-    let translated = source;
-    if (/[\u0600-\u06FF]/.test(source)) {
-      try {
-        const result = await coreCall("chat", {
-          prompt: [
-            "TASK: literal translation for an image-generation model. This is NOT a request to answer, improve, interpret, or expand the user's idea.",
-            "Translate the user's text into clear English with the same meaning.",
-            "Preserve every named object, subject, quantity, color, material, action, location, and negative constraint.",
-            "Do not replace, omit, generalize, embellish, or invent anything. Do not add people, women, faces, scenery, props, styles, camera angles, or lighting unless the user said so.",
-            "If a phrase is ambiguous, keep its closest literal meaning rather than guessing.",
-            "Return ONLY the translation. No preface, explanation, alternatives, or quotation marks.",
-            "USER TEXT BEGIN",
-            source,
-            "USER TEXT END"
-          ].join("\n"),
-          stream: false
-        });
-        const candidate = String(result.answer || result.reply || result.response || "").trim();
-        if (candidate && /[a-z]{3}/i.test(candidate) && candidate.length <= Math.max(500, source.length * 8) &&
-            !/^(sure|here is|translation:|the translation)/i.test(candidate)) {
-          translated = candidate;
-        }
-      } catch (_) {
-        translated = source;
-      }
-    }
-    // Put the user's literal request first and retain the original-language source
-    // as a semantic anchor; avoid generic style additions that can overpower the subject.
-    if (translated === source) {
-      return "Create exactly what the user requests. Do not substitute the subject or add unrequested objects. User's exact request: " + source;
-    }
-    return "Exact requested subject and scene: " + translated +
-      ". Follow this request literally. The subject and objects must match the request; do not substitute them or add unrequested content. " +
-      "Original user request for reference (preserve its meaning exactly): " + source;
+    if (!source) return "";
+    // Do not call the central chat/API pipeline before image generation.
+    // That separate request was leaving image creation stuck in the data-retrieval state.
+    // Keep the user's prompt intact; the image provider receives it directly.
+    return "Create exactly what the user requests. Preserve the subject, objects, quantities, colors, materials, actions and composition. Do not invent, replace or add anything. User's exact request: " + source;
   }
 
   let imageProgressTimer = null;
@@ -1278,7 +1248,7 @@
         imageGenerationBusy = true;
         const originalPrompt = String(data.prompt || "").trim();
         if (!originalPrompt) throw new Error("توصیف تصویر را وارد کن.");
-        imageProgress("آماده‌سازی تصویر", 2, "در حال آماده‌سازی توضیح تصویر", 0, true);
+        imageProgress("آماده‌سازی تصویر", 8, "درخواست آماده است؛ اتصال مستقیم به موتور تصویر…", 0, true);
         const promptText = await prepareImagePrompt(originalPrompt);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
