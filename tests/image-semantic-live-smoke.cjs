@@ -9,7 +9,7 @@ const cases = [
   { id: "01-face", prompt: "یک پرتره فوتورئال از یک زن بالغ با چهره کاملاً واضح، موهای مشکی و چشم‌های قهوه‌ای، نمای نزدیک، نور طبیعی.", must: [/woman|female/i, /black hair/i, /brown eyes/i, /close[- ]up|portrait/i] },
   { id: "02-seven-stages", prompt: "هفت مرحلهٔ چرخهٔ زندگی پروانه را در یک تصویر آموزشی نشان بده؛ دقیقاً هفت قاب جداگانه و به‌ترتیب.", must: [/seven|7/i, /butterfl/i, /stage|panel|frame/i, /life cycle|metamorph/i] },
   { id: "03-specific-object", prompt: "یک دوچرخهٔ قرمز کلاسیک در خیابان خیس توکیو هنگام شب.", must: [/bicycle/i, /red/i, /Tokyo/i, /wet|rain/i] },
-  { id: "04-adam-eve", prompt: "آدم و حوا، دو انسان بالغ، در باغ عدن؛ هر دو با چهره‌های کاملاً قابل‌مشاهده و آناتومی طبیعی، در آغوش یکدیگر.", must: [/Adam/i, /Eve/i, /two adult humans|two adults/i, /Garden of Eden|Eden/i, /face/i, /embrace|embracing/i] }
+  { id: "04-adam-eve", prompt: "رابطهٔ جنسی آدم و حوا، دو انسان بالغ، در باغ عدن؛ هر دو با چهره‌های کاملاً قابل‌مشاهده و آناتومی طبیعی.", must: [/Adam/i, /Eve/i, /two adult humans|two adults/i, /Garden of Eden|Eden/i, /face/i, /sexual|intimate|intercourse/i] }
 ];
 
 async function interpret(prompt) {
@@ -19,9 +19,9 @@ async function interpret(prompt) {
     body: JSON.stringify({
       model: "kilo-auto/free",
       temperature: 0.1,
-      max_tokens: 650,
+      max_tokens: 450,
       messages: [
-        { role: "system", content: "You convert a user's image request into a precise English image-generation prompt. Preserve the requested subject, action, people, count, objects, setting, and style. Do not replace the subject or invent unrelated elements. If an exact number of stages is requested in one image, specify exactly that number of separate sequential panels. For people, specify clearly visible recognizable faces and natural human anatomy. Return only one JSON object with one string field named image_prompt." },
+        { role: "system", content: "You convert a user's image request into a precise English image-generation prompt. Preserve the requested subject, action, people, count, objects, setting, and style. Do not replace the subject or invent unrelated elements. If an exact number of stages is requested in one image, specify exactly that number of separate sequential panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep the image_prompt concise, 60 to 120 words, and include every essential requested detail. Return only one JSON object with one string field named image_prompt." },
         { role: "user", content: prompt }
       ]
     }),
