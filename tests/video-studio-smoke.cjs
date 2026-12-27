@@ -101,7 +101,8 @@ assert.match(app,/coraImageProgressFill/);
 assert.match(app,/setTimeout\(resolve, 2000\)/);
 assert.match(app,/value:"0",label:"بدون بازسازی · سریع‌ترین"/);
 assert.match(app,/value:"7",label:"۷ مرحله · بسیار کند"/);
-assert.match(app,/const requestedSize = 768/);
+assert.match(app,/const requestedWidth = 768/);
+assert.match(app,/getRequestedPanelCount\(originalPrompt\) >= 5 \? 576 : 768/);
 
 assert.match(app,/const total = Math.max\(0, Math.min\(7, Number\(passes\) \|\| 0\)\)/);
 assert.doesNotMatch(edge,/### woman, female, girl, person, people, human, face, portrait, beauty shot/);
