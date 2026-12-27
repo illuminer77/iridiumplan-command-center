@@ -68,6 +68,9 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
       assert.ok(html.includes("cora-video-studio.js?v=20261228-local-resample-v1"), "Live HTML must bust the Video Studio script cache");
       assert.ok(html.includes("app.js?v=20261228-exact-stage-composite-v12"), "Live HTML must serve the exact-panel prompt compiler version");
       assert.ok(app.includes('imageApi("interpret_prompt"') && app.includes("Kilo Gateway") && app.includes("اطلاعات شخصی یا محرمانه وارد نکن"), "Live app must use and disclose the free semantic prompt interpreter");
+      assert.ok(app.includes("async function prepareImagePlan") && app.includes("async function generatePanelComposite") && app.includes("composePanelBlobs"), "Live app must build exact-count sequences from independent images");
+      assert.ok(app.includes("async function upscaleImageLocally") && app.includes("تا 3072px · بزرگ‌نمایی محلی"), "Live app must offer only the disclosed local resize option");
+      assert.ok(!app.includes('imageApi("refine_submit"') && !app.includes('imageApi("upscale_submit"') && !app.includes('controlSelect("بازسازی اضافی"'), "Live app must not expose unavailable AI refinement calls");
       assert.ok(studio.includes("async function generateAllShotImages()") && studio.includes("batchBusy=true"), "Storyboard must support sequential batch generation");
       assert.ok(studio.includes("window.CoraImageEngine.generate"), "Storyboard must use the same direct free browser image engine");
       const provider = await verifyFreeImageProvider();
