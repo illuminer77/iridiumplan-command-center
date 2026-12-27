@@ -1060,10 +1060,35 @@
   function prepareImagePrompt(originalPrompt) {
     const source = String(originalPrompt || "").trim();
     if (!source) return "";
-    // Do not call the central chat/API pipeline before image generation.
-    // That separate request was leaving image creation stuck in the data-retrieval state.
-    // Keep the user's prompt intact; the image provider receives it directly.
-    return "Create exactly what the user requests. Preserve the subject, objects, quantities, colors, materials, actions and composition. Do not invent, replace or add anything. User's exact request: " + source;
+    // Deterministic Persian-to-visual prompt compiler. No external translator,
+    // API key, paid model, or extra network request is used.
+    const normalized = source.replace(/[ي]/g, "ی").replace(/[ك]/g, "ک")
+      .replace(/[\u200c\s]+/g, " ").trim().toLowerCase();
+    const concepts = [
+      { re: /آدم\s*و\s*حوا|حضرت\s*آدم\s*و\s*حوا/, en:
+        "A historically inspired fine-art scene depicting exactly two distinct adult human figures: Adam, one adult man, and Eve, one adult woman. They are together in the Garden of Eden, surrounded by lush ancient trees, flowering plants and a natural paradise landscape. Include the Tree of Knowledge as a real tree in the environment, not as a logo or emblem. Full human bodies, anatomically natural proportions, clearly visible faces, distinct male and female figures, tasteful non-explicit classical artistic drapery, realistic skin and fabric textures. Wide cinematic composition, both people are the main subjects and occupy the central foreground. Photorealistic classical oil-painting realism, detailed natural lighting, rich environmental detail." },
+      { re: /اسکندر(?:\s*مقدونی)?/, en: "Alexander the Great, ancient Macedonian king, historically inspired realistic portrait or scene." },
+      { re: /کوروش(?:\s*بزرگ)?/, en: "Cyrus the Great, ancient Persian king, historically inspired realistic portrait or scene." },
+      { re: /رستم/, en: "Rostam, the legendary Persian hero from the Shahnameh, depicted as a powerful ancient Iranian warrior." },
+      { re: /سهراب/, en: "Sohrab, the young legendary Persian warrior from the Shahnameh." },
+      { re: /سیمرغ/, en: "The Simurgh, the immense mythical Persian benevolent bird, shown as a living majestic bird." },
+      { re: /ققنوس/, en: "A living mythical phoenix bird with radiant plumage, shown as a complete bird rather than a symbol." },
+      { re: /اژدها/, en: "A living, anatomically coherent fantasy dragon, full body visible." },
+      { re: /اسب/, en: "A real horse, full body visible, anatomically accurate." },
+      { re: /شیر/, en: "A real adult lion, full body visible, natural wildlife setting." },
+      { re: /گربه/, en: "A real domestic cat, full body visible." },
+      { re: /سگ/, en: "A real dog, full body visible." }
+    ];
+    const matched = concepts.find(function (item) { return item.re.test(normalized); });
+    const scene = matched ? matched.en :
+      "Create a literal, concrete visual depiction of the user's requested subject. Treat named people, creatures, objects and places as actual visible subjects, not as logos, icons, emblems, abstract marks or decorative symbols. Preserve the exact subject and quantity. " +
+      "Original request (Persian; preserve its meaning exactly): " + source;
+    return "IMAGE GENERATION INSTRUCTIONS. " + scene +
+      " Composition must show the requested subject itself, not a logo, brand mark, badge, icon, seal, mandala or abstract floral emblem. " +
+      "No lotus flower, no typography, no lettering, no watermark, no graphic-design layout unless explicitly requested. " +
+      "Do not substitute symbolic objects for the requested people or objects. " +
+      "High-quality coherent anatomy, correct number of subjects, clear subject separation, detailed environment, intentional camera framing. " +
+      "User's original request: " + source;
   }
 
   let imageProgressTimer = null;
