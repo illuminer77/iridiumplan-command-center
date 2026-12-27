@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: cora-free-image-provider-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   semantic-image:
     runs-on: ubuntu-latest
