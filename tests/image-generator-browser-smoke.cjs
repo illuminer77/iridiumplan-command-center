@@ -43,8 +43,11 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       const body = route.request().postDataJSON() || {};
       if (body.action === "interpret_prompt") {
         interpretedInputs.push(body.prompt);
+        const imagePrompt = body.prompt === "OVERSIZE"
+          ? "x".repeat(1601)
+          : "SEMANTIC_TRANSLATION: " + body.prompt + "; accurate visual representation, high detail, coherent scene.";
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-          ok: true, image_prompt: "SEMANTIC_TRANSLATION: " + body.prompt + "; accurate visual representation, high detail, coherent scene."
+          ok: true, image_prompt: imagePrompt
         }) });
       } else if (body.action === "upscale_submit") {
         await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ ok: true, id: "browser-upscale-job", upscaler: "RealESRGAN_x4plus" }) });
