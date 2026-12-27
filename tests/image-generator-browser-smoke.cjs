@@ -52,9 +52,13 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       const body = route.request().postDataJSON() || {};
       if (body.action === "interpret_prompt") {
         interpretedInputs.push(body.prompt);
+        const source = String(body.prompt || "");
+        const panelLayout = /(?:هفت|seven|7)\\s*(?:مرحله|stages?)/i.test(source)
+          ? " FINAL COMPOSITION CONSTRAINT: exactly seven separate, equal-sized chronological panels; four panels across the top row and three across the bottom row. No extra panels, no duplicated stages, and no unrelated subjects."
+          : "";
         const imagePrompt = body.prompt === "OVERSIZE"
           ? "x".repeat(1601)
-          : "SEMANTIC_TRANSLATION: " + body.prompt + "; accurate visual representation, high detail, coherent scene.";
+          : "SEMANTIC_TRANSLATION: " + source + "; accurate visual representation, high detail, coherent scene." + panelLayout;
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
           ok: true, image_prompt: imagePrompt
         }) });
