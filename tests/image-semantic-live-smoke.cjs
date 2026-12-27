@@ -61,6 +61,15 @@ async function interpret(prompt) {
     assert.equal(panels.length, count, "Interpreter must return exactly " + count + " individual stage prompts");
     assert.equal(new Set(panels.map(panel => panel.title)).size, count, "Every stage title must be unique");
     assert.equal(new Set(panels.map(panel => panel.prompt.toLowerCase())).size, count, "Every stage prompt must be distinct");
+    if (prompt.includes("چرخهٔ زندگی پروانه")) {
+      assert.match(panels[0].prompt, /egg/i, "Stage 1 must be the egg");
+      assert.match(panels[1].prompt, /larva|hatch/i, "Stage 2 must be hatching or larval");
+      assert.match(panels[2].prompt, /caterpillar/i, "Stage 3 must be an early caterpillar");
+      assert.match(panels[3].prompt, /caterpillar/i, "Stage 4 must be a later caterpillar stage");
+      assert.match(panels[4].prompt, /chrysalis|pupa/i, "Stage 5 must be the chrysalis");
+      assert.match(panels[5].prompt, /emerg|unfold/i, "Stage 6 must show emergence");
+      assert.match(panels[6].prompt, /adult butterfly|fully formed|mature butterfly/i, "Stage 7 must be the adult butterfly");
+    }
     assert.ok(panels.every(panel => panel.title.length > 0 && panel.prompt.length >= 30 && panel.prompt.length <= 500), "Every stage must have a title and a standalone image prompt");
   } else {
     assert.equal(panels.length, 0, "Ordinary requests must not invent a panel sequence");
