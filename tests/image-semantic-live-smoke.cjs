@@ -85,36 +85,60 @@ async function interpret(prompt) {
   return { imagePrompt, panels, combined, requestedCount: count };
 }
 
+let lastPollinationsAt = 0;
+
 async function generate(prompt, imageIndex) {
-  const endpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations";
-  let response, raw;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json", "accept": "application/json" },
-      body: JSON.stringify({
-        model: "stable-diffusion-xl-base-v10",
-        prompt,
-        size: "1024x1024",
-        n: 1,
-        response_format: "b64_json"
-      }),
-      signal: AbortSignal.timeout(90000)
-    });
-    raw = await response.text();
-    if (response.ok) break;
-    if (response.status !== 429 || attempt === 2) break;
-    const retry = Number(response.headers.get("retry-after") || 0);
-    await sleep(Math.max(31000, Math.min(90000, retry > 0 ? retry * 1000 : 31000)));
+  const ovhEndpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations";
+  const ovhResponse = await fetch(ovhEndpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json", "accept": "application/json" },
+    body: JSON.stringify({
+      model: "stable-diffusion-xl-base-v10",
+      prompt,
+      size: "1024x1024",
+      n: 1,
+      response_format: "b64_json"
+    }),
+    signal: AbortSignal.timeout(90000)
+  });
+  if (ovhResponse.ok) {
+    const payload = await ovhResponse.json();
+    const encoded = payload.data?.[0]?.b64_json || "";
+    assert.ok(encoded.length > 10000, "OVH SDXL returned no usable base64 image for image " + imageIndex);
+    const bytes = Buffer.from(encoded, "base64");
+    assert.ok(bytes.length > 10000 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71, "OVH SDXL must return a valid PNG image");
+    return { bytes, contentType: "image/png", url: ovhEndpoint, provider: "OVHcloud SDXL" };
   }
-  assert.ok(response && response.ok, "OVH anonymous SDXL image request failed with HTTP " + (response && response.status) + ": " + String(raw || "").slice(0, 500));
-  const payload = JSON.parse(raw);
-  const encoded = payload.data?.[0]?.b64_json || "";
-  assert.ok(encoded.length > 10000, "OVH SDXL returned no usable base64 image for image " + imageIndex);
-  const bytes = Buffer.from(encoded, "base64");
-  assert.ok(bytes.length > 10000, "OVH SDXL image payload is too small");
-  assert.ok(bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71, "OVH SDXL response must be a PNG image");
-  return { bytes, contentType: "image/png", url: endpoint };
+  const ovhStatus = ovhResponse.status;
+  const ovhDetail = (await ovhResponse.text().catch(() => "")).slice(0, 250);
+  console.log("OVH_FREE_FALLBACK", JSON.stringify({ image: imageIndex, status: ovhStatus, detail: ovhDetail }));
+  const remaining = Math.max(0, 46000 - (Date.now() - lastPollinationsAt));
+  if (remaining > 0) await sleep(remaining);
+  const pollinationsUrl = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
+    "?width=768&height=768&seed=" + (771900 + imageIndex);
+  let fallbackResponse;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    fallbackResponse = await fetch(pollinationsUrl, {
+      headers: { accept: "image/jpeg,image/png,image/webp" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(65000)
+    });
+    if (fallbackResponse.ok) break;
+    if (fallbackResponse.status === 402 || fallbackResponse.status === 429 || [502,503,504].includes(fallbackResponse.status)) {
+      if (attempt === 2) break;
+      const retry = Number(fallbackResponse.headers.get("retry-after") || 0);
+      await sleep(Math.max(46000, Math.min(90000, retry > 0 ? retry * 1000 : 46000)));
+      continue;
+    }
+    break;
+  }
+  assert.ok(fallbackResponse && fallbackResponse.ok, "Pollinations free fallback failed after OVH HTTP " + ovhStatus + " (HTTP " + (fallbackResponse && fallbackResponse.status) + ")");
+  const contentType = (fallbackResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  assert.ok(contentType.startsWith("image/"), "Pollinations fallback must return image bytes");
+  const bytes = Buffer.from(await fallbackResponse.arrayBuffer());
+  assert.ok(bytes.length > 10000, "Pollinations fallback image payload is too small");
+  lastPollinationsAt = Date.now();
+  return { bytes, contentType, url: fallbackResponse.url, provider: "Pollinations Classic" };
 }
 
 (async () => {
@@ -137,7 +161,7 @@ async function generate(prompt, imageIndex) {
         const ext = image.contentType === "image/png" ? "png" : image.contentType === "image/webp" ? "webp" : "jpg";
         const file = item.id + "-stage-" + String(index + 1).padStart(2, "0") + "." + ext;
         await fs.writeFile(path.join(OUT, file), image.bytes);
-        images.push({ case_id: item.id, panel_index: index + 1, panel_title: panel.title, file, bytes: image.bytes.length, content_type: image.contentType, provider_url: image.url });
+        images.push({ case_id: item.id, panel_index: index + 1, panel_title: panel.title, file, bytes: image.bytes.length, content_type: image.contentType, provider: image.provider, provider_url: image.url });
         console.log("SEMANTIC_PANEL_IMAGE_OK", JSON.stringify({ case_id: item.id, panel: index + 1, title: panel.title, bytes: image.bytes.length }));
       }
     } else {
@@ -146,7 +170,7 @@ async function generate(prompt, imageIndex) {
       const ext = image.contentType === "image/png" ? "png" : image.contentType === "image/webp" ? "webp" : "jpg";
       const file = item.id + "." + ext;
       await fs.writeFile(path.join(OUT, file), image.bytes);
-      images.push({ case_id: item.id, file, bytes: image.bytes.length, content_type: image.contentType, provider_url: image.url });
+      images.push({ case_id: item.id, file, bytes: image.bytes.length, content_type: image.contentType, provider: image.provider, provider_url: image.url });
       console.log("SEMANTIC_IMAGE_CASE_OK", JSON.stringify({ id: item.id, bytes: image.bytes.length, content_type: image.contentType }));
     }
   }
