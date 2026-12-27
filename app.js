@@ -1260,7 +1260,17 @@
       const x = offset + column * cellWidth;
       const y = row * cellHeight;
       const bitmap = await imageBitmapFromBlob(blobs[index]);
-      context.drawImage(bitmap, x, y, cellWidth, imageHeight);
+      const sourceRatio = bitmap.width / bitmap.height;
+      const targetRatio = cellWidth / imageHeight;
+      let sourceX = 0, sourceY = 0, sourceWidth = bitmap.width, sourceHeight = bitmap.height;
+      if (sourceRatio > targetRatio) {
+        sourceWidth = bitmap.height * targetRatio;
+        sourceX = (bitmap.width - sourceWidth) / 2;
+      } else if (sourceRatio < targetRatio) {
+        sourceHeight = bitmap.width / targetRatio;
+        sourceY = (bitmap.height - sourceHeight) / 2;
+      }
+      context.drawImage(bitmap, sourceX, sourceY, sourceWidth, sourceHeight, x, y, cellWidth, imageHeight);
       if (bitmap && typeof bitmap.close === "function") bitmap.close();
       context.fillStyle = "#171c26";
       context.fillRect(x, y + imageHeight, cellWidth, labelHeight);
