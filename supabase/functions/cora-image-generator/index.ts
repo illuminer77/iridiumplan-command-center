@@ -58,7 +58,7 @@ Deno.serve(async(req:Request)=>{
   const quoteResponse=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:true}),signal:AbortSignal.timeout(20000)});
   const quote=await quoteResponse.json().catch(()=>({}));
   const quoted=Number(quote.kudos);
-  if(!quoteResponse.ok||!Number.isFinite(quoted))return{ok:false,status:502,error:"FREE_QUOTE_UNAVAILABLE",message:"هزینه رایگان موتور Stable Diffusion قابل تأیید نیست؛ برای جلوگیری از هرگونه مصرف اعتبار، درخواست ارسال نشد."};
+  if(!quoteResponse.ok||!Number.isFinite(quoted))return{ok:false,status:503,error:"FREE_QUOTE_UNAVAILABLE",message:"سهمیه یا پاسخ موتور رایگان Stable Diffusion قابل تأیید نیست؛ برای جلوگیری از مصرف اعتبار، درخواست ارسال نشد."};
   if(quoted!==0)return{ok:false,status:429,error:"FREE_CAPACITY_UNAVAILABLE",message:"در حال حاضر این درخواست Stable Diffusion رایگان نیست؛ هیچ درخواستی وارد صف نشد و هیچ اعتباری مصرف نشد.",kudos_quote:quoted};
   const response=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:false}),signal:AbortSignal.timeout(30000)});
   const data=await response.json().catch(()=>({}));
@@ -75,12 +75,13 @@ Deno.serve(async(req:Request)=>{
    const instruction="You are a precise image-intent compiler. Convert the user's request into a concise, detailed English image-generation prompt. Preserve the actual requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. For a requested exact number of stages, describe exactly that many distinct panels and explicitly prohibit extra panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 120 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt.";
    let response:Response;
    try{
-    response=await fetch("https://ai-gateway.kilo.ai/api/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","X-KiloCode-Version":"Iridiumplan-CORA/1.2"},body:JSON.stringify({model:"nvidia/nemotron-3.5-super-vl:free",temperature:0.1,max_tokens:3000,messages:[{role:"system",content:instruction},{role:"user",content:source}]}),signal:AbortSignal.timeout(60000)});
+    response=await fetch("https://api.kilo.ai/api/gateway/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({model:"nvidia/nemotron-3.5-lightning:free",temperature:0.1,max_tokens:900,response_format:{type:"json_object"},messages:[{role:"system",content:instruction},{role:"user",content:source}]}),signal:AbortSignal.timeout(25000)});
    }catch{return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",message:"پردازشگر زبانی رایگان در دسترس نیست؛ برای جلوگیری از تولید تصویر بی‌ربط، تصویر ساخته نشد."},503);}
-   if(!response.ok)return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:response.status,message:"پردازشگر زبانی درخواست را نپذیرفت؛ تصویر ساخته نشد."},503);
+   if(!response.ok)return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:response.status,message:"پردازشگر زبانی رایگان درخواست را نپذیرفت؛ تصویر ساخته نشد."},503);
    const data=await response.json().catch(()=>null);
    const message=data?.choices?.[0]?.message||{};
-   const content=String(message.content||"").trim();
+   const rawContent=message.content;
+   const content=(typeof rawContent==="string"?rawContent:Array.isArray(rawContent)?rawContent.map((part:any)=>typeof part==="string"?part:part?.text||"").join("\\n"):String(rawContent||"")).trim();
    if(message.refusal||/متأسفانه|متاسفانه|نمی‌توانم|نمی‌تونم|cannot help|can't help|not allowed|explicit sexual/i.test(content)){
     return json({ok:false,error:"PROMPT_REFUSED",message:"پردازشگر زبانی رایگان این نوع درخواست را نمی‌پذیرد؛ هیچ تصویری ساخته نشد."},422);
    }
@@ -90,7 +91,7 @@ Deno.serve(async(req:Request)=>{
     if(first>=0&&last>first){try{parsed=JSON.parse(content.slice(first,last+1));}catch{}}
    }
    let imagePrompt=typeof parsed?.image_prompt==="string"?parsed.image_prompt.trim():"";
-   if(imagePrompt.length<40||imagePrompt.length>1400)return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_OUTPUT",message:"مدل فهم درخواست، دستور تصویری بیش از حد طولانی یا نامعتبر ساخت؛ تولید متوقف شد."},502);
+   if(imagePrompt.length<40||imagePrompt.length>1400)return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_OUTPUT",message:"مدل فهم درخواست، دستور تصویری معتبر برنگرداند؛ برای جلوگیری از تولید تصویر بی‌ربط، ساخت تصویر متوقف شد."},422);
    const normalized=source.normalize("NFKC").replace(/[\u200c\u064b-\u065f]/g," ").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
    const numberWords:any={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,"یک":1,"دو":2,"سه":3,"چهار":4,"پنج":5,"شش":6,"هفت":7,"هشت":8,"نه":9,"ده":10};
    const countMatch=normalized.match(/(?:exactly\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\s*[-–]?\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
