@@ -13,91 +13,33 @@ const cases = [
 ];
 
 async function interpret(prompt) {
-  const headers = { apikey: "0000000000", "Client-Agent": "Iridiumplan-CORA:1.1:semantic-image-test", "content-type": "application/json" };
-  const modelsResponse = await fetch("https://aihorde.net/api/v2/status/models?type=text", { headers, signal: AbortSignal.timeout(20000) });
-  assert.equal(modelsResponse.status, 200, "AI Horde text model list HTTP " + modelsResponse.status);
-  const models = await modelsResponse.json();
-  const available = Array.isArray(models) ? models.filter(m => Number(m.count) > 0).sort((a,b) => Number(a.eta || 0) - Number(b.eta || 0)) : [];
-  assert.ok(available.length, "AI Horde has no online text-generation workers");
-  const instruction = [
-    "You are a precise semantic compiler for an image-generation model.",
-    "Convert the user's request into a detailed, unambiguous English visual prompt.",
-    "Preserve the exact subject, actions, relationships, quantities, stages, objects, environment and style requested. Do not replace the subject or invent unrelated elements.",
-    "If the user requests an exact number of stages in one image, specify exactly that number of separate sequential panels in one composition.",
-    "For people, require clear recognizable faces and anatomically natural bodies, hands, and limbs.",
-    "Add only details necessary to render the requested scene clearly.",
-    "Return only one JSON object with one string field named image_prompt.",
-    "USER REQUEST: " + JSON.stringify(prompt),
-    "JSON:"
-  ].join("\\n");
-  let payload = null, quote = null, model = null;
-  const quoteChecks = [];
-  for (const candidate of available.slice(0, 20)) {
-    const candidatePayload = {
-      prompt: instruction,
-      models: [candidate.name],
-      params: { max_length: 512, max_context_length: 2048, temperature: 0.15, top_p: 0.9, n: 1 },
-      slow_workers: true,
-      allow_downgrade: true,
-      dry_run: true
-    };
-    const quoteResponse = await fetch("https://aihorde.net/api/v2/generate/text/async", { method: "POST", headers, body: JSON.stringify(candidatePayload), signal: AbortSignal.timeout(20000) });
-    const candidateQuote = await quoteResponse.json().catch(() => ({}));
-    quoteChecks.push({ model: candidate.name, status: quoteResponse.status, kudos: candidateQuote.kudos });
-    if (quoteResponse.ok && Number(candidateQuote.kudos) === 0) {
-      payload = candidatePayload;
-      quote = candidateQuote;
-      model = candidate.name;
-      break;
-    }
-  }
-  if (!payload) {
-    const candidatePayload = {
-      prompt: instruction,
-      params: { max_length: 512, max_context_length: 2048, temperature: 0.15, top_p: 0.9, n: 1 },
-      slow_workers: true,
-      allow_downgrade: true,
-      dry_run: true
-    };
-    const quoteResponse = await fetch("https://aihorde.net/api/v2/generate/text/async", { method: "POST", headers, body: JSON.stringify(candidatePayload), signal: AbortSignal.timeout(20000) });
-    const candidateQuote = await quoteResponse.json().catch(() => ({}));
-    quoteChecks.push({ model: "any-online-text-worker", status: quoteResponse.status, kudos: candidateQuote.kudos });
-    if (quoteResponse.ok && Number(candidateQuote.kudos) === 0) {
-      payload = candidatePayload;
-      quote = candidateQuote;
-      model = "any-online-text-worker";
-    }
-  }
-  assert.ok(payload, "No zero-kudos AI Horde text route is available; quotes checked: " + JSON.stringify(quoteChecks));
-  const submitResponse = await fetch("https://aihorde.net/api/v2/generate/text/async", {
-    method: "POST", headers, body: JSON.stringify({ ...payload, dry_run: false }), signal: AbortSignal.timeout(25000)
+  const response = await fetch("https://ai-gateway.kilo.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json", "accept": "application/json", "x-kilocode-version": "Iridiumplan-CORA/1.1" },
+    body: JSON.stringify({
+      model: "kilo-auto/free",
+      temperature: 0.1,
+      max_tokens: 650,
+      messages: [
+        { role: "system", content: "You convert a user's image request into a precise English image-generation prompt. Preserve the requested subject, action, people, count, objects, setting, and style. Do not replace the subject or invent unrelated elements. If an exact number of stages is requested in one image, specify exactly that number of separate sequential panels. For people, specify clearly visible recognizable faces and natural human anatomy. Return only one JSON object with one string field named image_prompt." },
+        { role: "user", content: prompt }
+      ]
+    }),
+    signal: AbortSignal.timeout(60000)
   });
-  const submitted = await submitResponse.json().catch(() => ({}));
-  assert.equal(submitResponse.status, 202, "AI Horde text submit HTTP " + submitResponse.status + ": " + JSON.stringify(submitted).slice(0, 500));
-  assert.ok(submitted.id, "AI Horde did not return a text job id");
-  const deadline = Date.now() + 180000;
-  let result = null;
-  while (Date.now() < deadline) {
-    await sleep(4000);
-    const statusResponse = await fetch("https://aihorde.net/api/v2/generate/text/status/" + encodeURIComponent(submitted.id), { headers, signal: AbortSignal.timeout(15000) });
-    assert.equal(statusResponse.status, 200, "AI Horde text status HTTP " + statusResponse.status);
-    const status = await statusResponse.json();
-    if (status.faulted) throw new Error("AI Horde text job faulted: " + JSON.stringify(status).slice(0, 500));
-    if (status.done || Number(status.finished) > 0) {
-      result = status.generations?.find(g => g.state === "ok")?.text || status.generations?.[0]?.text || "";
-      break;
-    }
-  }
-  assert.ok(result, "AI Horde text job did not return a generation within three minutes");
+  const raw = await response.text();
+  assert.equal(response.status, 200, "Kilo Auto Free interpreter HTTP " + response.status + ": " + raw.slice(0, 500));
+  const payload = JSON.parse(raw);
+  const content = payload.choices?.[0]?.message?.content || "";
   let parsed;
-  try { parsed = JSON.parse(result); } catch {
-    const match = result.match(/\\{[\\s\\S]*\\}/);
-    if (!match) throw new Error("Text model did not return JSON: " + result.slice(0, 500));
-    parsed = JSON.parse(match[0]);
+  try { parsed = JSON.parse(content); } catch {
+    const first = content.indexOf("{"), last = content.lastIndexOf("}");
+    if (first < 0 || last <= first) throw new Error("Kilo did not return JSON: " + content.slice(0, 500));
+    parsed = JSON.parse(content.slice(first, last + 1));
   }
   const imagePrompt = String(parsed.image_prompt || "").trim();
   assert.ok(imagePrompt.length >= 40 && imagePrompt.length <= 6000, "Interpreter must return a substantial image_prompt");
-  console.log("FREE_TEXT_INTERPRETER_OK", JSON.stringify({ model, kudos: quote.kudos, outputLength: imagePrompt.length }));
+  console.log("FREE_TEXT_INTERPRETER_OK", JSON.stringify({ model: payload.model || "kilo-auto/free", outputLength: imagePrompt.length }));
   return imagePrompt;
 }
 async function generate(prompt, index) {
