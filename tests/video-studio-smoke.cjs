@@ -6,7 +6,7 @@ const app = fs.readFileSync("app.js", "utf8");
 const studio = fs.readFileSync("cora-video-studio.js", "utf8");
 const edge = fs.readFileSync("supabase/functions/cora-image-generator/index.ts", "utf8");
 
-assert.ok(html.includes("app.js?v=20261228-square-panel-crop-v15"));
+assert.ok(html.includes("app.js?v=20261228-ovh-png-validation-v16"));
 assert.ok(html.includes("cora-video-studio.js?v=20261228-panel-fallback-guard-v2"));
 assert.match(html, /id="settingsButton"/);
 assert.match(html, /id="imageGeneratorButton"/);
