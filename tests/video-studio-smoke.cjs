@@ -14,7 +14,7 @@ assert.match(js,/p\.ratio===.*selected/);
 assert.match(js,/startsWith\("data:image\//);
 assert.match(app,/\$\("imageGeneratorButton"\)\.addEventListener\("click", function \(\) \{ openSettings\(\); activeControlTab = "images"; renderControl\(\); \}\)/);
 assert.match(app,/const selected = String\(data\.size \|\| "1k"\)/);
-assert.match(app,/\{value:"1k",label:"سریع · بدون ارتقای ×4"\}/);
+assert.match(app,/\{value:"1k",label:"رایگان · خروجی پایه 768px"\}/);
 assert.match(app,/\], false, "1k"\)/);
 assert.match(app,/imageApi\("check"/);
 assert.match(app,/imageApi\("status"/);
