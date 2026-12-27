@@ -996,7 +996,7 @@
     const outputWidth = Math.max(256, Math.round(requestedWidth * scale / 64) * 64);
     const outputHeight = Math.max(256, Math.round(requestedHeight * scale / 64) * 64);
     const last = Number(localStorage.getItem("cora.pollinations.last") || 0);
-    const cooldown = Math.max(0, 46000 - (Date.now() - last));
+    const cooldown = Math.max(0, 66000 - (Date.now() - last));
     if (cooldown > 0) {
       if (onProgress) onProgress("محدودیت رایگان سرویس؛ " + Math.ceil(cooldown / 1000) + " ثانیه تا درخواست بعدی.");
       await new Promise(function (resolve) { setTimeout(resolve, cooldown); });
@@ -1031,8 +1031,8 @@
         // The image endpoint may return an image-format rate-limit card instead of JSON.
         const isFreeLimit = code === "FREE_LIMIT" || (Number.isFinite(parsed) && parsed > 0);
         if (isFreeLimit && attempt < 2) {
-          const retrySeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : 45;
-          const delaySeconds = Math.max(2, Math.min(45, retrySeconds));
+          const retrySeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : 65;
+          const delaySeconds = Math.max(65, Math.min(180, retrySeconds));
           if (onProgress) onProgress("سهمیه رایگان این IP موقتاً مصرف شده؛ تلاش دوباره پس از " + delaySeconds + " ثانیه.");
           await new Promise(function (resolve) { setTimeout(resolve, delaySeconds * 1000); });
           continue;
@@ -1048,9 +1048,9 @@
       if ([429, 502, 503, 504].includes(response.status) && attempt < 2) {
         const retryHeader = response.headers.get("retry-after") || "";
         const parsed = Number(retryHeader);
-        const fallback = response.status === 429 ? 45 : 8;
+        const fallback = response.status === 429 ? 65 : 8;
         const retrySeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-        const delaySeconds = Math.max(2, Math.min(response.status === 429 ? 45 : 15, retrySeconds));
+        const delaySeconds = response.status === 429 ? Math.max(65, Math.min(180, retrySeconds)) : Math.max(2, Math.min(15, retrySeconds));
         if (onProgress) onProgress("موتور تصویر موقتاً پاسخ‌گو نیست؛ تلاش دوباره پس از " + delaySeconds + " ثانیه.");
         await new Promise(function (resolve) { setTimeout(resolve, delaySeconds * 1000); });
         continue;
@@ -1298,9 +1298,9 @@
         const panel = plan.panels[index];
         const prompt = plan.imagePrompt + ". Single standalone image for stage " + (index + 1) + " of " + count + ": " + panel.image_prompt +
           ". Show only this one stage. No collage, grid, multiple frames, text, numbers, border, or other stages. Keep a consistent visual style.";
-        const detail = "در حال تولید تصویر مستقل مرحله " + (index + 1) + " از " + count + " · " + panel.title + "؛ محدودیت رایگان سرویس ممکن است حدود ۴۶ ثانیه بین تصاویر فاصله ایجاد کند.";
+        const detail = "در حال تولید تصویر مستقل مرحله " + (index + 1) + " از " + count + " · " + panel.title + "؛ محدودیت رایگان سرویس ممکن است حدود ۶۶ ثانیه بین تصاویر فاصله ایجاد کند.";
         if (onProgress) onProgress(detail);
-        if (typeof imageProgress === "function") imageProgress("ساخت تصویر چندمرحله‌ای", 24 + Math.round(index / count * 62), detail, (count - index) * 46);
+        if (typeof imageProgress === "function") imageProgress("ساخت تصویر چندمرحله‌ای", 24 + Math.round(index / count * 62), detail, (count - index) * 66);
         const generated = await generateFreeImage(prompt, 1024, 1024, onProgress, { returnBlob: true });
         blobs.push(generated.blob);
         providerCounts[generated.provider] = (providerCounts[generated.provider] || 0) + 1;
@@ -1569,7 +1569,7 @@
         imageProgress("فهم معنای درخواست", 8, "مدل زبانی سوژه، کنش، تعداد، محیط و ترکیب‌بندی را از متن استخراج می‌کند.", 0, true);
         const plan = await prepareImagePlan(originalPrompt);
         const promptText = plan.imagePrompt;
-        imageProgress("طراحی صحنه", 22, plan.panels.length ? "طرح دقیق " + plan.panels.length + " مرحله تأیید شد؛ هر مرحله جداگانه ساخته و سپس ترکیب می‌شود." : "معنای درخواست به دستور تصویری دقیق تبدیل شد؛ اکنون تولید تصویر پایه آغاز می‌شود.", plan.panels.length ? plan.panels.length * 46 : 0);
+        imageProgress("طراحی صحنه", 22, plan.panels.length ? "طرح دقیق " + plan.panels.length + " مرحله تأیید شد؛ هر مرحله جداگانه ساخته و سپس ترکیب می‌شود." : "معنای درخواست به دستور تصویری دقیق تبدیل شد؛ اکنون تولید تصویر پایه آغاز می‌شود.", plan.panels.length ? plan.panels.length * 66 : 0);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
         const requestedWidth = 768;
