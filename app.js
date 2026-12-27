@@ -901,7 +901,7 @@
     const cards = history.slice(0, 8).map(function (item) {
       return "<article class='cora-image-result'><a class='cora-image-open' href='" + escapeText(item.url) + "' target='_blank' rel='noopener' aria-label='باز کردن تصویر در اندازه اصلی'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'></a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a href='" + escapeText(item.url) + "' target='_blank' rel='noopener'>باز کردن تصویر</a></small></article>";
     }).join("");
-    return controlCard("CORA Image Generator · Pollinations Classic",
+    return controlCard("CORA Image Generator · Free Image Engine",
       "<p>حالت پیش‌فرض فقط یک تولید مستقیم است. بازسازی‌های اضافی اختیاری‌اند و زمان را زیاد می‌کنند؛ سرعت صف GPU رایگان به ظرفیت لحظه‌ای شبکه وابسته است.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
@@ -910,7 +910,7 @@
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>موتور تولید تصویر Pollinations Classic با مدل Sana است؛ رایگان و بدون کلید، با محدودیت تقریبی یک تصویر در هر ۴۵ ثانیه برای هر IP. AI Horde فقط وقتی استفاده می‌شود که هزینهٔ آزمایشی آن دقیقاً صفر باشد. خروجی پایه 768 پیکسل است؛ هیچ مسیر پولی فعال نیست.</p>"
+      "<p class='control-note'>موتور اصلی: Pollinations Classic با مدل Sana؛ رایگان و بدون کلید و مستقیماً از مرورگر اجرا می‌شود. در خطای موقت 429/503، درخواست با رعایت Retry-After یک‌بار خودکار تکرار می‌شود. Stable Diffusion از AI Horde فقط در صورت تأیید هزینه صفر استفاده می‌شود؛ هیچ اعتبار یا مسیر پولی مصرف نمی‌شود.</p>"
     );
   }
 
@@ -931,6 +931,118 @@
     if (!response.ok) throw new Error(data.message || data.error || "خطای سرویس تصویر (" + response.status + ").");
     return data;
   }
+
+  async function generatePollinationsImage(promptText, width, height, onProgress) {
+    const sessionResult = await sb.auth.getSession();
+    const session = sessionResult && sessionResult.data && sessionResult.data.session;
+    if (!session || !session.access_token || !session.user || !session.user.id) {
+      throw new Error("نشست ورود برای ذخیره تصویر معتبر نیست.");
+    }
+    const requestedWidth = Math.max(256, Number(width) || 768);
+    const requestedHeight = Math.max(256, Number(height) || 768);
+    const scale = Math.min(1, 768 / Math.max(requestedWidth, requestedHeight));
+    const outputWidth = Math.max(256, Math.round(requestedWidth * scale / 64) * 64);
+    const outputHeight = Math.max(256, Math.round(requestedHeight * scale / 64) * 64);
+    const last = Number(localStorage.getItem("cora.pollinations.last") || 0);
+    const cooldown = Math.max(0, 46000 - (Date.now() - last));
+    if (cooldown > 0) {
+      if (onProgress) onProgress("محدودیت رایگان سرویس؛ " + Math.ceil(cooldown / 1000) + " ثانیه تا درخواست بعدی.");
+      await new Promise(function (resolve) { setTimeout(resolve, cooldown); });
+    }
+    let response = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(String(promptText || "").slice(0, 1600)));
+      url.searchParams.set("width", String(outputWidth));
+      url.searchParams.set("height", String(outputHeight));
+      url.searchParams.set("seed", String(Math.floor(Math.random() * 1000000000)));
+      url.searchParams.set("nologo", "true");
+      try {
+        if (onProgress) onProgress(attempt === 1 ? "در حال تولید تصویر با موتور رایگان Sana…" : "سرویس مشغول بود؛ تلاش مجدد خودکار…");
+        response = await fetch(url.href, {
+          method: "GET",
+          mode: "cors",
+          cache: "no-store",
+          headers: { "Accept": "image/jpeg,image/png,image/webp" },
+          signal: AbortSignal.timeout(55000)
+        });
+      } catch (networkError) {
+        if (attempt < 2) {
+          await new Promise(function (resolve) { setTimeout(resolve, 5000); });
+          continue;
+        }
+        throw new Error("اتصال به موتور رایگان تصویر برقرار نشد: " + (networkError.message || "network error"));
+      }
+      if ((response.status === 429 || response.status === 503) && attempt < 2) {
+        const retryHeader = response.headers.get("retry-after") || "";
+        const parsed = Number(retryHeader);
+        const retrySeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : (response.status === 429 ? 45 : 10);
+        const delaySeconds = Math.max(2, Math.min(response.status === 429 ? 45 : 15, retrySeconds));
+        if (onProgress) onProgress("محدودیت موقت سرویس؛ تلاش مجدد پس از " + delaySeconds + " ثانیه.");
+        await new Promise(function (resolve) { setTimeout(resolve, delaySeconds * 1000); });
+        continue;
+      }
+      if (!response.ok) {
+        const failure = new Error("موتور رایگان تصویر پاسخ نداد (HTTP " + response.status + ").");
+        failure.code = "POLLINATIONS_UNAVAILABLE";
+        failure.status = response.status;
+        throw failure;
+      }
+      break;
+    }
+    if (!response || !response.ok) {
+      const failure = new Error("موتور رایگان تصویر فعلاً در دسترس نیست.");
+      failure.code = "POLLINATIONS_UNAVAILABLE";
+      throw failure;
+    }
+    const blob = await response.blob();
+    if (blob.size < 1000 || blob.size > 12 * 1024 * 1024) {
+      const failure = new Error("فایل برگشتی موتور تصویر ناقص یا بیش از حد بزرگ است.");
+      failure.code = "POLLINATIONS_INVALID_IMAGE";
+      throw failure;
+    }
+    const signature = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+    const jpeg = signature[0] === 255 && signature[1] === 216 && signature[2] === 255;
+    const png = signature[0] === 137 && signature[1] === 80 && signature[2] === 78 && signature[3] === 71;
+    const webp = signature[0] === 82 && signature[1] === 73 && signature[2] === 70 && signature[3] === 70 &&
+      signature[8] === 87 && signature[9] === 69 && signature[10] === 66 && signature[11] === 80;
+    if (!jpeg && !png && !webp) {
+      const failure = new Error("پاسخ موتور تصویر، فایل تصویری معتبر نبود.");
+      failure.code = "POLLINATIONS_INVALID_IMAGE";
+      throw failure;
+    }
+    const contentType = jpeg ? "image/jpeg" : png ? "image/png" : "image/webp";
+    const extension = jpeg ? "jpg" : png ? "png" : "webp";
+    localStorage.setItem("cora.pollinations.last", String(Date.now()));
+    const path = "generated/" + session.user.id + "/" + crypto.randomUUID() + "." + extension;
+    const storageUrl = SUPABASE_URL + "/storage/v1/object/cora-generated/" +
+      path.split("/").map(encodeURIComponent).join("/");
+    if (onProgress) onProgress("تصویر ساخته شد؛ در حال ذخیره امن در فضای ابری…");
+    const upload = await fetch(storageUrl, {
+      method: "POST",
+      headers: {
+        "apikey": KEY,
+        "Authorization": "Bearer " + session.access_token,
+        "Content-Type": contentType,
+        "cache-control": "3600"
+      },
+      body: blob,
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000)
+    });
+    if (!upload.ok) {
+      const detail = await upload.text().catch(function () { return ""; });
+      const failure = new Error("تولید تصویر موفق بود، اما ذخیره‌سازی امن ناموفق شد (HTTP " + upload.status + "). " + detail.slice(0, 180));
+      failure.code = "IMAGE_STORAGE_FAILED";
+      throw failure;
+    }
+    const publicUrl = SUPABASE_URL + "/storage/v1/object/public/cora-generated/" +
+      path.split("/").map(encodeURIComponent).join("/");
+    return { url: publicUrl, provider: "Pollinations Classic · Sana", width: outputWidth, height: outputHeight };
+  }
+
+  window.CoraImageEngine = {
+    generate: generatePollinationsImage
+  };
 
   async function prepareImagePrompt(originalPrompt) {
     const source = String(originalPrompt || "").trim();
@@ -1104,7 +1216,7 @@
       url: finalUrl,
       prompt: originalPrompt || promptText,
       resolution: (finalUpscaled ? "Nomos 8K ×4" : (total ? "بازسازی چندمرحله‌ای" : "تولید مستقیم")) + " · " + completed + "/" + total + " layers",
-      provider: "Pollinations FLUX Schnell + AI Horde",
+      provider: "Pollinations Classic · Sana / AI Horde free-only",
       models: modelsUsed,
       created_at: new Date().toISOString()
     }];
@@ -1173,8 +1285,18 @@
         const upscale = selected === "4k";
         const passes = Math.max(0, Math.min(7, Number(data.passes) || 0));
         const requestedSize = 768;
-        // One request per action; the server selects only verified free providers.
-        const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale });
+        // Generate directly from the user's browser IP; the free Classic endpoint rate-limits by IP.
+        let result;
+        try {
+          const generated = await generatePollinationsImage(promptText, requestedSize, requestedSize, function (detail) {
+            imageProgress("تولید تصویر رایگان", 48, detail, 0);
+          });
+          result = { image: { url: generated.url, provider: generated.provider } };
+        } catch (directError) {
+          if (directError && directError.code === "IMAGE_STORAGE_FAILED") throw directError;
+          // The server may still have free AI Horde capacity; it refuses every non-zero quote.
+          result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale });
+        }
         if (result.image && result.image.url) {
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
           controlNotice = passes ? "تصویر پایه آماده شد؛ " + passes + " مرحلهٔ بازسازی اختیاری شروع می‌شود." : "تصویر با یک مرحلهٔ مستقیم آماده شد؛ بازسازی اضافی اجرا نشد.";
