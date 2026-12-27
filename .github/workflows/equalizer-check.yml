@@ -7,6 +7,8 @@ on:
       - "index.html"
       - "app.js"
       - "app.css"
+      - "cora-face.js"
+      - "tests/cora-facecap-smoke.cjs"
       - "iridium-ecosystem.js"
       - "cora-video-studio.js"
       - "tests/video-studio-smoke.cjs"
@@ -41,6 +43,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check cora-face.js
+          node --check tests/cora-facecap-smoke.cjs
           node --check iridium-ecosystem.js
           node --check cora-video-studio.js
           node --check tests/video-studio-smoke.cjs
@@ -51,6 +55,8 @@ jobs:
           node --check tests/pollinations-classic-image-smoke.cjs
       - name: Check 3D face and app integration
         run: node tests/equalizer-smoke.cjs
+      - name: Verify CORA 3D face rendering and remount lifecycle
+        run: node tests/cora-facecap-smoke.cjs
       - name: Check CORA Video Studio and AI enhancement regressions
         run: node tests/video-studio-smoke.cjs
       - name: Verify the deployed Image Generator on GitHub Pages
