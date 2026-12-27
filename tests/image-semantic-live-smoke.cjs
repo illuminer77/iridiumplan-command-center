@@ -13,37 +13,67 @@ const cases = [
 ];
 
 async function interpret(prompt) {
-  const response = await fetch("https://text.pollinations.ai/openai", {
-    method: "POST",
-    headers: { "content-type": "application/json", "accept": "application/json" },
-    body: JSON.stringify({
-      model: "openai-fast",
-      temperature: 0.1,
-      max_tokens: 700,
-      messages: [
-        { role: "system", content: "You are a precise image-intent compiler. Convert the user's request into a concise, detailed English image-generation prompt without changing its meaning. Preserve every named subject, action, count, relation, setting, and requested style. Do not invent a different subject or unrelated decorative elements. If the request specifies an exact number of stages/panels in one image, require exactly that number of distinct sequential panels in one composition. For humans, require clearly visible recognizable faces and anatomically natural bodies, hands, and limbs. Return ONLY valid JSON: {\"image_prompt\":\"...\"}. No markdown." },
-        { role: "user", content: prompt }
-      ]
-    }),
-    signal: AbortSignal.timeout(45000)
+  const headers = { apikey: "0000000000", "Client-Agent": "Iridiumplan-CORA:1.1:semantic-image-test", "content-type": "application/json" };
+  const modelsResponse = await fetch("https://aihorde.net/api/v2/status/models?type=text", { headers, signal: AbortSignal.timeout(20000) });
+  assert.equal(modelsResponse.status, 200, "AI Horde text model list HTTP " + modelsResponse.status);
+  const models = await modelsResponse.json();
+  const available = Array.isArray(models) ? models.filter(m => Number(m.count) > 0).sort((a,b) => Number(a.eta || 0) - Number(b.eta || 0)) : [];
+  assert.ok(available.length, "AI Horde has no online text-generation workers");
+  const model = available[0].name;
+  const instruction = [
+    "You are a precise semantic compiler for an image-generation model.",
+    "Convert the user's request into a detailed, unambiguous English visual prompt.",
+    "Preserve the exact subject, actions, relationships, quantities, stages, objects, environment and style requested. Do not replace the subject or invent unrelated elements.",
+    "If the user requests an exact number of stages in one image, specify exactly that number of separate sequential panels in one composition.",
+    "For people, require clear recognizable faces and anatomically natural bodies, hands, and limbs.",
+    "Add only details necessary to render the requested scene clearly.",
+    "Return ONLY valid JSON with this shape: {\\"image_prompt\\":\\"English visual prompt\\\"}.",
+    "USER REQUEST (verbatim): " + JSON.stringify(prompt),
+    "JSON:"
+  ].join("\\n");
+  const payload = {
+    prompt: instruction,
+    models: [model],
+    params: { max_length: 420, max_context_length: 2048, temperature: 0.15, top_p: 0.9, n: 1 },
+    slow_workers: true,
+    allow_downgrade: true,
+    dry_run: true
+  };
+  const quoteResponse = await fetch("https://aihorde.net/api/v2/generate/text/async", { method: "POST", headers, body: JSON.stringify(payload), signal: AbortSignal.timeout(20000) });
+  const quote = await quoteResponse.json().catch(() => ({}));
+  assert.equal(quoteResponse.status, 200, "AI Horde dry-run quote HTTP " + quoteResponse.status + ": " + JSON.stringify(quote).slice(0, 500));
+  assert.equal(Number(quote.kudos), 0, "AI Horde text interpretation must be free-only; non-zero quote refused");
+  const submitResponse = await fetch("https://aihorde.net/api/v2/generate/text/async", {
+    method: "POST", headers, body: JSON.stringify({ ...payload, dry_run: false }), signal: AbortSignal.timeout(25000)
   });
-  assert.equal(response.status, 200, "Free text interpreter HTTP " + response.status);
-  const raw = await response.text();
-  let payload;
-  try { payload = JSON.parse(raw); } catch { throw new Error("Text API returned non-JSON envelope: " + raw.slice(0, 400)); }
-  const content = payload.choices?.[0]?.message?.content || payload.content || raw;
+  const submitted = await submitResponse.json().catch(() => ({}));
+  assert.equal(submitResponse.status, 202, "AI Horde text submit HTTP " + submitResponse.status + ": " + JSON.stringify(submitted).slice(0, 500));
+  assert.ok(submitted.id, "AI Horde did not return a text job id");
+  const deadline = Date.now() + 180000;
+  let result = null;
+  while (Date.now() < deadline) {
+    await sleep(4000);
+    const statusResponse = await fetch("https://aihorde.net/api/v2/generate/text/status/" + encodeURIComponent(submitted.id), { headers, signal: AbortSignal.timeout(15000) });
+    assert.equal(statusResponse.status, 200, "AI Horde text status HTTP " + statusResponse.status);
+    const status = await statusResponse.json();
+    if (status.faulted) throw new Error("AI Horde text job faulted: " + JSON.stringify(status).slice(0, 500));
+    if (status.done || Number(status.finished) > 0) {
+      result = status.generations?.find(g => g.state === "ok")?.text || status.generations?.[0]?.text || "";
+      break;
+    }
+  }
+  assert.ok(result, "AI Horde text job did not return a generation within three minutes");
   let parsed;
-  try { parsed = typeof content === "string" ? JSON.parse(content) : content; }
-  catch {
-    const match = String(content).match(/\{[\s\S]*\}/);
-    if (!match) throw new Error("Interpreter did not return JSON: " + String(content).slice(0, 500));
+  try { parsed = JSON.parse(result); } catch {
+    const match = result.match(/\\{[\\s\\S]*\\}/);
+    if (!match) throw new Error("Text model did not return JSON: " + result.slice(0, 500));
     parsed = JSON.parse(match[0]);
   }
   const imagePrompt = String(parsed.image_prompt || "").trim();
   assert.ok(imagePrompt.length >= 40 && imagePrompt.length <= 6000, "Interpreter must return a substantial image_prompt");
+  console.log("FREE_TEXT_INTERPRETER_OK", JSON.stringify({ model, kudos: quote.kudos, outputLength: imagePrompt.length }));
   return imagePrompt;
 }
-
 async function generate(prompt, index) {
   const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
     "?width=768&height=768&seed=" + (771900 + index) + "&nologo=true";
