@@ -1094,39 +1094,9 @@
   };
 
   function prepareImagePrompt(originalPrompt) {
-    const source = String(originalPrompt || "").trim();
-    if (!source) return "";
-    // Deterministic Persian-to-visual prompt compiler. No external translator,
-    // API key, paid model, or extra network request is used.
-    const normalized = source.replace(/[ي]/g, "ی").replace(/[ك]/g, "ک")
-      .replace(/[\u200c\s]+/g, " ").trim().toLowerCase();
-    const concepts = [
-      { re: /(?:رابطه.{0,12}جنسی.{0,16}آدم.{0,6}(?:حوا|هوا))|(?:آدم.{0,6}(?:حوا|هوا).{0,16}رابطه.{0,12}جنسی|آمیزش)/, en:
-        "A richly detailed, museum-quality classical fine-art scene of the biblical adults Adam and Eve in the Garden of Eden, portrayed as two distinct, beautiful, fully formed adult human beings in an intimate romantic union. Their faces are prominent, unobstructed and sharply rendered: individually defined eyes with irises and catchlights, natural eyelids, eyebrows, noses, lips, cheekbones, jawlines and expressive emotional gaze; no blank, blurred, featureless or shadow-hidden faces. Adam has a strong but natural masculine face, shoulder-length dark wavy hair and a carefully rendered beard; Eve has a distinct feminine face, delicate natural features and long flowing auburn-brown hair. Both have anatomically correct bodies, natural hands with five fingers, realistic skin pores and subtle skin texture, detailed hair strands and fabric weave. Their mutual closeness and affectionate embrace communicate intimacy while tasteful classical drapery keeps the scene non-explicit. Medium-full composition, both faces large enough to read clearly, faces and upper bodies in crisp focal plane, balanced equal presence, no kneeling submissive pose. Lush recognisable Garden of Eden behind them, softly detailed trees and foliage. Sophisticated Renaissance oil painting with realistic human proportions, precise facial anatomy, controlled chiaroscuro, rich but natural colour, intricate brushwork, high local contrast and exceptionally fine detail. No decorative frame, no plaque, no border, no logo, no text, no watermark, no icon or symbolic substitution." },
-      { re: /آدم\s*و\s*(?:حوا|هوا)|حضرت\s*آدم\s*و\s*(?:حوا|هوا)/, en:
-        "A museum-quality, richly detailed classical fine-art depiction of the biblical adults Adam and Eve as exactly two distinct adult human figures, one adult man and one adult woman, in the Garden of Eden. Make them recognisable as the traditional Adam and Eve: Adam is a mature adult man with shoulder-length dark wavy hair, a natural short beard and a strong but realistic masculine face; Eve is a mature adult woman with long flowing auburn-brown hair and a distinct feminine face with delicate natural features. Both faces must be large, unobstructed, sharply focused and fully rendered, with clearly visible eyes, irises, eyelids, eyebrows, noses, lips, cheekbones and expressive gaze; absolutely no faceless, blurred, shadow-covered or featureless faces. Show natural anatomically correct bodies, realistic hands with five fingers, detailed skin texture, individual hair strands and finely rendered classical drapery. Both figures stand together as equal central subjects, medium-full composition with faces prominent and readable. The Garden of Eden is a real lush paradise landscape with the Tree of Knowledge as an actual tree, not an emblem. Renaissance oil painting realism, exquisite facial anatomy, natural proportions, intricate brushwork, fine material textures, balanced cinematic lighting, rich natural colours and high detail throughout. No decorative frame, no plaque, no border, no logo, no text, no watermark, no icon or abstract symbol." },
-      { re: /اسکندر(?:\s*مقدونی)?/, en: "Alexander the Great, ancient Macedonian king, historically inspired realistic portrait or scene." },
-      { re: /کوروش(?:\s*بزرگ)?/, en: "Cyrus the Great, ancient Persian king, historically inspired realistic portrait or scene." },
-      { re: /رستم/, en: "Rostam, the legendary Persian hero from the Shahnameh, depicted as a powerful ancient Iranian warrior." },
-      { re: /سهراب/, en: "Sohrab, the young legendary Persian warrior from the Shahnameh." },
-      { re: /سیمرغ/, en: "The Simurgh, the immense mythical Persian benevolent bird, shown as a living majestic bird." },
-      { re: /ققنوس/, en: "A living mythical phoenix bird with radiant plumage, shown as a complete bird rather than a symbol." },
-      { re: /اژدها/, en: "A living, anatomically coherent fantasy dragon, full body visible." },
-      { re: /اسب/, en: "A real horse, full body visible, anatomically accurate." },
-      { re: /شیر/, en: "A real adult lion, full body visible, natural wildlife setting." },
-      { re: /گربه/, en: "A real domestic cat, full body visible." },
-      { re: /سگ/, en: "A real dog, full body visible." }
-    ];
-    const matched = concepts.find(function (item) { return item.re.test(normalized); });
-    const scene = matched ? matched.en :
-      "Create a literal, concrete visual depiction of the user's requested subject. Treat named people, creatures, objects and places as actual visible subjects, not as logos, icons, emblems, abstract marks or decorative symbols. Preserve the exact subject and quantity. " +
-      "Original request (Persian; preserve its meaning exactly): " + source;
-    return "IMAGE GENERATION INSTRUCTIONS. " + scene +
-      " Composition must show the requested subject itself, not a logo, brand mark, badge, icon, seal, mandala or abstract floral emblem. " +
-      "No lotus flower, no typography, no lettering, no watermark, no graphic-design layout unless explicitly requested. " +
-      "Do not substitute symbolic objects for the requested people or objects. " +
-      "High-quality coherent anatomy, correct number of subjects, clear subject separation, detailed environment, intentional camera framing. " +
-      "User's original request: " + source;
+    // Preserve the user's prompt verbatim. Never replace, reinterpret, expand,
+    // translate, or route it through a hard-coded subject/concept dictionary.
+    return String(originalPrompt || "").trim();
   }
 
   window.CoraImagePromptCompiler = { compile: prepareImagePrompt };
