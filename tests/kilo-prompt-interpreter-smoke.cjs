@@ -5,7 +5,7 @@ const models = [
   "nvidia/nemotron-3.5-lightning:free",
   "nvidia/nemotron-3.5-super-vl:free"
 ];
-const prompt = "A red bicycle beside a blue door on a rainy city street.";
+const prompt = "یک دوچرخه قرمز کنار یک در آبی در خیابان بارانی.";
 
 (async () => {
   let lastError = "No free Kilo model returned a valid response.";
@@ -38,7 +38,7 @@ const prompt = "A red bicycle beside a blue door on a rainy city street.";
       const parsed = typeof content === "string" ? JSON.parse(content) : null;
       const imagePrompt = String(parsed?.image_prompt || "").trim();
       assert.ok(imagePrompt.length >= 40 && imagePrompt.length <= 1400, model + " must return a bounded image_prompt");
-      for (const term of ["bicycle", "door"]) assert.ok(imagePrompt.toLowerCase().includes(term), "Prompt interpreter lost the requested subject: " + term);
+      for (const term of ["bicycle", "door", "red", "blue"]) assert.ok(imagePrompt.toLowerCase().includes(term), "Prompt interpreter lost the requested subject: " + term);
       console.log("KILO_PROMPT_INTERPRETER_OK", JSON.stringify({ model, length: imagePrompt.length }));
       return;
     } catch (error) {
