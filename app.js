@@ -901,7 +901,7 @@
     const cards = history.slice(0, 8).map(function (item) {
       return "<article class='cora-image-result'><a class='cora-image-open' href='" + escapeText(item.url) + "' target='_blank' rel='noopener' aria-label='باز کردن تصویر در اندازه اصلی'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'></a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a href='" + escapeText(item.url) + "' target='_blank' rel='noopener'>باز کردن تصویر</a></small></article>";
     }).join("");
-    return controlCard("CORA Image Generator · FLUX Schnell + Pollinations",
+    return controlCard("CORA Image Generator · Pollinations Classic",
       "<p>حالت پیش‌فرض فقط یک تولید مستقیم است. بازسازی‌های اضافی اختیاری‌اند و زمان را زیاد می‌کنند؛ سرعت صف GPU رایگان به ظرفیت لحظه‌ای شبکه وابسته است.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
@@ -910,7 +910,7 @@
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>موتور اصلی FLUX رایگان Cloudflare است؛ در صورت در دسترس نبودن، Pollinations Classic با مدل Sana و بدون کلید فعال می‌شود (محدودیت تقریبی یک تصویر در هر ۴۵ ثانیه برای هر IP). AI Horde فقط وقتی استفاده می‌شود که هزینهٔ آزمایشی آن دقیقاً صفر باشد. ارتقای وضوح اختیاری ممکن است در دسترس نباشد.</p>"
+      "<p class='control-note'>موتور تولید تصویر Pollinations Classic با مدل Sana است؛ رایگان و بدون کلید، با محدودیت تقریبی یک تصویر در هر ۴۵ ثانیه برای هر IP. AI Horde فقط وقتی استفاده می‌شود که هزینهٔ آزمایشی آن دقیقاً صفر باشد. خروجی پایه 768 پیکسل است؛ هیچ مسیر پولی فعال نیست.</p>"
     );
   }
 
