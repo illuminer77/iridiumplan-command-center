@@ -61,7 +61,7 @@ assert.match(edge,/action==="interpret_prompt"/);
 assert.match(edge,/image_prompt/);
 assert.ok(edge.includes("https://ai-gateway.kilo.ai/api/v1/chat/completions"));
 assert.ok(edge.includes("nvidia/nemotron-3.5-super-vl:free"));
-assert.ok(edge.includes("max_tokens:1500"));
+assert.ok(edge.includes("max_tokens:3000"));
 assert.ok(edge.includes("FINAL COMPOSITION CONSTRAINT"));
 assert.match(edge,/action==="refine_submit"/);
 assert.match(edge,/source_processing:"img2img"/);
