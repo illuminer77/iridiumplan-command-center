@@ -21,7 +21,7 @@ const fs = require("node:fs/promises");
     return;
   }
   assert.equal(response.status, 200, "Pollinations Classic no-key endpoint used by CORA must return HTTP 200 or documented free-tier 402");
-  assert.match(response.headers.get("content-type") || "", /^image\\//i, "Pollinations must return image bytes");
+  assert.match(response.headers.get("content-type") || "", /^image\//i, "Pollinations must return image bytes");
   const bytes = Buffer.from(await response.arrayBuffer());
   assert.ok(bytes.length > 10000, "Pollinations image must contain a real image payload");
   await fs.writeFile("pollinations-classic-smoke.jpg", bytes);
