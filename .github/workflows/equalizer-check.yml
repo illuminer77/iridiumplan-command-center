@@ -15,6 +15,7 @@ on:
       - "tests/aihorde-anonymous-image-dry-run.cjs"
       - "tests/pollinations-classic-image-smoke.cjs"
       - "supabase/functions/cora-image-generator/index.ts"
+      - "supabase/functions/iridium-core/index.ts"
       - "tests/equalizer-smoke.cjs"
       - ".github/workflows/equalizer-check.yml"
   workflow_dispatch:
@@ -35,6 +36,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check CORA image generator Edge Function
         run: deno check --no-lock supabase/functions/cora-image-generator/index.ts
+      - name: Type-check owner-authenticated Core Edge Function
+        run: deno check --no-lock supabase/functions/iridium-core/index.ts
       - name: Check JavaScript syntax
         run: |
           node --check app.js
