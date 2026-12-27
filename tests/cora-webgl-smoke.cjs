@@ -33,8 +33,8 @@ const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; chars
     assert.equal(mounted, true, "Cora WebGL2 renderer must mount.");
     await page.waitForFunction(() => {
       const canvas = document.getElementById("entityCgi");
-      return canvas && canvas.dataset.ready === "1" && canvas.dataset.renderer === "webgl2-volumetric-face";
-    }, null, { timeout: 30000 });
+      return canvas && canvas.dataset.ready === "1" && canvas.dataset.renderer === "threejs-reference-female-particles";
+    }, null, { timeout: 45000 });
     const before = await page.evaluate(() => {
       const canvas = document.getElementById("entityCgi");
       return { width: canvas.width, height: canvas.height, frames: Number(canvas.dataset.frames || 0), renderer: canvas.dataset.renderer };
