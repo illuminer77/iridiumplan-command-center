@@ -71,26 +71,40 @@ Deno.serve(async(req:Request)=>{
  try{
   if(action==="interpret_prompt"){
    const source=typeof body.prompt==="string"?body.prompt.trim():"";
-   if(!source)return json({ok:false,error:"PROMPT_REQUIRED"},400);
-   if(source.length>1600)return json({ok:false,error:"PROMPT_TOO_LONG",message:"توصیف تصویر حداکثر ۱۶۰۰ نویسه باشد."},400);
-   const systemPrompt='You are CORA\'s semantic image-intent compiler. Convert the user\'s request into a precise, detailed English prompt for an image model. Preserve the user\'s actual meaning exactly: all named subjects, actions, relationships, counts, stages, objects, settings, and style constraints. Do not replace the subject, omit requested actions, or invent unrelated objects, logos, architecture, symbols, flowers, text, or decorative frames. Do not sanitize or reinterpret the request beyond applicable safety limits. If the user asks for an exact number of stages or steps in one image, describe exactly that many distinct sequential visual panels in one composition. If the user asks for a person or people, require clear recognizable faces, natural human anatomy, correct limb and hand structure, realistic proportions, and visible requested clothing/features. Add only visual details needed to render the requested scene clearly and coherently. Return ONLY valid JSON in this exact shape: {"image_prompt":"English prompt"}.';
-   let upstream:Response;
-   try{
-    upstream=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({model:"openai-fast",temperature:0.1,max_tokens:700,messages:[{role:"system",content:systemPrompt},{role:"user",content:source}]}),signal:AbortSignal.timeout(45000)});
-   }catch(error){return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",message:"مدل فهم درخواست در دسترس نیست؛ برای جلوگیری از تولید تصویر بی‌ربط، تصویر ساخته نشد."},502);}
-   if(!upstream.ok)return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:upstream.status,message:"مدل فهم درخواست پاسخ معتبر نداد؛ تولید تصویر متوقف شد."},502);
-   const data=await upstream.json().catch(()=>null);
-   let content=data?.choices?.[0]?.message?.content??data?.content??null;
-   if(Array.isArray(content))content=content.map((part:any)=>typeof part==="string"?part:part?.text||"").join("\\n");
-   if(typeof content!=="string")return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_RESPONSE",message:"پاسخ مدل فهم درخواست قابل‌خواندن نبود."},502);
-   let parsed:any=null;
-   try{parsed=JSON.parse(content);}catch{
-    const match=content.match(/\\{[\\s\\S]*\\}/);
-    if(match){try{parsed=JSON.parse(match[0]);}catch{}}
+   if(!source||source.length>1600)return json({ok:false,error:"INVALID_PROMPT"},400);
+   const hordeBase="https://aihorde.net/api";
+   const headers={apikey:apiKey,"Client-Agent":agent,"Content-Type":"application/json"};
+   const listResponse=await fetch(hordeBase+"/v2/status/models?type=text",{headers,signal:AbortSignal.timeout(15000)});
+   if(!listResponse.ok)return json({ok:false,error:"TEXT_MODELS_UNAVAILABLE"},503);
+   const list=await listResponse.json().catch(()=>[]);
+   const models=Array.isArray(list)?list.filter((m:any)=>Number(m.count)>0).sort((a:any,b:any)=>Number(a.eta||0)-Number(b.eta||0)):[];
+   if(!models.length)return json({ok:false,error:"NO_FREE_TEXT_WORKERS"},503);
+   const model=String(models[0].name);
+   const instruction="Convert this request into a clear, detailed English prompt for an image model. Keep the requested subject, action, people, count, objects, setting and style. Do not change the subject. If an exact number of stages is requested, describe exactly that many separate panels in one image. For people, specify clear faces and natural anatomy. Return one JSON object with one string field named image_prompt. Request: "+JSON.stringify(source);
+   const payload={prompt:instruction,models:[model],params:{max_length:420,max_context_length:2048,temperature:0.15,top_p:0.9,n:1},slow_workers:true,allow_downgrade:true,dry_run:true};
+   const quoteResponse=await fetch(hordeBase+"/v2/generate/text/async",{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
+   const quote=await quoteResponse.json().catch(()=>({}));
+   if(!quoteResponse.ok||!Number.isFinite(Number(quote.kudos)))return json({ok:false,error:"TEXT_QUOTE_FAILED"},503);
+   if(Number(quote.kudos)!==0)return json({ok:false,error:"TEXT_NOT_FREE",kudos_quote:quote.kudos},503);
+   const submitResponse=await fetch(hordeBase+"/v2/generate/text/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:false}),signal:AbortSignal.timeout(25000)});
+   const job=await submitResponse.json().catch(()=>({}));
+   if(submitResponse.status!==202||!job.id)return json({ok:false,error:"TEXT_SUBMIT_FAILED"},503);
+   const deadline=Date.now()+85000;
+   let output="";
+   while(Date.now()<deadline){
+    await new Promise(resolve=>setTimeout(resolve,3000));
+    const poll=await fetch(hordeBase+"/v2/generate/text/status/"+encodeURIComponent(String(job.id)),{headers,signal:AbortSignal.timeout(15000)});
+    if(!poll.ok)continue;
+    const state=await poll.json().catch(()=>({}));
+    if(state.faulted)return json({ok:false,error:"TEXT_JOB_FAILED"},503);
+    if(state.done||Number(state.finished)>0){const g=Array.isArray(state.generations)?state.generations.find((x:any)=>x.state==="ok")||state.generations[0]:null;output=String(g?.text||"").trim();break;}
    }
-   const imagePrompt=typeof parsed?.image_prompt==="string"?parsed.image_prompt.trim():"";
-   if(imagePrompt.length<40||imagePrompt.length>6000)return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_PROMPT",message:"مدل فهم درخواست دستور تصویری کامل و معتبری نساخت؛ تولید متوقف شد."},502);
-   return json({ok:true,image_prompt:imagePrompt,interpreter:"Pollinations Classic · openai-fast",source_length:source.length});
+   if(!output)return json({ok:false,error:"TEXT_TIMEOUT"},504);
+   let data:any=null;
+   try{data=JSON.parse(output);}catch{const a=output.indexOf("{"),b=output.lastIndexOf("}");if(a>=0&&b>a){try{data=JSON.parse(output.slice(a,b+1));}catch{}}}
+   const imagePrompt=typeof data?.image_prompt==="string"?data.image_prompt.trim():"";
+   if(imagePrompt.length<40||imagePrompt.length>6000)return json({ok:false,error:"TEXT_INVALID_OUTPUT"},502);
+   return json({ok:true,image_prompt:imagePrompt,interpreter:"AI Horde zero-kudos",model,kudos:0});
   }
   if(action==="submit"){
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
