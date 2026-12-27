@@ -1,0 +1,23 @@
+name: Live CORA image generator smoke
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "app.js"
+      - "cora-video-studio.js"
+      - "tests/live-image-generator-smoke.cjs"
+      - ".github/workflows/live-image-generator-smoke.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-image-generator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify the deployed GitHub Pages app and free image provider
+        run: node tests/live-image-generator-smoke.cjs
