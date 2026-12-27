@@ -1,12 +1,7 @@
 name: OVH SDXL seven-panel composite test
 on:
-  push:
-    branches: [main]
-    paths:
-      - "tests/ovh-sdxl-seven-panels.cjs"
-      - "tests/assemble-seven-panels.py"
-      - ".github/workflows/ovh-sdxl-seven-panels.yml"
   workflow_dispatch:
+
 concurrency:
   group: cora-free-image-provider-${{ github.ref }}
   cancel-in-progress: false
