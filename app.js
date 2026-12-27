@@ -1233,29 +1233,45 @@
     return Number.isInteger(count) && count >= 2 && count <= 10 ? count : 0;
   }
 
-  async function prepareImagePrompt(originalPrompt) {
+  async function prepareImagePlan(originalPrompt) {
     const source = String(originalPrompt || "").trim();
     if (!source) throw new Error("توصیف تصویر خالی است.");
     if (source.length > 1600) throw new Error("توصیف تصویر بیش از ۱۶۰۰ نویسه است؛ آن را کوتاه‌تر کن.");
     const interpreted = await imageApi("interpret_prompt", { prompt: source });
-    const compiled = String(interpreted && interpreted.image_prompt || "").trim();
-    if (!interpreted || interpreted.ok !== true || compiled.length < 40 || compiled.length > 1550) {
-      throw new Error("مدل فهم درخواست، دستور تصویری معتبر برنگرداند؛ برای جلوگیری از تولید تصویر بی‌ربط، ساخت تصویر متوقف شد.");
+    const imagePrompt = String(interpreted && interpreted.image_prompt || "").trim();
+    if (!interpreted || interpreted.ok !== true || imagePrompt.length < 40 || imagePrompt.length > 1400) {
+      throw new Error("مدل فهم درخواست، طرح تصویری معتبر برنگرداند؛ برای جلوگیری از تولید تصویر بی‌ربط، ساخت تصویر متوقف شد.");
     }
-    return compiled;
+    const requestedCount = Number(interpreted.requested_count) || getRequestedPanelCount(source);
+    const panels = Array.isArray(interpreted.panels) ? interpreted.panels.map(function (panel) {
+      return { title: String(panel && panel.title || "").trim(), image_prompt: String(panel && panel.image_prompt || "").trim() };
+    }) : [];
+    if (requestedCount >= 2 && panels.length !== requestedCount) throw new Error("مدل نتوانست دقیقاً " + requestedCount + " مرحله مستقل طراحی کند؛ تصویر با تعداد اشتباه ساخته نمی‌شود.");
+    if (!requestedCount && panels.length) throw new Error("طرح تصویری تعداد مرحلهٔ مشخصی ندارد؛ ساخت تصویر متوقف شد.");
+    if (panels.some(function (panel) { return !panel.title || panel.title.length > 80 || panel.image_prompt.length < 30 || panel.image_prompt.length > 500; })) {
+      throw new Error("شرح یکی از مرحله‌های تصویر ناقص یا نامعتبر است.");
+    }
+    return { imagePrompt, panels, requestedCount };
   }
 
-  // Every entry point (main generator and storyboard) passes through the same
-  // semantic interpreter before any image model is called.
+  async function prepareImagePrompt(originalPrompt) {
+    const plan = await prepareImagePlan(originalPrompt);
+    return plan.imagePrompt;
+  }
+
+  // Exact-count sequences are rendered as independent images and assembled
+  // locally; ordinary prompts still use one direct free image request.
   window.CoraImageEngine = {
     generate: async function (promptText, width, height, onProgress) {
-      const interpreted = await prepareImagePrompt(promptText);
-      const panelCount = getRequestedPanelCount(promptText);
-      const outputHeight = panelCount >= 5 ? Math.min(Number(height) || 768, 576) : height;
-      return generatePollinationsImage(interpreted, width, outputHeight, onProgress);
+      const plan = await prepareImagePlan(promptText);
+      return generateImagePlan(plan, width, height, onProgress);
     }
   };
-  window.CoraImagePromptCompiler = { compile: prepareImagePrompt, getPanelCount: getRequestedPanelCount };
+  window.CoraImagePromptCompiler = {
+    compile: prepareImagePrompt,
+    compilePlan: prepareImagePlan,
+    getPanelCount: getRequestedPanelCount
+  };
 
   let imageProgressTimer = null;
   let imageProgressStarted = 0;
