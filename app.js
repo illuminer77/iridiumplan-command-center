@@ -1022,8 +1022,7 @@
       headers: {
         "apikey": KEY,
         "Authorization": "Bearer " + session.access_token,
-        "Content-Type": contentType,
-        "cache-control": "3600"
+        "Content-Type": contentType
       },
       body: blob,
       cache: "no-store",
