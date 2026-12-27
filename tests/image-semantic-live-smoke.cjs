@@ -13,11 +13,11 @@ const cases = [
 ];
 
 async function interpret(prompt) {
-  const response = await fetch("https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", {
+  const response = await fetch("https://ai-gateway.kilo.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { "content-type": "application/json", "accept": "application/json" },
     body: JSON.stringify({
-      model: "Qwen3.5-397B-A17B",
+      model: "nvidia/nemotron-3.5-super-vl:free",
       temperature: 0.1,
       max_tokens: 450,
       messages: [
@@ -28,18 +28,18 @@ async function interpret(prompt) {
     signal: AbortSignal.timeout(60000)
   });
   const raw = await response.text();
-  assert.equal(response.status, 200, "OVH anonymous text interpreter HTTP " + response.status + ": " + raw.slice(0, 500));
+  assert.equal(response.status, 200, "Kilo anonymous free text interpreter HTTP " + response.status + ": " + raw.slice(0, 500));
   const payload = JSON.parse(raw);
   const content = String(payload.choices?.[0]?.message?.content || "").trim();
   let parsed;
   try { parsed = JSON.parse(content); } catch {
     const first = content.indexOf("{"), last = content.lastIndexOf("}");
-    if (first < 0 || last <= first) throw new Error("OVH text model did not return JSON: " + raw.slice(0, 700));
+    if (first < 0 || last <= first) throw new Error("Kilo text model did not return JSON: " + raw.slice(0, 700));
     parsed = JSON.parse(content.slice(first, last + 1));
   }
   const imagePrompt = String(parsed.image_prompt || "").trim();
   assert.ok(imagePrompt.length >= 40 && imagePrompt.length <= 6000, "Interpreter must return a substantial image_prompt");
-  console.log("FREE_TEXT_INTERPRETER_OK", JSON.stringify({ model: payload.model || "Qwen3.5-397B-A17B", outputLength: imagePrompt.length }));
+  console.log("FREE_TEXT_INTERPRETER_OK", JSON.stringify({ model: payload.model || "nvidia/nemotron-3.5-super-vl:free", outputLength: imagePrompt.length }));
   return imagePrompt;
 }
 async function generate(prompt, index) {
