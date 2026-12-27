@@ -1116,17 +1116,19 @@
     return { url: publicUrl, provider: "Pollinations Classic · Sana", width: outputWidth, height: outputHeight };
   }
 
-  async function uploadGeneratedImageBlob(blob, onProgress) {
+  async function uploadGeneratedImageBlob(blob, onProgress, contentType, extension) {
     const sessionResult = await sb.auth.getSession();
     const session = sessionResult && sessionResult.data && sessionResult.data.session;
     if (!session || !session.access_token || !session.user || !session.user.id) throw new Error("نشست ورود برای ذخیره تصویر معتبر نیست.");
+    contentType = contentType || "image/webp";
+    extension = extension || "webp";
     const id = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
-    const path = "generated/" + session.user.id + "/composite-" + id + ".webp";
+    const path = "generated/" + session.user.id + "/generated-" + id + "." + extension;
     const storageUrl = SUPABASE_URL + "/storage/v1/object/cora-generated/" + path.split("/").map(encodeURIComponent).join("/");
-    if (onProgress) onProgress("هفت تصویر مستقل آماده شد؛ در حال ترکیب و ذخیره خروجی نهایی…");
+    if (onProgress) onProgress("در حال ذخیره تصویر تولیدشده…");
     const upload = await fetch(storageUrl, {
       method: "POST",
-      headers: { "apikey": KEY, "Authorization": "Bearer " + session.access_token, "Content-Type": "image/webp" },
+      headers: { "apikey": KEY, "Authorization": "Bearer " + session.access_token, "Content-Type": contentType },
       body: blob,
       cache: "no-store",
       signal: AbortSignal.timeout(30000)
@@ -1138,6 +1140,84 @@
       throw failure;
     }
     return SUPABASE_URL + "/storage/v1/object/public/cora-generated/" + path.split("/").map(encodeURIComponent).join("/");
+  }
+
+  async function generateOvhSdxlImage(promptText, width, height, onProgress, options) {
+    options = options || {};
+    const sessionResult = await sb.auth.getSession();
+    const session = sessionResult && sessionResult.data && sessionResult.data.session;
+    if (!session || !session.access_token || !session.user || !session.user.id) throw new Error("برای تولید تصویر باید وارد حساب مالک شده باشی.");
+    const cooldownKey = "cora.ovh.sdxl.last";
+    const endpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations";
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const last = Number(localStorage.getItem(cooldownKey) || 0);
+      const remaining = Math.max(0, 31000 - (Date.now() - last));
+      if (remaining > 0) {
+        if (onProgress) onProgress("سهمیه رایگان OVH: حداکثر دو تصویر در دقیقه؛ مکث " + Math.ceil(remaining / 1000) + " ثانیه.");
+        await new Promise(resolve => setTimeout(resolve, remaining));
+      }
+      if (onProgress) onProgress("تولید تصویر با Stable Diffusion XL رایگان OVHcloud…");
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({
+          model: "stable-diffusion-xl-base-v10",
+          prompt: String(promptText || ""),
+          size: "1024x1024",
+          n: 1,
+          response_format: "b64_json"
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(90000)
+      });
+      if (response.status === 429 && attempt === 0) {
+        const retryAfter = Number(response.headers.get("retry-after") || 0);
+        const waitMs = Math.max(31000, Math.min(90000, retryAfter > 0 ? retryAfter * 1000 : 31000));
+        if (onProgress) onProgress("OVH محدودیت لحظه‌ای اعلام کرد؛ تلاش مجدد پس از " + Math.ceil(waitMs / 1000) + " ثانیه.");
+        await new Promise(resolve => setTimeout(resolve, waitMs));
+        continue;
+      }
+      if (!response.ok) {
+        const detail = await response.text().catch(function () { return ""; });
+        const error = new Error("OVH SDXL در دسترس نیست (HTTP " + response.status + "). " + detail.slice(0, 180));
+        error.code = "OVH_SDXL_UNAVAILABLE";
+        throw error;
+      }
+      const payload = await response.json();
+      const encoded = payload && payload.data && payload.data[0] && payload.data[0].b64_json;
+      if (typeof encoded !== "string" || encoded.length < 1000) {
+        const error = new Error("OVH SDXL تصویر معتبر برنگرداند.");
+        error.code = "OVH_SDXL_INVALID_IMAGE";
+        throw error;
+      }
+      const binary = atob(encoded);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+      if (bytes.length < 10000 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) {
+        const error = new Error("خروجی OVH SDXL امضای PNG معتبر ندارد.");
+        error.code = "OVH_SDXL_INVALID_IMAGE";
+        throw error;
+      }
+      const blob = new Blob([bytes], { type: "image/png" });
+      localStorage.setItem(cooldownKey, String(Date.now()));
+      const provider = "OVHcloud SDXL · free anonymous";
+      if (options.returnBlob) return { blob, provider, width: 1024, height: 1024 };
+      const url = await uploadGeneratedImageBlob(blob, onProgress, "image/png", "png");
+      return { url, provider, width: 1024, height: 1024 };
+    }
+    const error = new Error("OVH SDXL پس از تلاش مجدد پاسخ نداد.");
+    error.code = "OVH_SDXL_UNAVAILABLE";
+    throw error;
+  }
+
+  async function generateFreeImage(promptText, width, height, onProgress, options) {
+    try {
+      return await generateOvhSdxlImage(promptText, width, height, onProgress, options);
+    } catch (ovhError) {
+      if (ovhError && ovhError.code === "IMAGE_STORAGE_FAILED") throw ovhError;
+      if (onProgress) onProgress("OVH SDXL موقتاً در دسترس نیست؛ استفاده از مسیر رایگان جایگزین Pollinations Classic…");
+      return generatePollinationsImage(promptText, width, height, onProgress, options);
+    }
   }
 
   async function imageBitmapFromBlob(blob) {
