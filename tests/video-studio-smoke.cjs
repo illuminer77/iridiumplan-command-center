@@ -62,8 +62,6 @@ assert.match(edge,/async function generatePollinationsClassic\(prompt:string\)/)
 assert.match(edge,/https:\/\/image\.pollinations\.ai\/prompt\//);
 assert.match(edge,/url\.searchParams\.set\("width","768"\)/);
 assert.match(edge,/url\.searchParams\.set\("height","768"\)/);
-assert.match(edge,/CLOUDFLARE_API_TOKEN/);
-assert.match(edge,/CLOUDFLARE_CONFIG_MISSING/);
 assert.match(edge,/POLLINATIONS_UPSTREAM_UNAVAILABLE/);
 assert.match(edge,/quoted!==0/);
 assert.match(edge,/slow_workers:true/);
@@ -76,6 +74,7 @@ assert.match(app,/Do not add people, women, faces/);
 assert.match(app,/cora\.image\.providerPriority/);
 assert.match(app,/prefer_horde:\s*preferHorde/);
 assert.match(edge,/generatePollinationsClassic\(prompt\)/);
+assert.doesNotMatch(edge,/generateCloudflareFlux|CLOUDFLARE_API_TOKEN/);
 assert.match(edge,/FREE_UPSCALE_UNAVAILABLE/);
 assert.doesNotMatch(edge,/if\(body\.upscale!==true\)/);
 
