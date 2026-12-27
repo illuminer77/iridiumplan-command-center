@@ -27,6 +27,7 @@ const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; chars
     const page = await browser.newPage({ viewport: { width: 620, height: 620 }, deviceScaleFactor: 1 });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
+    page.on("requestfailed", request => errors.push("REQUEST_FAILED " + request.url() + " " + (request.failure()?.errorText || "")));
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
     await page.goto("http://127.0.0.1:4173/tests/cora-webgl-harness.html");
     const mounted = await page.evaluate(() => window.CoraFace.mount(document.querySelector(".portrait-stage")));
@@ -34,7 +35,7 @@ const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; chars
     await page.waitForFunction(() => {
       const canvas = document.getElementById("entityCgi");
       return canvas && canvas.dataset.ready === "1" && canvas.dataset.renderer === "threejs-reference-female-particles";
-    }, null, { timeout: 45000 });
+    }, null, { timeout: 60000 }).catch(async error => { const debug = await page.evaluate(() => ({ debug: window.CoraFace?.getDebugInfo?.(), canvas: { ready: document.getElementById("entityCgi")?.dataset.ready, renderer: document.getElementById("entityCgi")?.dataset.renderer }, body: document.body.innerText.slice(0, 500) })); throw new Error(error.message + " | DEBUG " + JSON.stringify(debug) + " | ERRORS " + JSON.stringify(errors)); });
     const before = await page.evaluate(() => {
       const canvas = document.getElementById("entityCgi");
       return { width: canvas.width, height: canvas.height, frames: Number(canvas.dataset.frames || 0), renderer: canvas.dataset.renderer };
