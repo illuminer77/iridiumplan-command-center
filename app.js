@@ -913,12 +913,11 @@
       return "<article class='cora-image-result'><a class='cora-image-open' href='" + escapeText(item.url) + "' target='_blank' rel='noopener' aria-label='باز کردن تصویر در اندازه اصلی'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'></a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a href='" + escapeText(item.url) + "' target='_blank' rel='noopener'>باز کردن تصویر</a></small></article>";
     }).join("");
     return controlCard("CORA Image Generator · Free Image Engine",
-      "<p>حالت پیش‌فرض فقط یک تولید مستقیم است. بازسازی‌های اضافی اختیاری‌اند و زمان را زیاد می‌کنند؛ سرعت صف GPU رایگان به ظرفیت لحظه‌ای شبکه وابسته است.</p>" +
+      "<p>تولید پایه از سرویس رایگان انجام می‌شود. وضوح بالاتر فقط با بزرگ‌نمایی محلی مرورگر ممکن است و جزئیات جدید هوش مصنوعی تولید نمی‌کند.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      "<p class='control-note'>متن درخواست ممکن است به Kilo، Pollinations یا در مسیر جایگزین AI Horde ارسال شود؛ اطلاعات شخصی یا محرمانه وارد نکن.</p>" +
-      controlSelect("سرعت و وضوح", "size", [{value:"1k",label:"رایگان · خروجی پایه 768px"}], false, "1k") +
-      controlSelect("بازسازی اضافی", "passes", [{value:"0",label:"بدون بازسازی · سریع‌ترین"},{value:"1",label:"۱ مرحله · بهبود بیشتر"},{value:"2",label:"۲ مرحله · جزئیات بیشتر"},{value:"4",label:"۴ مرحله · کندتر"},{value:"7",label:"۷ مرحله · بسیار کند"}], false, "0") +
+      "<p class='control-note'>متن درخواست برای فهم معنا به Kilo و برای ساخت تصویر به Pollinations ارسال می‌شود؛ اطلاعات شخصی یا محرمانه وارد نکن. AI Horde فقط در صورت اعلام هزینه صفر استفاده می‌شود.</p>" +
+      controlSelect("اندازه خروجی", "size", [{value:"1k",label:"768px · خروجی اصلی رایگان"},{value:"4k",label:"تا 3072px · بزرگ‌نمایی محلی"}], false, "1k") +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
@@ -1521,7 +1520,7 @@
         controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
         renderControl();
         const baseImage = await waitForImageJob(result.id, 5, 15, "تولید تصویر پایه");
-        await runImagePipeline(baseImage.url, promptText, upscale, passes, originalPrompt);
+        await runImagePipeline(baseImage.url, promptText, upscale, originalPrompt);
       } else if (type === "provider") {
         data.priority = Number(data.priority || 100);
         data.query_params = parseJsonInput(data.query_params, "Query parameters");
