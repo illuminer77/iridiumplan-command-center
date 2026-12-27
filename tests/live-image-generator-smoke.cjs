@@ -65,7 +65,7 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
       assert.ok(studio.includes('data-act="enhance-image"') && studio.includes("async function enhanceShotImage(index=n)") && studio.includes('imageSmoothingQuality="high"') && studio.includes('storage.upload(storagePath,blob') && studio.includes('method:"local-resample"'), "Storyboard must expose local high-quality resize without paid AI upscaling");
       assert.ok(!studio.includes('imageCall("upscale_submit"') && !studio.includes('imageCall("upscale_status"'), "Storyboard must not call the unavailable AI upscaler");
       assert.ok(studio.includes("if(fromBatch)throw e") && studio.includes("let batchError=null"), "Storyboard batch generation must stop honestly on a failed free-provider fallback");
-      assert.ok(html.includes("cora-video-studio.js?v=20261228-local-resample-v1"), "Live HTML must bust the Video Studio script cache");
+      assert.ok(html.includes("cora-video-studio.js?v=20261228-panel-fallback-guard-v2"), "Live HTML must bust the Video Studio script cache");
       assert.ok(html.includes("app.js?v=20261228-exact-stage-composite-v12"), "Live HTML must serve the exact-panel prompt compiler version");
       assert.ok(app.includes('imageApi("interpret_prompt"') && app.includes("Kilo Gateway") && app.includes("اطلاعات شخصی یا محرمانه وارد نکن"), "Live app must use and disclose the free semantic prompt interpreter");
       assert.ok(app.includes("async function prepareImagePlan") && app.includes("async function generatePanelComposite") && app.includes("composePanelBlobs"), "Live app must build exact-count sequences from independent images");
