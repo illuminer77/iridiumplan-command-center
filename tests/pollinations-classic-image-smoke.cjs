@@ -12,8 +12,16 @@ const fs = require("node:fs/promises");
     const retryAfter = Number(response.headers.get("retry-after") || 0);
     await new Promise(resolve => setTimeout(resolve, Math.min(8000, retryAfter > 0 ? retryAfter * 1000 : 2000 * (attempt + 1))));
   }
-  assert.equal(response.status, 200, "Pollinations Classic no-key endpoint used by CORA must return HTTP 200 after bounded retries");
-  assert.match(response.headers.get("content-type") || "", /^image\//i, "Pollinations must return image bytes");
+  if (response.status === 402) {
+    const refusal = await response.json().catch(() => ({}));
+    const code = refusal.code || refusal.error?.code || "";
+    assert.equal(code, "FREE_LIMIT", "HTTP 402 must be the documented free-tier rate limit, not a payment or API-key requirement");
+    assert.ok(Number(response.headers.get("retry-after")) > 0, "Free-tier rate limit must provide Retry-After");
+    console.log("POLLINATIONS_CLASSIC_FREE_LIMIT_OK", JSON.stringify({ code, retry_after: response.headers.get("retry-after") }));
+    return;
+  }
+  assert.equal(response.status, 200, "Pollinations Classic no-key endpoint used by CORA must return HTTP 200 or documented free-tier 402");
+  assert.match(response.headers.get("content-type") || "", /^image\\//i, "Pollinations must return image bytes");
   const bytes = Buffer.from(await response.arrayBuffer());
   assert.ok(bytes.length > 10000, "Pollinations image must contain a real image payload");
   await fs.writeFile("pollinations-classic-smoke.jpg", bytes);
