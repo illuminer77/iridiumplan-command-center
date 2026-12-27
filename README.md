@@ -4,7 +4,7 @@ A lightweight, static GitHub Pages implementation of the Cora-first IRIDIUMPLAN 
 
 ## Included in this release
 - Native Supabase password sign-in using the repository's existing Supabase project and publishable key.
-- Cora-centered interface with a source-sampled Canvas2D particle portrait based on `assets/iridium-avatar.jpg`.
+- Cora-centered interface with an interactive WebGL 3D female face, facial morphs, gaze, blinking, emotion lighting and speech-driven mouth animation. The face model is `assets/cora-female-face.glb`; Three.js is loaded on demand from jsDelivr.
 - Responsive Persian RTL layout for desktop, tablets and phones.
 - Existing `iridium-core` chat endpoint contract, including SSE token streaming and conversation history actions.
 - Browser speech recognition and speech synthesis as lightweight voice fallbacks.
@@ -13,7 +13,7 @@ A lightweight, static GitHub Pages implementation of the Cora-first IRIDIUMPLAN 
 - Agent tasks require human approval before execution. Generic API connection tests require a separate confirmation.
 
 ## Runtime
-No bundler or third-party runtime dependency is required. GitHub Pages serves `index.html`, `app.css`, `app.js` and `cora-face.js` directly.
+No bundler is required. GitHub Pages serves the application files and 3D model; Three.js is fetched on demand from jsDelivr.
 
 ## Local checks
 ```sh
