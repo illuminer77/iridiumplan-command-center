@@ -10,7 +10,7 @@ const fs = require("node:fs/promises");
     response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(30000) });
     if (response.ok || ![429, 502, 503, 504].includes(response.status) || attempt === 2) break;
     const retryAfter = Number(response.headers.get("retry-after") || 0);
-    await new Promise(resolve => setTimeout(resolve, Math.max(45000, Math.min(90000, retryAfter > 0 ? retryAfter * 1000 : 45000))));
+    await new Promise(resolve => setTimeout(resolve, Math.max(65000, Math.min(180000, retryAfter > 0 ? retryAfter * 1000 : 65000))));
   }
   if (response.status === 402) {
     const refusal = await response.json().catch(() => ({}));
