@@ -25,6 +25,9 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       }));
     });
 
+    // Keep this browser test deterministic: force the documented free-provider fallback.
+    await page.route("https://image.pollinations.ai/**", route => route.abort());
+
     await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/functions/v1/iridium-core", async route => {
       const body = route.request().postDataJSON() || {};
       const payload = body.action === "dashboard"
@@ -71,6 +74,11 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
 
     await page.goto(base + "?browser-smoke=" + Date.now(), { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
+
+    const compiledPrompt = await page.evaluate(() => window.CoraImagePromptCompiler.compile("آدم و حوا"));
+    assert.match(compiledPrompt, /exactly two distinct adult human figures/i);
+    assert.match(compiledPrompt, /Adam.*Eve/s);
+    assert.match(compiledPrompt, /no lotus flower/i);
 
     await page.locator("#imageGeneratorButton").click();
     await page.waitForSelector('form[data-form="image"]', { timeout: 15000 });
