@@ -12,6 +12,8 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     const pageErrors = [];
     let jobs = 0;
     let asyncJobs = 0;
+    let storageUploads = 0;
+    let upscaleRequests = 0;
     const interpretedInputs = [];
     let lastGeneratedPrompt = "";
     page.on("pageerror", error => pageErrors.push(error.message));
@@ -49,10 +51,9 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
           ok: true, image_prompt: imagePrompt
         }) });
-      } else if (body.action === "upscale_submit") {
-        await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ ok: true, id: "browser-upscale-job", upscaler: "RealESRGAN_x4plus" }) });
-      } else if (body.action === "upscale_status") {
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, done: true, url: "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/enhanced-smoke.png", faulted: false }) });
+      } else if (body.action === "upscale_submit" || body.action === "upscale_status") {
+        upscaleRequests += 1;
+        await route.fulfill({ status: 410, contentType: "application/json", body: JSON.stringify({ error: "AI_UPSCALE_DISABLED" }) });
       } else if (body.action === "submit") {
         jobs += 1;
         lastGeneratedPrompt = String(body.prompt || "");
@@ -82,7 +83,18 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       }
     });
     await page.route("https://mock.r2.dev/**", route => route.fulfill({ status: 200, contentType: "image/png", body: png }));
-    await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/**", route => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+    await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/cora-generated/**", async route => {
+      const method = route.request().method();
+      if (method === "OPTIONS") {
+        await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST,OPTIONS", "access-control-allow-headers": "authorization,apikey,content-type,x-upsert,x-client-info" } });
+      } else if (method === "POST") {
+        storageUploads += 1;
+        await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ Key: "cora-generated/cora-video-studio/enhanced-smoke.webp", Id: "browser-smoke-enhancement" }) });
+      } else {
+        await route.continue();
+      }
+    });
+    await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/**", route => route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "image/png", body: png }));
 
     await page.goto(base + "?browser-smoke=" + Date.now(), { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
@@ -129,7 +141,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     await page.locator('[data-act="enhance-image"]').click();
     await page.waitForFunction(source => {
       const a=document.querySelector("#cvs .vprev a.v-image-open");
-      return a && a.href.includes("enhanced-smoke.png") && a.href!==source && document.querySelector('[data-act="restore-original"]');
+      return a && a.href.includes("enhanced-") && a.href.endsWith(".webp") && a.href!==source && document.querySelector('[data-act="restore-original"]');
     }, sourceImage, { timeout: 15000 });
     await page.locator('[data-act="restore-original"]').click();
     await page.waitForFunction(source => document.querySelector("#cvs .vprev a.v-image-open")?.href===source, sourceImage, { timeout: 10000 });
@@ -160,7 +172,9 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     assert.equal(jobs, 3, "one main image, one per-shot image, and one batch image should be requested");
     assert.equal(asyncJobs, 1, "AI Horde fallback must remain available when Pollinations is rate-limited");
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
-    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", jobs, semanticInterpretations: interpretedInputs.length, pollinationsImages: 2, aiHordeFallbacks: asyncJobs, storyboardImages: 2, enhancement: true, originalComparison: true, persistence: true }));
+    assert.equal(upscaleRequests, 0, "local resize must not call the unavailable AI upscaler");
+    assert.equal(storageUploads, 1, "local resize must save one enhanced image to Supabase Storage");
+    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", jobs, semanticInterpretations: interpretedInputs.length, pollinationsImages: 2, aiHordeFallbacks: asyncJobs, storyboardImages: 2, enhancement: "local-resample", storageUploads, originalComparison: true, persistence: true }));
   } finally {
     await browser.close();
   }
