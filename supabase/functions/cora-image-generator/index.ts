@@ -72,7 +72,7 @@ Deno.serve(async(req:Request)=>{
   if(action==="interpret_prompt"){
    const source=typeof body.prompt==="string"?body.prompt.trim():"";
    if(!source||source.length>1600)return json({ok:false,error:"INVALID_PROMPT"},400);
-   const instruction="You are a precise image-intent compiler. Convert the user's request into a concise, detailed English image-generation prompt. Preserve the actual requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. For a requested exact number of stages, describe exactly that many distinct panels and explicitly prohibit extra panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 160 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt.";
+   const instruction="You are a precise image-intent compiler. Convert the user's request into a concise, detailed English image-generation prompt. Preserve the actual requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. For a requested exact number of stages, describe exactly that many distinct panels and explicitly prohibit extra panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 120 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt.";
    let response:Response;
    try{
     response=await fetch("https://ai-gateway.kilo.ai/api/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","X-KiloCode-Version":"Iridiumplan-CORA/1.2"},body:JSON.stringify({model:"nvidia/nemotron-3.5-super-vl:free",temperature:0.1,max_tokens:3000,messages:[{role:"system",content:instruction},{role:"user",content:source}]}),signal:AbortSignal.timeout(60000)});
@@ -90,7 +90,7 @@ Deno.serve(async(req:Request)=>{
     if(first>=0&&last>first){try{parsed=JSON.parse(content.slice(first,last+1));}catch{}}
    }
    let imagePrompt=typeof parsed?.image_prompt==="string"?parsed.image_prompt.trim():"";
-   if(imagePrompt.length<40||imagePrompt.length>6000)return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_OUTPUT",message:"مدل فهم درخواست، دستور تصویری معتبر نساخت؛ تولید متوقف شد."},502);
+   if(imagePrompt.length<40||imagePrompt.length>1400)return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_OUTPUT",message:"مدل فهم درخواست، دستور تصویری بیش از حد طولانی یا نامعتبر ساخت؛ تولید متوقف شد."},502);
    const normalized=source.normalize("NFKC").replace(/[\u200c\u064b-\u065f]/g," ").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
    const numberWords:any={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,"یک":1,"دو":2,"سه":3,"چهار":4,"پنج":5,"شش":6,"هفت":7,"هشت":8,"نه":9,"ده":10};
    const countMatch=normalized.match(/(?:exactly\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\s*[-–]?\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
@@ -99,7 +99,7 @@ Deno.serve(async(req:Request)=>{
     if(requestedCount===7)imagePrompt+=" FINAL COMPOSITION CONSTRAINT: show exactly seven and only seven distinct numbered panels in a single landscape infographic, arranged as four panels across the top row and three panels across the bottom row. No 3-by-3 grid, no eighth or ninth panel, no blank cells, no duplicate stages. Each panel contains one complete, clearly recognizable, different stage in the correct sequence, with a large visible number from 1 to 7.";
     else imagePrompt+=" FINAL COMPOSITION CONSTRAINT: show exactly "+requestedCount+" and only "+requestedCount+" distinct numbered panels in one image, with no extra, blank, or duplicate panels. Each panel contains one complete, clearly recognizable, different stage in the correct sequence.";
    }
-   return json({ok:true,image_prompt:imagePrompt,interpreter:"Kilo · Nemotron Free",model:data?.model||"nvidia/nemotron-3.5-super-vl:free",source_length:source.length,cost:0});
+   if(imagePrompt.length>1550||imagePrompt.split(/\\s+/).length>160)return json({ok:false,error:"PROMPT_INTERPRETER_OUTPUT_TOO_LONG",message:"دستور تصویری از ظرفیت موتور تصویر بیشتر است؛ برای جلوگیری از حذف جزئیات، تصویر ساخته نشد."},502);\n   return json({ok:true,image_prompt:imagePrompt,interpreter:"Kilo · Nemotron Free",model:data?.model||"nvidia/nemotron-3.5-super-vl:free",source_length:source.length,cost:0});
   }
   if(action==="submit"){
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
