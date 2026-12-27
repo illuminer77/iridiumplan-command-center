@@ -7,20 +7,45 @@ Deno.serve(async(req:Request)=>{
  const authorization=req.headers.get("Authorization");if(!authorization?.startsWith("Bearer "))return json({error:"AUTH_REQUIRED"},401);
  const url=Deno.env.get("SUPABASE_URL");const key=Deno.env.get("SUPABASE_ANON_KEY")??Deno.env.get("SUPABASE_PUBLISHABLE_KEY");if(!url||!key)return json({error:"SERVER_CONFIG_MISSING"},500);
  const sb=createClient(url,key,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
- const {data:auth,error:authError}=await sb.auth.getUser(authorization.slice(7).trim());if(authError||!auth.user)return json({error:"SESSION_INVALID"},401);
- const ownerUserId=auth.user.id;
- const {data:profile,error:profileError}=await sb.from("user_profiles").select("account_role,is_active").eq("user_id",ownerUserId).single();
- if(profileError||!profile||profile.account_role!=="owner"||profile.is_active!==true)return json({error:"OWNER_ACCESS_REQUIRED"},403);
+ let authData:any;
+ try{
+  const result=await sb.auth.getUser(authorization.slice(7).trim());
+  if(result.error||!result.data.user)return json({error:"SESSION_INVALID"},401);
+  authData=result.data.user;
+ }catch(error){
+  console.warn("[cora-image-generator] auth lookup unavailable",String(error).slice(0,160));
+  return json({error:"AUTH_SERVICE_UNAVAILABLE",message:"سرویس احراز هویت موقتاً در دسترس نیست."},503);
+ }
+ const ownerUserId=authData.id;
+ try{
+  const result=await sb.from("user_profiles").select("account_role,is_active").eq("user_id",ownerUserId).single();
+  if(result.error||!result.data||result.data.account_role!=="owner"||result.data.is_active!==true)return json({error:"OWNER_ACCESS_REQUIRED"},403);
+ }catch(error){
+  console.warn("[cora-image-generator] owner profile lookup unavailable",String(error).slice(0,160));
+  return json({error:"OWNER_PROFILE_UNAVAILABLE",message:"بررسی دسترسی مالک موقتاً ناموفق بود."},503);
+ }
  let body:Record<string,unknown>;try{body=await req.json();if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"INVALID_JSON"},400);}catch{return json({error:"INVALID_JSON"},400);}
  const action=typeof body.action==="string"?body.action:"";const apiKey="0000000000";const base="https://aihorde.net/api/v2";const agent="Iridiumplan-CORA:1.1:owner-integration";
  async function submitFreeStableDiffusion(payload:Record<string,unknown>){
   const headers={apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent};
-  const quoteResponse=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:true}),signal:AbortSignal.timeout(30000)});
+  let quoteResponse:Response;
+  try{
+   quoteResponse=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:true}),signal:AbortSignal.timeout(30000)});
+  }catch(error){
+   console.warn("[cora-image-generator] AI Horde free quote unavailable",String(error).slice(0,160));
+   return{ok:false,status:503,error:"FREE_QUOTE_UNAVAILABLE",message:"پاسخ سهمیه رایگان قابل دریافت نیست؛ برای جلوگیری از مصرف اعتبار، درخواست ارسال نشد."};
+  }
   const quote=await quoteResponse.json().catch(()=>({}));
   const quoted=Number(quote.kudos);
   if(!quoteResponse.ok||!Number.isFinite(quoted))return{ok:false,status:503,error:"FREE_QUOTE_UNAVAILABLE",message:"سهمیه یا پاسخ موتور رایگان Stable Diffusion قابل تأیید نیست؛ برای جلوگیری از مصرف اعتبار، درخواست ارسال نشد."};
   if(quoted!==0)return{ok:false,status:429,error:"FREE_CAPACITY_UNAVAILABLE",message:"در حال حاضر این درخواست Stable Diffusion رایگان نیست؛ هیچ درخواستی وارد صف نشد و هیچ اعتباری مصرف نشد.",kudos_quote:quoted};
-  const response=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:false}),signal:AbortSignal.timeout(30000)});
+  let response:Response;
+  try{
+   response=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:false}),signal:AbortSignal.timeout(30000)});
+  }catch(error){
+   console.warn("[cora-image-generator] AI Horde free submit unavailable",String(error).slice(0,160));
+   return{ok:false,status:503,error:"STABLE_DIFFUSION_SUBMIT_UNAVAILABLE",message:"موتور رایگان در دسترس نیست؛ هیچ اعتبار قابل‌پرداختی مصرف نشد."};
+  }
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.id){
    const msg=data.message||data.errors?.[0]?.message||"AI Horde request failed";
@@ -112,47 +137,20 @@ Deno.serve(async(req:Request)=>{
    if(!submitted.ok)return json({error:submitted.error,message:submitted.message,kudos_quote:submitted.kudos_quote??null,requested:{width,height}},submitted.status);
    return json({ok:true,id:submitted.id,kudos:0,provider:"AI Horde · Stable Diffusion (free-only)",requested:{width,height},message:"درخواست Stable Diffusion پس از تأیید هزینه صفر وارد صف GPU شد."},202);
   }
-  if(action==="refine_submit"){
-   const sourceImage=typeof body.source_image==="string"?body.source_image.trim():"";
-   const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";
-   const width=Number(body.width)||768,height=Number(body.height)||768;
-   const stage=Math.max(1,Math.min(7,Math.round(Number(body.stage)||1)));
-   const denoisingStrength=[0,0.22,0.19,0.16,0.14,0.12,0.10,0.09][stage];
-   if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
-   if(!sourceImage||sourceImage.length>14*1024*1024||!/^[A-Za-z0-9+/=]+$/.test(sourceImage))return json({error:"INVALID_SOURCE_IMAGE",message:"تصویر مرجع باید WebP معتبر و کمتر از ۱۰ مگابایت باشد."},400);
-   if(![width,height].every(v=>Number.isInteger(v)&&v>=256&&v<=1536&&v%64===0))return json({error:"INVALID_DIMENSIONS"},400);
-   const payload:any={prompt,models:["stable_diffusion"],source_image:sourceImage,source_processing:"img2img",params:{width,height,steps:22,cfg_scale:6,denoising_strength:denoisingStrength,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,shared:true,replacement_filter:false,slow_workers:true,allow_downgrade:true};
-   const submitted=await submitFreeStableDiffusion(payload);
-   if(!submitted.ok)return json({error:submitted.error,message:submitted.message,kudos_quote:submitted.kudos_quote??null},submitted.status);
-   return json({ok:true,id:submitted.id,kudos:0,provider:"AI Horde · Stable Diffusion img2img (free-only)",message:"مرحله بازسازی Stable Diffusion پس از تأیید هزینه صفر وارد صف شد."},202);
-  }
-  if(action==="upscale_submit"){
-   return json({error:"FREE_UPSCALE_UNAVAILABLE",message:"در حال حاضر ارتقای تصویر رایگان و قابل‌تأیید در دسترس نیست؛ هیچ درخواست پولی یا Kudos ارسال نشد. تصویر پایه محفوظ است."},429);
-  }
-  if(action==="upscale_status"){
-   const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
-   const response=await fetch(base+"/interrogate/status/"+encodeURIComponent(id),{headers:{apikey:apiKey,"Client-Agent":agent},signal:AbortSignal.timeout(15000)});const data=await response.json().catch(()=>({}));if(!response.ok)return json({error:"HORDE_UPSCALE_STATUS_FAILED",upstream_status:response.status},502);
-   const forms=Array.isArray(data.forms)?data.forms:[];const completed=forms.find((f:any)=>f.state==="done"&&f.result&&typeof (f.result.url||f.result.image_url)==="string");
-   let storedUrl:string|null=null;const sourceUrl=completed?.result?.url||completed?.result?.image_url||null;
-   if(sourceUrl){let source:URL;try{source=new URL(sourceUrl);if(source.protocol!=="https:"||!(source.hostname==="r2.dev"||source.hostname.endsWith(".r2.dev")||source.hostname==="r2.cloudflarestorage.com"||source.hostname.endsWith(".r2.cloudflarestorage.com")||source.hostname==="aihorde.net"||source.hostname.endsWith(".aihorde.net")))throw new Error("Untrusted upscale result host");}catch{return json({error:"UPSCALE_RESULT_URL_INVALID",message:"نشانی خروجی ارتقای تصویر معتبر نیست."},502);}
-    const imageResponse=await fetch(source.href,{signal:AbortSignal.timeout(25000)});const contentType=(imageResponse.headers.get("content-type")||"").split(";")[0].toLowerCase();
-    if(!imageResponse.ok||!contentType.startsWith("image/"))return json({error:"UPSCALE_RESULT_DOWNLOAD_FAILED",message:"دریافت تصویر ارتقایافته ناموفق بود."},502);
-    const bytes=new Uint8Array(await imageResponse.arrayBuffer());if(bytes.length<1000||bytes.length>20*1024*1024)return json({error:"UPSCALE_RESULT_SIZE_INVALID",message:"حجم تصویر ارتقایافته خارج از محدوده مجاز است."},502);
-    const ext=contentType==="image/png"?"png":contentType==="image/webp"?"webp":"jpg";const path="enhanced/"+ownerUserId+"/"+crypto.randomUUID()+"."+ext;
-    const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType,cacheControl:"31536000",upsert:false});
-    if(uploaded.error)return json({error:"UPSCALE_STORAGE_FAILED",message:"تصویر ارتقایافته ساخته شد اما ذخیره‌سازی ابری ناموفق بود: "+uploaded.error.message},502);
-    storedUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
-   }
-   return json({ok:true,done:data.state==="done"||Boolean(completed),url:storedUrl,source_url:sourceUrl,forms:forms.map((f:any)=>({form:f.form,state:f.state,upscaler:f.result?.upscaler_used||null})),faulted:data.state==="faulted"||forms.some((f:any)=>f.state==="faulted")});
-  }
   if(action==="check"){
    const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
-   const response=await fetch(base+"/generate/check/"+encodeURIComponent(id),{headers:{apikey:apiKey,"Client-Agent":agent},signal:AbortSignal.timeout(15000)});const data=await response.json().catch(()=>({}));if(!response.ok)return json({error:"HORDE_CHECK_FAILED",upstream_status:response.status},502);
+   let response:Response;
+   try{response=await fetch(base+"/generate/check/"+encodeURIComponent(id),{headers:{apikey:apiKey,"Client-Agent":agent},signal:AbortSignal.timeout(15000)});}
+   catch(error){console.warn("[cora-image-generator] AI Horde check unavailable",String(error).slice(0,160));return json({error:"HORDE_CHECK_UNAVAILABLE",message:"وضعیت صف رایگان موقتاً قابل دریافت نیست."},503);}
+   const data=await response.json().catch(()=>({}));if(!response.ok)return json({error:"HORDE_CHECK_FAILED",upstream_status:response.status},503);
    return json({ok:true,done:data.done===true||Number(data.finished||0)>=1,finished:Number(data.finished||0),processing:Number(data.processing||0),waiting:Number(data.waiting||0),wait_time:data.wait_time??null,queue_position:data.queue_position??null,faulted:data.faulted===true});
   }
   if(action==="status"){
    const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
-   const response=await fetch(base+"/generate/status/"+encodeURIComponent(id),{headers:{apikey:apiKey,"Client-Agent":agent},signal:AbortSignal.timeout(15000)});const data=await response.json().catch(()=>({}));if(!response.ok)return json({error:"HORDE_STATUS_FAILED",upstream_status:response.status},502);
+   let response:Response;
+   try{response=await fetch(base+"/generate/status/"+encodeURIComponent(id),{headers:{apikey:apiKey,"Client-Agent":agent},signal:AbortSignal.timeout(15000)});}
+   catch(error){console.warn("[cora-image-generator] AI Horde status unavailable",String(error).slice(0,160));return json({error:"HORDE_STATUS_UNAVAILABLE",message:"نتیجه موتور رایگان موقتاً قابل دریافت نیست."},503);}
+   const data=await response.json().catch(()=>({}));if(!response.ok)return json({error:"HORDE_STATUS_FAILED",upstream_status:response.status},503);
    const images=Array.isArray(data.generations)?(await Promise.all(data.generations.map(async(g:any)=>{
     let imageUrl:string|null=null;try{const u=new URL(String(g.img||""));if(u.protocol==="https:"&&(u.hostname==="aihorde.net"||u.hostname.endsWith(".aihorde.net")||u.hostname==="r2.dev"||u.hostname.endsWith(".r2.dev")||u.hostname==="r2.cloudflarestorage.com"||u.hostname.endsWith(".r2.cloudflarestorage.com")))imageUrl=u.href;}catch{}
     if(imageUrl){try{const imageResponse=await fetch(imageUrl,{signal:AbortSignal.timeout(25000)});const contentType=(imageResponse.headers.get("content-type")||"").split(";")[0].toLowerCase();if(imageResponse.ok&&contentType.startsWith("image/")){const bytes=new Uint8Array(await imageResponse.arrayBuffer());if(bytes.length>1000&&bytes.length<=20*1024*1024){const ext=contentType==="image/png"?"png":contentType==="image/webp"?"webp":"jpg";const path="generated/"+ownerUserId+"/"+crypto.randomUUID()+"."+ext;const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType,cacheControl:"31536000",upsert:false});if(!uploaded.error)imageUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl||imageUrl;}}}catch{}}
@@ -161,5 +159,5 @@ Deno.serve(async(req:Request)=>{
    return json({ok:true,done:data.done===true||Number(data.finished||0)>=1,wait_time:data.wait_time??null,queue_position:data.queue_position??null,images,faulted:data.faulted===true});
   }
   return json({error:"UNKNOWN_ACTION"},400);
- }catch(error){return json({error:"UPSTREAM_UNAVAILABLE",message:error instanceof Error?error.message:"AI Horde unavailable"},502);}
+ }catch(error){console.error("[cora-image-generator] unexpected request failure",action,String(error).slice(0,180));return json({error:"INTERNAL_ERROR",message:"پردازش درخواست در سرور ناموفق بود؛ دوباره تلاش کن."},500);}
 });
