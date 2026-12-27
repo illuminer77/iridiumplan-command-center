@@ -15,7 +15,6 @@ assert.match(js,/startsWith\("data:image\//);
 assert.match(app,/\$\("imageGeneratorButton"\)\.addEventListener\("click", function \(\) \{ openSettings\(\); activeControlTab = "images"; renderControl\(\); \}\)/);
 assert.match(app,/const selected = String\(data\.size \|\| "1k"\)/);
 assert.match(app,/\{value:"1k",label:"سریع · بدون ارتقای ×4"\}/);
-assert.match(app,/\{value:"4k",label:"وضوح بیشتر · ارتقای ×4"\}/);
 assert.match(app,/\], false, "1k"\)/);
 assert.match(app,/imageApi\("check"/);
 assert.match(app,/imageApi\("status"/);
@@ -75,8 +74,9 @@ assert.match(app,/Do not add people, women, faces/);
 
 assert.match(app,/cora\.image\.providerPriority/);
 assert.match(app,/prefer_horde:\s*preferHorde/);
-assert.match(edge,/body\.upscale!==true/);
 assert.match(edge,/generatePollinationsClassic\(prompt\)/);
+assert.match(edge,/FREE_UPSCALE_UNAVAILABLE/);
+assert.doesNotMatch(edge,/if\(body\.upscale!==true\)/);
 
 assert.match(app,/const candidateModels = new Set\(\)/);
 assert.match(app,/candidateModels\.size/);
@@ -85,7 +85,7 @@ assert.match(app,/coraImageProgressFill/);
 assert.match(app,/setTimeout\(resolve, 2000\)/);
 assert.match(app,/value:"0",label:"بدون بازسازی · سریع‌ترین"/);
 assert.match(app,/value:"7",label:"۷ مرحله · بسیار کند"/);
-assert.match(app,/const requestedSize = 1024/);
+assert.match(app,/const requestedSize = 768/);
 
 assert.match(app,/const total = Math.max\(0, Math.min\(7, Number\(passes\) \|\| 0\)\)/);
 assert.doesNotMatch(edge,/### woman, female, girl, person, people, human, face, portrait, beauty shot/);
