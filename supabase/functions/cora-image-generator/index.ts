@@ -32,7 +32,7 @@ Deno.serve(async(req:Request)=>{
   if(action==="interpret_prompt"){
    const source=typeof body.prompt==="string"?body.prompt.trim():"";
    if(!source||source.length>1600)return json({ok:false,error:"INVALID_PROMPT"},400);
-   const instruction="You are a precise image-intent compiler. Convert the user's request into a concise, detailed English image-generation prompt. Preserve the actual requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. For a requested exact number of stages, describe exactly that many distinct panels and explicitly prohibit extra panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 120 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt.";
+   const instruction="You are a precise image-intent compiler. Convert the user's request into a concise, detailed English image-generation prompt. Preserve the actual requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. For a requested exact number of stages, describe exactly that many distinct panels and explicitly prohibit extra panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 100 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt.";
    let imagePrompt="";
    let interpreterModel="";
    let lastUpstreamStatus=0;
