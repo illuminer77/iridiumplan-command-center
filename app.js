@@ -1462,7 +1462,8 @@
     };
   }
 
-  async function runImagePipeline(baseUrl, promptText, upscale, originalPrompt) {
+  async function runImagePipeline(baseUrl, promptText, upscale, originalPrompt, provider) {
+    const sourceProvider = String(provider || "OVHcloud SDXL · free anonymous / Pollinations fallback");
     let finalUrl = baseUrl;
     let localUpscale = null;
     let upscaleNotice = "";
@@ -1483,8 +1484,8 @@
       url: finalUrl,
       original_url: baseUrl,
       prompt: originalPrompt || promptText,
-      resolution: localUpscale && !localUpscale.skipped ? localUpscale.width + "×" + localUpscale.height + " · local resize ×" + localUpscale.scale.toFixed(2) : "خروجی اصلی Pollinations · حداکثر 768px",
-      provider: localUpscale && !localUpscale.skipped ? "Pollinations Classic · Sana + local resample" : "Pollinations Classic · Sana",
+      resolution: localUpscale && !localUpscale.skipped ? localUpscale.width + "×" + localUpscale.height + " · local resize ×" + localUpscale.scale.toFixed(2) : "خروجی اصلی " + sourceProvider,
+      provider: localUpscale && !localUpscale.skipped ? sourceProvider + " + local resample" : sourceProvider,
       created_at: new Date().toISOString()
     }];
     localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
@@ -1570,7 +1571,7 @@
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
           controlNotice = "تصویر پایه آماده شد؛ در حال ذخیره خروجی نهایی…";
           renderControl();
-          await runImagePipeline(result.image.url, promptText, upscale, originalPrompt);
+          await runImagePipeline(result.image.url, promptText, upscale, originalPrompt, result.image.provider);
           return;
         }
         controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
