@@ -32,16 +32,30 @@
 
   function loadRuntime() {
     if (runtimePromise) return runtimePromise;
-    runtimePromise = Promise.all([
-      import(CDN + "/build/three.module.js"),
-      import(CDN + "/examples/jsm/loaders/GLTFLoader.js"),
-      import(CDN + "/examples/jsm/environments/RoomEnvironment.js")
-    ]).then(([three, gltf, room]) => {
-      THREE = three;
-      GLTFLoader = gltf.GLTFLoader;
-      RoomEnvironment = room.RoomEnvironment;
-      return true;
-    });
+    const cdnFallback = "https://esm.sh/three@" + THREE_VERSION;
+    runtimePromise = (async () => {
+      let lastError = null;
+      for (const base of [CDN, cdnFallback]) {
+        try {
+          const [three, gltf, room] = await Promise.all([
+            import(base + "/build/three.module.js"),
+            import(base + "/examples/jsm/loaders/GLTFLoader.js"),
+            import(base + "/examples/jsm/environments/RoomEnvironment.js")
+          ]);
+          THREE = three;
+          GLTFLoader = gltf.GLTFLoader;
+          RoomEnvironment = room.RoomEnvironment;
+          return true;
+        } catch (error) {
+          lastError = error;
+          THREE = null;
+          GLTFLoader = null;
+          RoomEnvironment = null;
+        }
+      }
+      runtimePromise = null;
+      throw lastError || new Error("Three.js runtime could not be loaded from either CDN.");
+    })();
     return runtimePromise;
   }
 
