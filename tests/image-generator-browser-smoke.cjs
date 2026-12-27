@@ -198,7 +198,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     const mainImageUrl = await page.locator("#coraImageResults a.cora-image-open").getAttribute("href");
     assert.ok(mainImageUrl.includes("local-upscale-") && mainImageUrl.endsWith(".webp"), "4K option must use local resize rather than an AI upscaler");
     assert.ok((await page.locator("#coraImageStatus").textContent()).includes("بزرگ‌نمایی محلی"), "main image generator must disclose local interpolation");
-    await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
+    await page.evaluate(() => { localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0"); });
 
     await page.locator("#closeSettings").click();
     await page.locator('button[aria-label="استودیوی ویدئو"]').click();
