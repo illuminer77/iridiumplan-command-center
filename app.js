@@ -1499,7 +1499,6 @@
         imageProgress("طراحی صحنه", 22, plan.panels.length ? "طرح دقیق " + plan.panels.length + " مرحله تأیید شد؛ هر مرحله جداگانه ساخته و سپس ترکیب می‌شود." : "معنای درخواست به دستور تصویری دقیق تبدیل شد؛ اکنون تولید تصویر پایه آغاز می‌شود.", plan.panels.length ? plan.panels.length * 46 : 0);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
-        const passes = Math.max(0, Math.min(7, Number(data.passes) || 0));
         const requestedWidth = 768;
         const requestedHeight = getRequestedPanelCount(originalPrompt) >= 5 ? 576 : 768;
         let result;
@@ -1510,13 +1509,13 @@
           result = { image: { url: generated.url, provider: generated.provider } };
         } catch (directError) {
           if (directError && (directError.code === "IMAGE_STORAGE_FAILED" || directError.code === "PANEL_SEQUENCE_FAILED" || plan.panels.length)) throw directError;
-          result = await imageApi("submit", { prompt: promptText, width: requestedWidth, height: requestedHeight, upscale: upscale });
+          result = await imageApi("submit", { prompt: promptText, width: requestedWidth, height: requestedHeight, upscale: false });
         }
         if (result.image && result.image.url) {
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
-          controlNotice = passes ? "تصویر پایه آماده شد؛ " + passes + " مرحلهٔ بازسازی اختیاری شروع می‌شود." : "تصویر با یک مرحلهٔ مستقیم آماده شد؛ بازسازی اضافی اجرا نشد.";
+          controlNotice = "تصویر پایه آماده شد؛ در حال ذخیره خروجی نهایی…";
           renderControl();
-          await runImagePipeline(result.image.url, promptText, upscale, passes, originalPrompt);
+          await runImagePipeline(result.image.url, promptText, upscale, originalPrompt);
           return;
         }
         controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
