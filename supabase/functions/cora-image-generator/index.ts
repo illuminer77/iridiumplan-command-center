@@ -72,56 +72,22 @@ Deno.serve(async(req:Request)=>{
   if(action==="interpret_prompt"){
    const source=typeof body.prompt==="string"?body.prompt.trim():"";
    if(!source||source.length>1600)return json({ok:false,error:"INVALID_PROMPT"},400);
-   const hordeBase="https://aihorde.net/api";
-   const headers={apikey:apiKey,"Client-Agent":agent,"Content-Type":"application/json"};
-   const listResponse=await fetch(hordeBase+"/v2/status/models?type=text",{headers,signal:AbortSignal.timeout(15000)});
-   if(!listResponse.ok)return json({ok:false,error:"TEXT_MODELS_UNAVAILABLE"},503);
-   const list=await listResponse.json().catch(()=>[]);
-   const models=Array.isArray(list)?list.filter((m:any)=>Number(m.count)>0).sort((a:any,b:any)=>Number(a.eta||0)-Number(b.eta||0)):[];
-   if(!models.length)return json({ok:false,error:"NO_FREE_TEXT_WORKERS"},503);
-   const instruction=[
-    "You are a precise semantic compiler for an image-generation model.",
-    "Convert the user's request into a detailed, unambiguous English visual prompt.",
-    "Preserve the requested subject, actions, relationships, quantities, stages, objects, environment and style. Do not change the subject or invent unrelated elements.",
-    "If an exact number of stages is requested in one image, specify exactly that number of separate sequential panels.",
-    "For people, require clear recognizable faces and anatomically natural bodies, hands, and limbs.",
-    "Return only one JSON object with one string field named image_prompt.",
-    "REQUEST: "+JSON.stringify(source),
-    "JSON:"
-   ].join("\\n");
-   let payload:any=null,quote:any=null,model="any-online-text-worker";
-   const basePayload={prompt:instruction,params:{max_length:512,max_context_length:2048,temperature:0.15,top_p:0.9,n:1},slow_workers:true,allow_downgrade:true,dry_run:true};
-   for(const candidate of models.slice(0,20)){
-    const candidatePayload={...basePayload,models:[candidate.name]};
-    const response=await fetch(hordeBase+"/v2/generate/text/async",{method:"POST",headers,body:JSON.stringify(candidatePayload),signal:AbortSignal.timeout(15000)});
-    const result=await response.json().catch(()=>({}));
-    if(response.ok&&Number(result.kudos)===0){payload=candidatePayload;quote=result;model=String(candidate.name);break;}
-   }
-   if(!payload){
-    const response=await fetch(hordeBase+"/v2/generate/text/async",{method:"POST",headers,body:JSON.stringify(basePayload),signal:AbortSignal.timeout(15000)});
-    const result=await response.json().catch(()=>({}));
-    if(response.ok&&Number(result.kudos)===0){payload=basePayload;quote=result;}
-   }
-   if(!payload)return json({ok:false,error:"FREE_TEXT_CAPACITY_UNAVAILABLE",message:"در حال حاضر هیچ پردازشگر زبانی با هزینهٔ صفر در دسترس نیست؛ هیچ اعتباری مصرف و هیچ تصویر بی‌ربطی تولید نشد."},503);
-   const submit=await fetch(hordeBase+"/v2/generate/text/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:false}),signal:AbortSignal.timeout(25000)});
-   const job=await submit.json().catch(()=>({}));
-   if(submit.status!==202||!job.id)return json({ok:false,error:"TEXT_SUBMIT_FAILED"},503);
-   const deadline=Date.now()+85000;
-   let output="";
-   while(Date.now()<deadline){
-    await new Promise(resolve=>setTimeout(resolve,3000));
-    const poll=await fetch(hordeBase+"/v2/generate/text/status/"+encodeURIComponent(String(job.id)),{headers,signal:AbortSignal.timeout(15000)});
-    if(!poll.ok)continue;
-    const state=await poll.json().catch(()=>({}));
-    if(state.faulted)return json({ok:false,error:"TEXT_JOB_FAILED"},503);
-    if(state.done||Number(state.finished)>0){const generation=Array.isArray(state.generations)?state.generations.find((g:any)=>g.state==="ok")||state.generations[0]:null;output=String(generation?.text||"").trim();break;}
-   }
-   if(!output)return json({ok:false,error:"TEXT_TIMEOUT"},504);
+   const instruction="You are a precise image-intent compiler. Convert the request into a concise English image-generation prompt. Preserve the subject, actions, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. If an exact number of stages is requested, specify exactly that number of separate sequential panels. For people, specify clearly visible faces and natural human anatomy. Keep the image_prompt concise, 60 to 120 words, including every essential detail. Return only one JSON object with one string field named image_prompt.";
+   let response:Response;
+   try{
+    response=await fetch("https://ai-gateway.kilo.ai/api/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","X-KiloCode-Version":"Iridiumplan-CORA/1.1"},body:JSON.stringify({model:"kilo-auto/free",temperature:0.1,max_tokens:450,messages:[{role:"system",content:instruction},{role:"user",content:source}]}),signal:AbortSignal.timeout(60000)});
+   }catch{return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",message:"پردازشگر زبانی رایگان در دسترس نیست؛ برای جلوگیری از تولید تصویر بی‌ربط، تصویر ساخته نشد."},503);}
+   if(!response.ok)return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:response.status,message:"پردازشگر زبانی درخواست را نپذیرفت؛ تصویر ساخته نشد."},503);
+   const data=await response.json().catch(()=>null);
+   const content=String(data?.choices?.[0]?.message?.content||"").trim();
    let parsed:any=null;
-   try{parsed=JSON.parse(output);}catch{const first=output.indexOf("{"),last=output.lastIndexOf("}");if(first>=0&&last>first){try{parsed=JSON.parse(output.slice(first,last+1));}catch{}}}
+   try{parsed=JSON.parse(content);}catch{
+    const first=content.indexOf("{"),last=content.lastIndexOf("}");
+    if(first>=0&&last>first){try{parsed=JSON.parse(content.slice(first,last+1));}catch{}}
+   }
    const imagePrompt=typeof parsed?.image_prompt==="string"?parsed.image_prompt.trim():"";
-   if(imagePrompt.length<40||imagePrompt.length>6000)return json({ok:false,error:"TEXT_INVALID_OUTPUT"},502);
-   return json({ok:true,image_prompt:imagePrompt,interpreter:"AI Horde zero-kudos text worker",model,kudos:0});
+   if(imagePrompt.length<40||imagePrompt.length>6000)return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_OUTPUT",message:"مدل فهم درخواست، دستور تصویری معتبر نساخت؛ تولید متوقف شد."},502);
+   return json({ok:true,image_prompt:imagePrompt,interpreter:"Kilo Auto Free",model:data?.model||"kilo-auto/free",source_length:source.length,cost:0});
   }
   if(action==="submit"){
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
