@@ -34,8 +34,17 @@ const prompt = "یک دوچرخه قرمز کنار یک در آبی در خیا
         continue;
       }
       const data = await response.json();
-      const content = data?.choices?.[0]?.message?.content;
-      const parsed = typeof content === "string" ? JSON.parse(content) : null;
+      const rawContent = data?.choices?.[0]?.message?.content;
+      const content = (typeof rawContent === "string"
+        ? rawContent
+        : Array.isArray(rawContent)
+          ? rawContent.map(part => typeof part === "string" ? part : part?.text || "").join("\\n")
+          : String(rawContent || "")).trim();
+      let parsed = null;
+      try { parsed = JSON.parse(content); } catch {
+        const first = content.indexOf("{"), last = content.lastIndexOf("}");
+        if (first >= 0 && last > first) parsed = JSON.parse(content.slice(first, last + 1));
+      }
       const imagePrompt = String(parsed?.image_prompt || "").trim();
       assert.ok(imagePrompt.length >= 40 && imagePrompt.length <= 1400, model + " must return a bounded image_prompt");
       for (const term of ["bicycle", "door", "red", "blue"]) assert.ok(imagePrompt.toLowerCase().includes(term), "Prompt interpreter lost the requested subject: " + term);
