@@ -7,6 +7,9 @@ on:
       - "tests/assemble-seven-panels.py"
       - ".github/workflows/ovh-sdxl-seven-panels.yml"
   workflow_dispatch:
+concurrency:
+  group: cora-ovh-seven-panels
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
