@@ -53,7 +53,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       if (body.action === "interpret_prompt") {
         interpretedInputs.push(body.prompt);
         const source = String(body.prompt || "");
-        const isSevenStage = /(?:هفت|seven|7)\\s*(?:مرحله|stages?)/i.test(source);
+        const isSevenStage = /(?:هفت|seven|7)\s*(?:مرحله|stages?)/i.test(source);
         const panels = isSevenStage ? [
           ["تخم", "A single butterfly egg attached to a green leaf, close-up natural history scene."],
           ["لارو", "A tiny butterfly larva hatching from its egg on a leaf, one clear subject."],
@@ -123,10 +123,40 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await assert.rejects(() => page.evaluate(() => window.CoraImagePromptCompiler.compile("OVERSIZE")), /دستور تصویری معتبر/);
     assert.deepEqual(interpretedInputs.slice(0, promptFidelityCases.length), promptFidelityCases,
       "the interpreter must receive the exact original user text without substitutions");
-    const sevenPanelPrompt = await page.evaluate(() => window.CoraImagePromptCompiler.compile("هفت مرحله از چرخه زندگی پروانه از تخم تا پروانه بالغ"));
-    assert.match(sevenPanelPrompt, /exactly seven separate, equal-sized chronological panels/);
-    assert.match(sevenPanelPrompt, /four panels across the top row and three across the bottom row/);
-    assert.match(sevenPanelPrompt, /No duplicated stages/);
+    const sevenPanelPlan = await page.evaluate(() => window.CoraImagePromptCompiler.compilePlan("هفت مرحله از چرخه زندگی پروانه از تخم تا پروانه بالغ"));
+    assert.equal(sevenPanelPlan.requestedCount, 7);
+    assert.equal(sevenPanelPlan.panels.length, 7);
+    assert.equal(new Set(sevenPanelPlan.panels.map(panel => panel.title)).size, 7);
+    assert.ok(sevenPanelPlan.panels.every(panel => panel.image_prompt.length >= 30));
+
+    const compositeCheck = await page.evaluate(async () => {
+      const colors = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff", "#ffffff"];
+      const blobs = await Promise.all(colors.map(color => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 16; canvas.height = 16;
+        const context = canvas.getContext("2d");
+        context.fillStyle = color; context.fillRect(0, 0, 16, 16);
+        return new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      }));
+      const panels = colors.map((_, index) => ({ title: "مرحله " + (index + 1) }));
+      const composite = await window.CoraImageEngine.composePanels(blobs, panels);
+      const bitmap = await createImageBitmap(composite.blob);
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width; canvas.height = bitmap.height;
+      const context = canvas.getContext("2d");
+      context.drawImage(bitmap, 0, 0);
+      const points = [[192,144],[576,144],[960,144],[1344,144],[384,476],[768,476],[1152,476]];
+      const samples = points.map(([x,y]) => Array.from(context.getImageData(x,y,1,1).data).slice(0,3).join(","));
+      const leftMargin = Array.from(context.getImageData(96,476,1,1).data).slice(0,3);
+      const rightMargin = Array.from(context.getImageData(1440,476,1,1).data).slice(0,3);
+      bitmap.close();
+      return { width: composite.width, height: composite.height, bytes: composite.blob.size, samples, leftMargin, rightMargin };
+    });
+    assert.equal(compositeCheck.width, 1536);
+    assert.equal(compositeCheck.height, 664);
+    assert.ok(compositeCheck.bytes > 1000);
+    assert.equal(new Set(compositeCheck.samples).size, 7, "Seven distinct panel images must occupy seven deterministic cells");
+    assert.ok(compositeCheck.leftMargin[0] < 40 && compositeCheck.rightMargin[0] < 40, "The three-panel bottom row must be centered without phantom panels");
 
     await page.locator("#imageGeneratorButton").click();
     await page.waitForSelector('form[data-form="image"]', { timeout: 15000 });
