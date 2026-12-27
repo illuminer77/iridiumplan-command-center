@@ -1,3 +1,4 @@
+// Final verification after the current Pages deployment.
 const assert = require("node:assert/strict");
 
 const base = "https://illuminer77.github.io/iridiumplan-command-center/";
