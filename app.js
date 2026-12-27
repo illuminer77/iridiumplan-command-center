@@ -1089,16 +1089,26 @@
     return { url: publicUrl, provider: "Pollinations Classic · Sana", width: outputWidth, height: outputHeight };
   }
 
-  window.CoraImageEngine = {
-    generate: generatePollinationsImage
-  };
-
-  function prepareImagePrompt(originalPrompt) {
-    // Preserve the user's prompt verbatim. Never replace, reinterpret, expand,
-    // translate, or route it through a hard-coded subject/concept dictionary.
-    return String(originalPrompt || "").trim();
+  async function prepareImagePrompt(originalPrompt) {
+    const source = String(originalPrompt || "").trim();
+    if (!source) throw new Error("توصیف تصویر خالی است.");
+    if (source.length > 1600) throw new Error("توصیف تصویر بیش از ۱۶۰۰ نویسه است؛ آن را کوتاه‌تر کن.");
+    const interpreted = await imageApi("interpret_prompt", { prompt: source });
+    const compiled = String(interpreted && interpreted.image_prompt || "").trim();
+    if (!interpreted || interpreted.ok !== true || compiled.length < 40 || compiled.length > 6000) {
+      throw new Error("مدل فهم درخواست، دستور تصویری معتبر برنگرداند؛ برای جلوگیری از تولید تصویر بی‌ربط، ساخت تصویر متوقف شد.");
+    }
+    return compiled;
   }
 
+  // Every entry point (main generator and storyboard) passes through the same
+  // semantic interpreter before any image model is called.
+  window.CoraImageEngine = {
+    generate: async function (promptText, width, height, onProgress) {
+      const interpreted = await prepareImagePrompt(promptText);
+      return generatePollinationsImage(interpreted, width, height, onProgress);
+    }
+  };
   window.CoraImagePromptCompiler = { compile: prepareImagePrompt };
 
   let imageProgressTimer = null;
@@ -1297,8 +1307,9 @@
         imageGenerationBusy = true;
         const originalPrompt = String(data.prompt || "").trim();
         if (!originalPrompt) throw new Error("توصیف تصویر را وارد کن.");
-        imageProgress("آماده‌سازی تصویر", 8, "درخواست آماده است؛ اتصال مستقیم به موتور تصویر…", 0, true);
+        imageProgress("فهم معنای درخواست", 8, "مدل زبانی سوژه، کنش، تعداد، محیط و ترکیب‌بندی را از متن استخراج می‌کند.", 0, true);
         const promptText = await prepareImagePrompt(originalPrompt);
+        imageProgress("طراحی صحنه", 22, "معنای درخواست به دستور تصویری دقیق تبدیل شد؛ اکنون تولید تصویر پایه آغاز می‌شود.", 0);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
         const passes = Math.max(0, Math.min(7, Number(data.passes) || 0));
