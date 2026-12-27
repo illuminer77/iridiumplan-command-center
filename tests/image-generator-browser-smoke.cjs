@@ -76,7 +76,6 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
         await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "UNEXPECTED_ACTION" }) });
       }
     });
-    await page.route("https://mock.r2.dev/**", route => route.fulfill({ status: 200, contentType: "image/png", body: png }));
     await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/cora-generated/**", async route => {
       const method = route.request().method();
       if (method === "OPTIONS") {
@@ -126,6 +125,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await page.locator("#closeSettings").click();
     await page.locator('button[aria-label="استودیوی ویدئو"]').click();
     await page.waitForSelector("#cvs.open", { timeout: 15000 });
+    await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
     await page.locator('[data-act="add"]').click();
     await page.locator("#sdesc").fill("A cinematic test shot.");
     await page.locator("#sprompt").fill("A cinematic test shot, realistic lighting.");
