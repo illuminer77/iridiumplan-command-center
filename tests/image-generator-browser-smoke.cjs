@@ -79,6 +79,11 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     assert.match(compiledPrompt, /exactly two distinct adult human figures/i);
     assert.match(compiledPrompt, /Adam.*Eve/s);
     assert.match(compiledPrompt, /no lotus flower/i);
+    const spokenHawaPrompt = await page.evaluate(() => window.CoraImagePromptCompiler.compile("رابطه‌ی جنسی آدم و هوا"));
+    assert.match(spokenHawaPrompt, /Adam and Eve/i);
+    assert.match(spokenHawaPrompt, /faces are prominent/i);
+    assert.match(spokenHawaPrompt, /intimate romantic union/i);
+    assert.doesNotMatch(spokenHawaPrompt, /Original request \(Persian; preserve its meaning exactly\)/i);
 
     await page.locator("#imageGeneratorButton").click();
     await page.waitForSelector('form[data-form="image"]', { timeout: 15000 });
