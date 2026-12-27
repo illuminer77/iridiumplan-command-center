@@ -73,7 +73,7 @@ Deno.serve(async(req:Request)=>{
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
    const width=Number(body.width)||512,height=Number(body.height)||512;
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
-   if(body.upscale!==true){
+   {
     const cloudflare=await generateCloudflareFlux(prompt);
     if(cloudflare.ok)return json({ok:true,provider:"Cloudflare Workers AI · FLUX.1 Schnell",image:cloudflare.image,message:cloudflare.message,usage:cloudflare.usage});
     const pollinations=await generatePollinationsClassic(prompt);
@@ -99,14 +99,7 @@ Deno.serve(async(req:Request)=>{
    return json({ok:true,id:submitted.id,kudos:0,provider:"AI Horde · Stable Diffusion img2img (free-only)",message:"مرحله بازسازی Stable Diffusion پس از تأیید هزینه صفر وارد صف شد."},202);
   }
   if(action==="upscale_submit"){
-   const imageUrl=typeof body.image_url==="string"?body.image_url.trim():"";
-   let u:URL;try{u=new URL(imageUrl);if(u.protocol!=="https:"||!(u.hostname==="qvxlodifxnxzapyzmijh.supabase.co"||(u.hostname==="r2.cloudflarestorage.com"||u.hostname.endsWith(".r2.cloudflarestorage.com")||u.hostname==="r2.dev"||u.hostname.endsWith(".r2.dev")||u.hostname==="aihorde.net"||u.hostname.endsWith(".aihorde.net"))))throw 0;}catch{return json({error:"INVALID_SOURCE_IMAGE",message:"آدرس تصویر منبع معتبر نیست."},400);}
-   const upscaler=typeof body.upscaler==="string"?body.upscaler:"RealESRGAN_x4plus";
-   const allowed=["RealESRGAN_x4plus","RealESRGAN_x2plus","NMKD_Siax","4x_AnimeSharp","4xLSDIRplus","4xNomos8kSC","4xNomosWebPhoto_RealPLKSR"];
-   if(!allowed.includes(upscaler))return json({error:"INVALID_UPSCALER"},400);
-   const response=await fetch(base+"/interrogate/async",{method:"POST",headers:{apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent},body:JSON.stringify({source_image:imageUrl,forms:[{name:upscaler}],slow_workers:true}),signal:AbortSignal.timeout(30000)});
-   const data=await response.json().catch(()=>({}));if(!response.ok||!data.id){const msg=data.message||data.errors?.[0]?.message||"AI Horde upscale request failed";return json({error:/kudos|upfront/i.test(String(msg))?"UPSCALE_KUDOS_REQUIRED":"UPSCALE_SUBMIT_FAILED",message:/kudos|upfront/i.test(String(msg))?"این ارتقای وضوح در حال حاضر برای حساب ناشناس Kudos می‌خواهد؛ تولید پایه انجام شده است.":msg,upstream_status:response.status},response.status===403?429:502);}
-   return json({ok:true,id:data.id,upscaler},202);
+   return json({error:"FREE_UPSCALE_UNAVAILABLE",message:"در حال حاضر ارتقای تصویر رایگان و قابل‌تأیید در دسترس نیست؛ هیچ درخواست پولی یا Kudos ارسال نشد. تصویر پایه محفوظ است."},429);
   }
   if(action==="upscale_status"){
    const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
