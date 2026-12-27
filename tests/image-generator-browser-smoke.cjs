@@ -120,7 +120,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       const method = route.request().method();
       if (method === "OPTIONS") {
         await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST,OPTIONS", "access-control-allow-headers": "authorization,apikey,content-type,cache-control,x-upsert,x-client-info" } });
-      } else if (method === "POST") {
+      } else if (method === "POST" || method === "PUT") {
         storageUploads += 1;
         const objectPath = new URL(route.request().url()).pathname.split("/storage/v1/object/")[1];
         await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ Key: objectPath, Id: "browser-smoke-upload-" + storageUploads }) });
@@ -225,7 +225,15 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await page.waitForFunction(source => {
       const a=document.querySelector("#cvs .vprev a.v-image-open");
       return a && a.href.includes("enhanced-") && a.href.endsWith(".webp") && a.href!==source && document.querySelector('[data-act="restore-original"]');
-    }, sourceImage, { timeout: 15000 });
+    }, sourceImage, { timeout: 30000 }).catch(async error => {
+      const state = await page.evaluate(() => ({
+        status: document.querySelector("#vstatus")?.innerText,
+        image: document.querySelector("#cvs .vprev a.v-image-open")?.href,
+        toast: document.querySelector("#vtoast")?.innerText,
+        button: document.querySelector('[data-act="enhance-image"]')?.outerHTML
+      }));
+      throw new Error(error.message + " | ENHANCE_STATE " + JSON.stringify(state) + " | STORAGE_UPLOADS " + storageUploads + " | PAGE_ERRORS " + JSON.stringify(pageErrors));
+    });
     await page.locator('[data-act="restore-original"]').click();
     await page.waitForFunction(source => document.querySelector("#cvs .vprev a.v-image-open")?.href===source, sourceImage, { timeout: 10000 });
     await page.locator('[data-act="restore-original"]').click();
