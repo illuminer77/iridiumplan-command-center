@@ -55,6 +55,10 @@ jobs:
           node --check tests/pollinations-classic-image-smoke.cjs
       - name: Check 3D face and app integration
         run: node tests/equalizer-smoke.cjs
+      - name: Install Chromium for 3D face lifecycle verification
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
       - name: Verify CORA 3D face rendering and remount lifecycle
         run: node tests/cora-facecap-smoke.cjs
       - name: Check CORA Video Studio and AI enhancement regressions
