@@ -22,7 +22,7 @@ const prompt = "یک دوچرخه قرمز کنار یک در آبی در خیا
           messages: [
             {
               role: "system",
-              content: 'Convert the user\'s image request into one concise English image-generation prompt. Preserve the exact subject, actions, objects, colors, setting and counts. Never replace the requested subject or invent unrelated content. Return only JSON: {"image_prompt": string}. Keep image_prompt between 40 and 1400 characters.'
+              content: 'You are a precise visual planning compiler. Return only JSON with image_prompt (overall English visual style and context, 40-1400 characters) and panels (array). Preserve the exact subject, actions, objects, colors, setting and counts. Do not invent unrelated content. If no exact stage count is requested, panels must be an empty array.'
             },
             { role: "user", content: prompt }
           ]
@@ -47,6 +47,7 @@ const prompt = "یک دوچرخه قرمز کنار یک در آبی در خیا
       }
       const imagePrompt = String(parsed?.image_prompt || "").trim();
       assert.ok(imagePrompt.length >= 40 && imagePrompt.length <= 1400, model + " must return a bounded image_prompt");
+      assert.ok(Array.isArray(parsed?.panels) && parsed.panels.length === 0, model + " must return an empty panels array when no exact count is requested");
       for (const term of ["bicycle", "door", "red", "blue"]) assert.ok(imagePrompt.toLowerCase().includes(term), "Prompt interpreter lost the requested subject: " + term);
       console.log("KILO_PROMPT_INTERPRETER_OK", JSON.stringify({ model, length: imagePrompt.length }));
       return;
