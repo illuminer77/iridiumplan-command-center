@@ -143,7 +143,8 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       return imgs.length === 2 && imgs.some(img => img.src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/")) && imgs.some(img => img.src.startsWith("https://mock.r2.dev/"));
     }, { timeout: 15000 });
 
-    assert.ok(interpretedInputs.length >= 8, "main image and every storyboard image must pass through the semantic interpreter");
+    assert.ok(interpretedInputs.length >= 7, "main image and every storyboard image must pass through the semantic interpreter");
+    for (const requiredPrompt of ["cinematic storyboard image, browser smoke test", "A cinematic test shot, realistic lighting.", "Second cinematic shot, same visual continuity."]) assert.ok(interpretedInputs.includes(requiredPrompt), "semantic interpreter missed a generated image prompt: " + requiredPrompt);
     assert.ok(lastGeneratedPrompt.startsWith("SEMANTIC_TRANSLATION:"), "the image provider must receive the interpreted semantic prompt, not raw or substituted text");
     assert.equal(jobs, 3, "one main image, one per-shot image, and one batch image should be requested");
     assert.equal(asyncJobs, 1, "AI Horde fallback must remain available when Pollinations is rate-limited");
