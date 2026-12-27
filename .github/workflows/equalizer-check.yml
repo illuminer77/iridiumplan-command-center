@@ -68,7 +68,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Verify CORA 3D face rendering and remount lifecycle
         run: node tests/cora-facecap-smoke.cjs
-      - name: Check CORA Video Studio and AI enhancement regressions
+      - name: Check CORA Video Studio and local image resizing regressions
         run: node tests/video-studio-smoke.cjs
       - name: Verify the deployed Image Generator on GitHub Pages
         run: node tests/live-image-generator-smoke.cjs
