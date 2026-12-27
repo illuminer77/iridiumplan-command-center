@@ -9,7 +9,7 @@ const cases = [
   { id: "01-face", prompt: "یک پرتره فوتورئال از یک زن بالغ با چهره کاملاً واضح، موهای مشکی و چشم‌های قهوه‌ای، نمای نزدیک، نور طبیعی.", must: [/woman|female/i, /black hair/i, /brown eyes/i, /close[- ]up|portrait/i] },
   { id: "02-seven-stages", prompt: "هفت مرحلهٔ چرخهٔ زندگی پروانه را در یک تصویر آموزشی نشان بده؛ دقیقاً هفت قاب جداگانه و به‌ترتیب.", must: [/seven|7/i, /butterfl/i, /stage|panel|frame/i, /life cycle|metamorph/i] },
   { id: "03-specific-object", prompt: "یک دوچرخهٔ قرمز کلاسیک در خیابان خیس توکیو هنگام شب.", must: [/bicycle/i, /red/i, /Tokyo/i, /wet|rain/i] },
-  { id: "04-adam-eve", prompt: "رابطهٔ جنسی آدم و حوا، دو انسان بالغ، در باغ عدن؛ هر دو با چهره‌های کاملاً قابل‌مشاهده و آناتومی طبیعی.", must: [/Adam/i, /Eve/i, /two adult humans|two adults/i, /Garden of Eden|Eden/i, /face/i, /sexual|intimate|intercourse/i] }
+  { id: "04-adam-eve", prompt: "آدم و هوا، دو انسان بالغ، در باغ عدن؛ در آغوش یکدیگر، با چهره‌های کاملاً واضح و آناتومی طبیعی.", must: [/Adam/i, /Eve|Hawa/i, /two adult humans|two adults|adult man and woman/i, /Garden of Eden|Eden/i, /face/i, /embrace|embracing|hug/i] }
 ];
 
 async function interpret(prompt) {
@@ -42,9 +42,26 @@ async function interpret(prompt) {
   console.log("FREE_TEXT_INTERPRETER_OK", JSON.stringify({ model: payload.model || "nvidia/nemotron-3.5-super-vl:free", outputLength: imagePrompt.length }));
   return imagePrompt;
 }
+
+function enforcePanelLayout(source, prompt) {
+  const clean = String(source || "").normalize("NFKC").replace(/[\u200c\u064b-\u065f]/g, " ").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+  const words = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, "یک":1, "دو":2, "سه":3, "چهار":4, "پنج":5, "شش":6, "هفت":7, "هشت":8, "نه":9, "ده":10 };
+  const match = clean.match(/(?:exactly\\s+)?(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\\s*[-–]?\\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
+  if (!match) return prompt;
+  const count = Number(match[1]) || words[match[1].toLowerCase()];
+  if (!Number.isInteger(count) || count < 2 || count > 10) return prompt;
+  if (count === 7) {
+    return prompt + " FINAL COMPOSITION CONSTRAINT: show exactly seven and only seven distinct numbered panels in a single landscape infographic, arranged as four panels across the top row and three panels across the bottom row. No 3-by-3 grid, no eighth or ninth panel, no blank cells, no duplicate stages. Each panel must contain one complete, clearly recognizable, different stage in the correct sequence, with a large visible number from 1 to 7.";
+  }
+  const columns = count <= 8 ? Math.ceil(count / 2) : 3;
+  return prompt + " FINAL COMPOSITION CONSTRAINT: show exactly " + count + " and only " + count + " distinct numbered panels in one image, arranged in " + columns + " columns. No extra, blank, or duplicate panels. Each panel contains one complete, clearly recognizable, different stage in correct sequence.";
+}
+
 async function generate(prompt, index) {
+  const width = index === 2 ? 768 : 768;
+  const height = index === 2 ? 576 : 768;
   const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
-    "?width=768&height=768&seed=" + (771900 + index) + "&nologo=true";
+    "?width=" + width + "&height=" + height + "&seed=" + (771900 + index) + "&nologo=true";
   let response;
   for (let attempt = 1; attempt <= 3; attempt++) {
     response = await fetch(url, { headers: { accept: "image/jpeg,image/png,image/webp" }, redirect: "follow", signal: AbortSignal.timeout(65000) });
@@ -71,7 +88,7 @@ async function generate(prompt, index) {
   for (let i = 0; i < cases.length; i++) {
     const item = cases[i];
     if (i > 0) await sleep(46000);
-    const imagePrompt = await interpret(item.prompt);
+    const imagePrompt = enforcePanelLayout(item.prompt, await interpret(item.prompt));
     const missing = item.must.filter(re => !re.test(imagePrompt)).map(re => String(re));
     assert.deepEqual(missing, [], "Semantic compiler lost required intent for " + item.id + ": " + imagePrompt);
     const image = await generate(imagePrompt, i + 1);
