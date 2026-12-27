@@ -30,6 +30,8 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+      - name: Validate the production WebGL face renderer and speech animation
+        run: node tests/cora-webgl-smoke.cjs
       - name: Load the real 3D head and validate animation, morphs and speech
         run: node tests/cora-facecap-smoke.cjs
       - name: Upload visual proof
