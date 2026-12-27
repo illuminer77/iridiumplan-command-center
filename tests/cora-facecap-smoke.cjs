@@ -48,7 +48,10 @@ const { chromium } = require("playwright");
     page.on("pageerror", error => errors.push(error.message));
     // Force the fallback CDN so this test proves recovery when jsDelivr is unreachable.
     await page.route("https://cdn.jsdelivr.net/npm/three@0.180.0/**", route => route.abort("failed"));
-    page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+    page.on("console", message => {
+      // The blocked jsDelivr requests are deliberate; the esm.sh fallback must take over.
+      if (message.type() === "error" && message.text() !== "Failed to load resource: net::ERR_FAILED") errors.push(message.text());
+    });
     await page.goto("http://127.0.0.1:" + server.address().port + "/tests/cora-facecap-harness.html");
     await page.evaluate(() => window.CoraFace.mount(document.querySelector(".portrait-stage")));
     await page.waitForFunction(() => {
