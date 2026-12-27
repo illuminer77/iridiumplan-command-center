@@ -43,7 +43,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       if (body.action === "interpret_prompt") {
         interpretedInputs.push(body.prompt);
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-          ok: true, image_prompt: "SEMANTIC_TRANSLATION: " + body.prompt
+          ok: true, image_prompt: "SEMANTIC_TRANSLATION: " + body.prompt + "; accurate visual representation, high detail, coherent scene."
         }) });
       } else if (body.action === "upscale_submit") {
         await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ ok: true, id: "browser-upscale-job", upscaler: "RealESRGAN_x4plus" }) });
@@ -91,7 +91,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     ];
     const compiledPrompts = await page.evaluate(async (prompts) =>
       Promise.all(prompts.map(prompt => window.CoraImagePromptCompiler.compile(prompt))), promptFidelityCases);
-    assert.ok(compiledPrompts.every((value, i) => value === "SEMANTIC_TRANSLATION: " + promptFidelityCases[i]),
+    assert.ok(compiledPrompts.every((value, i) => value === "SEMANTIC_TRANSLATION: " + promptFidelityCases[i] + "; accurate visual representation, high detail, coherent scene."),
       "every prompt must be semantically compiled through the server before image generation");
     assert.deepEqual(interpretedInputs.slice(0, promptFidelityCases.length), promptFidelityCases,
       "the interpreter must receive the exact original user text without substitutions");
