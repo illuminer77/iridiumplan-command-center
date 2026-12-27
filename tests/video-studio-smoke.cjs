@@ -71,8 +71,7 @@ assert.match(app,/async function prepareImagePrompt\(originalPrompt\)/);
 assert.match(app,/coreCall\("chat"/);
 assert.match(app,/Do not add people, women, faces/);
 
-assert.match(app,/cora\.image\.providerPriority/);
-assert.match(app,/prefer_horde:\s*preferHorde/);
+assert.doesNotMatch(app,/cora\.image\.providerPriority|preferHorde|prefer_horde/);
 assert.match(edge,/generatePollinationsClassic\(prompt\)/);
 assert.doesNotMatch(edge,/generateCloudflareFlux|CLOUDFLARE_API_TOKEN/);
 assert.match(edge,/FREE_UPSCALE_UNAVAILABLE/);
