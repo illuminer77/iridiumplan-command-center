@@ -946,6 +946,41 @@
     return data;
   }
 
+  async function rejectBlackImage(blob) {
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(blob);
+      if (!bitmap.width || !bitmap.height) throw new Error("تصویر ابعاد معتبر ندارد.");
+      const canvas = document.createElement("canvas");
+      canvas.width = 48;
+      canvas.height = 48;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("امکان بررسی تصویر وجود ندارد.");
+      context.drawImage(bitmap, 0, 0, 48, 48);
+      const pixels = context.getImageData(0, 0, 48, 48).data;
+      let nearlyBlack = 0;
+      let totalLuminance = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const luminance = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+        totalLuminance += luminance;
+        if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) < 9) nearlyBlack++;
+      }
+      const count = pixels.length / 4;
+      const average = totalLuminance / count;
+      if (average < 3.5 && nearlyBlack / count > 0.985) {
+        const failure = new Error("موتور تصویر یک خروجی تقریباً کاملاً سیاه برگرداند؛ این فایل ذخیره یا نمایش داده نشد.");
+        failure.code = "POLLINATIONS_BLACK_IMAGE";
+        throw failure;
+      }
+      return { width: bitmap.width, height: bitmap.height };
+    } catch (error) {
+      if (error && error.code === "POLLINATIONS_BLACK_IMAGE") throw error;
+      throw new Error("تصویر برگشتی قابل رمزگشایی یا بررسی نیست: " + (error.message || "image decode failed"));
+    } finally {
+      if (bitmap) bitmap.close();
+    }
+  }
+
   async function generatePollinationsImage(promptText, width, height, onProgress) {
     const sessionResult = await sb.auth.getSession();
     const session = sessionResult && sessionResult.data && sessionResult.data.session;
@@ -1024,7 +1059,7 @@
       failure.code = "POLLINATIONS_INVALID_IMAGE";
       throw failure;
     }
-    const contentType = jpeg ? "image/jpeg" : png ? "image/png" : "image/webp";
+    await rejectBlackImage(blob);\n    const contentType = jpeg ? "image/jpeg" : png ? "image/png" : "image/webp";
     const extension = jpeg ? "jpg" : png ? "png" : "webp";
     localStorage.setItem("cora.pollinations.last", String(Date.now()));
     const path = "generated/" + session.user.id + "/" + crypto.randomUUID() + "." + extension;
