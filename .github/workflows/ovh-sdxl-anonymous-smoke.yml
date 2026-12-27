@@ -1,13 +1,6 @@
 name: OVH anonymous free SDXL image test
 on:
-  push:
-    branches: [main]
-    paths:
-      - "tests/ovh-sdxl-anonymous-smoke.cjs"
-      - ".github/workflows/ovh-sdxl-anonymous-smoke.yml"
   workflow_dispatch:
-permissions:
-  contents: read
 
 concurrency:
   group: cora-free-image-provider-${{ github.ref }}
