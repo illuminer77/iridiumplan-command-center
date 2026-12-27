@@ -60,6 +60,7 @@ async function interpret(prompt) {
   if (count) {
     assert.equal(panels.length, count, "Interpreter must return exactly " + count + " individual stage prompts");
     assert.equal(new Set(panels.map(panel => panel.title)).size, count, "Every stage title must be unique");
+    assert.equal(new Set(panels.map(panel => panel.prompt.toLowerCase())).size, count, "Every stage prompt must be distinct");
     assert.ok(panels.every(panel => panel.title.length > 0 && panel.prompt.length >= 30 && panel.prompt.length <= 500), "Every stage must have a title and a standalone image prompt");
   } else {
     assert.equal(panels.length, 0, "Ordinary requests must not invent a panel sequence");
