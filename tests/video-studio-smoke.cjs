@@ -59,19 +59,21 @@ assert.match(app,/imageApi\("refine_submit"/);
 const edge=fs.readFileSync("supabase/functions/cora-image-generator/index.ts","utf8");
 assert.match(edge,/action==="interpret_prompt"/);
 assert.match(edge,/image_prompt/);
-assert.ok(edge.includes("https://ai-gateway.kilo.ai/api/v1/chat/completions"));
+assert.ok(edge.includes("https://api.kilo.ai/api/gateway/chat/completions"));
+assert.ok(edge.includes("nvidia/nemotron-3.5-lightning:free"));
 assert.ok(edge.includes("nvidia/nemotron-3.5-super-vl:free"));
-assert.ok(edge.includes("max_tokens:3000"));
+assert.ok(edge.includes("max_tokens:900"));
+assert.ok(edge.includes('response_format:{type:"json_object"}'));
 assert.ok(edge.includes("FINAL COMPOSITION CONSTRAINT"));
 assert.match(edge,/action==="refine_submit"/);
 assert.match(edge,/source_processing:"img2img"/);
 assert.match(edge,/const denoisingStrength=\[0,0\.22,0\.19,0\.16,0\.14,0\.12,0\.10,0\.09\]/);
 assert.match(edge,/denoising_strength:denoisingStrength/);
-assert.match(edge,/async function generatePollinationsClassic\(prompt:string,width=768,height=768\)/);
-assert.match(edge,/https:\/\/image\.pollinations\.ai\/prompt\//);
-assert.match(edge,/url\.searchParams\.set\("width",String\(outWidth\)\)/);
-assert.match(edge,/url\.searchParams\.set\("height",String\(outHeight\)\)/);
-assert.match(edge,/POLLINATIONS_UPSTREAM_UNAVAILABLE/);
+assert.doesNotMatch(edge,/async function generatePollinationsClassic/);
+assert.doesNotMatch(edge,/https:\/\/image\.pollinations\.ai\/prompt\//);
+
+
+
 assert.match(edge,/quoted!==0/);
 assert.match(edge,/slow_workers:true/);
 assert.doesNotMatch(edge,/model=flux/);
@@ -84,7 +86,7 @@ assert.doesNotMatch(app.slice(promptPreparationStart, promptPreparationEnd), /co
 assert.doesNotMatch(app.slice(promptPreparationStart, promptPreparationEnd), /fetch\(/);
 
 assert.doesNotMatch(app,/cora\.image\.providerPriority|preferHorde|prefer_horde/);
-assert.match(edge,/generatePollinationsClassic\(prompt,width,height\)/);
+assert.doesNotMatch(edge,/generatePollinationsClassic\(prompt,width,height\)/);
 assert.match(edge,/retry-after/);
 assert.match(app,/window\.CoraImageEngine/);
 assert.match(app,/async function generatePollinationsImage\(promptText, width, height, onProgress\)/);
