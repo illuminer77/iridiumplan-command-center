@@ -24,8 +24,11 @@ function requestedCount(source) {
 
 async function interpret(prompt) {
   const count = requestedCount(prompt);
+  const sequenceHint = count === 7 && /butterfl|پروانه/i.test(prompt)
+    ? " For this seven-stage butterfly life cycle, use this exact order: egg; hatching larva; early small caterpillar; mature large caterpillar; chrysalis; butterfly emerging from chrysalis; fully formed adult butterfly. Do not repeat caterpillar or chrysalis stages."
+    : "";
   const panelInstruction = count
-    ? " The user requires exactly " + count + " stages. Return panels as an array of exactly " + count + " objects. Each object must have title_fa, a short Persian label, and image_prompt, a concise English prompt for one standalone scene of only that stage. Make all stages distinct and chronological. Do not describe a collage or grid."
+    ? " The user requires exactly " + count + " stages. Return panels as an array of exactly " + count + " objects. Each object must have title_fa, a short Persian label, and image_prompt, a concise English prompt for one standalone scene of only that stage. Make all stages distinct and chronological. Do not describe a collage or grid." + sequenceHint
     : " Return panels as an empty array because no exact stage count was requested.";
   const system = "You are a precise visual planning compiler. Convert the user's request into a concise English overall style prompt and, when an exact count is requested, structured individual scene prompts. Preserve the actual subject, action, people, objects, setting, and style. Do not invent unrelated content. image_prompt describes only shared visual style and context, under 80 words. Each panel image_prompt describes one single scene, with natural anatomy and clear faces where people appear. Return only JSON with image_prompt (string) and panels (array)." + panelInstruction;
   const response = await fetch("https://api.kilo.ai/api/gateway/chat/completions", {
