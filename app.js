@@ -1265,7 +1265,8 @@
     generate: async function (promptText, width, height, onProgress) {
       const plan = await prepareImagePlan(promptText);
       return generateImagePlan(plan, width, height, onProgress);
-    }
+    },
+    composePanels: composePanelBlobs
   };
   window.CoraImagePromptCompiler = {
     compile: prepareImagePrompt,
