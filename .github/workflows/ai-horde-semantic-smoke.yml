@@ -25,6 +25,8 @@ jobs:
           };
           const q = await fetch(base + '/generate/async', { method:'POST', headers, body:JSON.stringify({...payload,dry_run:true}) });
           const quote = await q.json();
+          await fs.mkdir('horde-semantic-artifact',{recursive:true});
+          await fs.writeFile('horde-semantic-artifact/quote.json',JSON.stringify({status:q.status,quote},null,2));
           console.log('HORDE_QUOTE', JSON.stringify({status:q.status, kudos:quote.kudos, message:quote.message, errors:quote.errors}));
           if (!q.ok || !Number.isFinite(Number(quote.kudos))) throw new Error('Cannot verify exact Horde cost; no generation submitted.');
           if (Number(quote.kudos) !== 0) throw new Error('Horde quote is not zero; no generation submitted.');
