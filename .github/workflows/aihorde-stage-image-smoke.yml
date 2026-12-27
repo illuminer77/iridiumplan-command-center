@@ -1,0 +1,29 @@
+name: AI Horde seven-stage image fidelity test
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/aihorde-stage-image-smoke.cjs"
+      - ".github/workflows/aihorde-stage-image-smoke.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify zero-kudos quote and generate one real seven-panel image
+        run: node tests/aihorde-stage-image-smoke.cjs
+      - name: Upload AI Horde image for visual inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-aihorde-stage-image
+          path: aihorde-stage-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
