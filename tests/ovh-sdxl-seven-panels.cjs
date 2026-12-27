@@ -18,7 +18,7 @@ const endpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/genera
   await fs.mkdir(out, { recursive: true });
   const results = [];
   for (let i = 0; i < stages.length; i++) {
-    if (i > 0) await sleep(35000);
+    if (i > 0) await sleep(70000);
     const [label, prompt] = stages[i];
     let response, raw;
     for (let attempt = 1; attempt <= 3; attempt++) {
@@ -31,8 +31,8 @@ const endpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/genera
       raw = await response.text();
       if (response.status === 200) break;
       if (response.status === 429 && attempt < 3) {
-        const retry = Number(response.headers.get("retry-after")) || 35;
-        await sleep(Math.max(35000, Math.min(60000, retry * 1000)));
+        const retry = Number(response.headers.get("retry-after")) || 70;
+        await sleep(Math.max(70000, Math.min(90000, retry * 1000)));
         continue;
       }
       throw new Error("OVH SDXL stage " + (i + 1) + " HTTP " + response.status + ": " + raw.slice(0, 700));
