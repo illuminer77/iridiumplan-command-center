@@ -19,9 +19,9 @@ async function interpret(prompt) {
     body: JSON.stringify({
       model: "nvidia/nemotron-3.5-super-vl:free",
       temperature: 0.1,
-      max_tokens: 1500,
+      max_tokens: 3000,
       messages: [
-        { role: "system", content: "You convert a user's image request into a precise English image-generation prompt. Preserve the requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. If an exact number of stages is requested in one image, specify exactly that number of separate sequential panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt concise, 60 to 120 words. Return only one JSON object with one string field named image_prompt." },
+        { role: "system", content: "You convert a user's image request into a precise English image-generation prompt. Preserve the requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. If an exact number of stages is requested in one image, specify exactly that number of separate sequential panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 160 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt." },
         { role: "user", content: prompt }
       ]
     }),
