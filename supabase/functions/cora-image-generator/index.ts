@@ -39,7 +39,7 @@ Deno.serve(async(req:Request)=>{
    const interpreterModels=["nvidia/nemotron-3.5-super-vl:free"];
    for(const model of interpreterModels){
     try{
-     const requestBody:any={model,temperature:0.1,max_tokens:900,messages:[{role:"system",content:instruction},{role:"user",content:source}]};
+     const requestBody:any={model,temperature:0.1,max_tokens:512,messages:[{role:"system",content:instruction},{role:"user",content:source}]};
      if(model.includes("super-vl"))requestBody.response_format={type:"json_object"};
      const response=await fetch("https://api.kilo.ai/api/gateway/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(requestBody),signal:AbortSignal.timeout(20000)});
      if(!response.ok){lastUpstreamStatus=response.status;continue;}
