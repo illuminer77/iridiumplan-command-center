@@ -16,6 +16,7 @@ on:
       - "tests/image-generator-browser-smoke.cjs"
       - "tests/aihorde-anonymous-image-dry-run.cjs"
       - "tests/pollinations-classic-image-smoke.cjs"
+      - "tests/kilo-prompt-interpreter-smoke.cjs"
       - "supabase/functions/cora-image-generator/index.ts"
       - "supabase/functions/iridium-core/index.ts"
       - "supabase/functions/iridium-model-router/index.ts"
@@ -81,6 +82,8 @@ jobs:
         run: node tests/aihorde-anonymous-image-dry-run.cjs
       - name: Verify no-key Pollinations image generation
         run: node tests/pollinations-classic-image-smoke.cjs
+      - name: Verify the live free Kilo prompt interpreter
+        run: node tests/kilo-prompt-interpreter-smoke.cjs
       - name: Preserve generated FLUX sample for visual quality inspection
         uses: actions/upload-artifact@v4
         with:
