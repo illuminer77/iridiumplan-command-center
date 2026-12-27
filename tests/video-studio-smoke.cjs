@@ -67,7 +67,8 @@ assert.match(edge,/quoted!==0/);
 assert.match(edge,/slow_workers:true/);
 assert.doesNotMatch(edge,/model=flux/);
 
-assert.match(app,/async function prepareImagePrompt\(originalPrompt\)/);
+assert.match(app,/function prepareImagePrompt\(originalPrompt\)/);
+assert.doesNotMatch(app.slice(app.indexOf("function prepareImagePrompt"),app.indexOf("let imageProgressTimer")),/coreCall\("chat"/);
 assert.match(app,/coreCall\("chat"/);
 assert.match(app,/Do not add people, women, faces/);
 
