@@ -91,9 +91,9 @@ Deno.serve(async(req:Request)=>{
    }
    let imagePrompt=typeof parsed?.image_prompt==="string"?parsed.image_prompt.trim():"";
    if(imagePrompt.length<40||imagePrompt.length>6000)return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_OUTPUT",message:"مدل فهم درخواست، دستور تصویری معتبر نساخت؛ تولید متوقف شد."},502);
-   const normalized=source.normalize("NFKC").replace(/[\\u200c\\u064b-\\u065f]/g," ").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+   const normalized=source.normalize("NFKC").replace(/[\u200c\u064b-\u065f]/g," ").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
    const numberWords:any={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,"یک":1,"دو":2,"سه":3,"چهار":4,"پنج":5,"شش":6,"هفت":7,"هشت":8,"نه":9,"ده":10};
-   const countMatch=normalized.match(/(?:exactly\\s+)?(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\\s*[-–]?\\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
+   const countMatch=normalized.match(/(?:exactly\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\s*[-–]?\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
    const requestedCount=countMatch?(Number(countMatch[1])||numberWords[countMatch[1].toLowerCase()]):0;
    if(requestedCount>=2&&requestedCount<=10){
     if(requestedCount===7)imagePrompt+=" FINAL COMPOSITION CONSTRAINT: show exactly seven and only seven distinct numbered panels in a single landscape infographic, arranged as four panels across the top row and three panels across the bottom row. No 3-by-3 grid, no eighth or ninth panel, no blank cells, no duplicate stages. Each panel contains one complete, clearly recognizable, different stage in the correct sequence, with a large visible number from 1 to 7.";
