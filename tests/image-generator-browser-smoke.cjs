@@ -31,7 +31,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       }));
     });
 
-    // Two direct-provider successes, then a documented FREE_LIMIT to verify the no-credit fallback.
+    // OVH serves the main and first storyboard images; a simulated OVH outage and Pollinations FREE_LIMIT must never create a paid job.
     await page.route("https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations", async route => {
       const request = route.request();
       const corsHeaders = {
@@ -251,7 +251,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
     assert.equal(upscaleRequests, 0, "local resize must not call the unavailable AI upscaler");
     assert.equal(storageUploads, 4, "main image, main local resize, storyboard image, and storyboard local resize must be stored");
-    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", ovhRequests, pollinationsRequests, semanticInterpretations: interpretedInputs.length, successfulPollinationsImages: 2, aiHordeQuoteRefusals: aiHordeSubmissions, hordeJobsCreated: asyncJobs, storyboardCards: 2, localResize: true, storageUploads, originalComparison: true, persistence: true }));
+    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", ovhRequests, pollinationsRequests, semanticInterpretations: interpretedInputs.length, successfulOvhImages: 2, aiHordeQuoteRefusals: aiHordeSubmissions, hordeJobsCreated: asyncJobs, storyboardCards: 2, localResize: true, storageUploads, originalComparison: true, persistence: true }));
   } finally {
     await browser.close();
   }
