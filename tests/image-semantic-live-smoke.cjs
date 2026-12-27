@@ -19,7 +19,6 @@ async function interpret(prompt) {
   const models = await modelsResponse.json();
   const available = Array.isArray(models) ? models.filter(m => Number(m.count) > 0).sort((a,b) => Number(a.eta || 0) - Number(b.eta || 0)) : [];
   assert.ok(available.length, "AI Horde has no online text-generation workers");
-  const model = available[0].name;
   const instruction = [
     "You are a precise semantic compiler for an image-generation model.",
     "Convert the user's request into a detailed, unambiguous English visual prompt.",
@@ -28,21 +27,48 @@ async function interpret(prompt) {
     "For people, require clear recognizable faces and anatomically natural bodies, hands, and limbs.",
     "Add only details necessary to render the requested scene clearly.",
     "Return only one JSON object with one string field named image_prompt.",
-    "USER REQUEST (verbatim): " + JSON.stringify(prompt),
+    "USER REQUEST: " + JSON.stringify(prompt),
     "JSON:"
   ].join("\\n");
-  const payload = {
-    prompt: instruction,
-    models: [model],
-    params: { max_length: 512, max_context_length: 2048, temperature: 0.15, top_p: 0.9, n: 1 },
-    slow_workers: true,
-    allow_downgrade: true,
-    dry_run: true
-  };
-  const quoteResponse = await fetch("https://aihorde.net/api/v2/generate/text/async", { method: "POST", headers, body: JSON.stringify(payload), signal: AbortSignal.timeout(20000) });
-  const quote = await quoteResponse.json().catch(() => ({}));
-  assert.equal(quoteResponse.status, 200, "AI Horde dry-run quote HTTP " + quoteResponse.status + ": " + JSON.stringify(quote).slice(0, 500));
-  assert.equal(Number(quote.kudos), 0, "AI Horde text interpretation must be free-only; non-zero quote refused");
+  let payload = null, quote = null, model = null;
+  const quoteChecks = [];
+  for (const candidate of available.slice(0, 20)) {
+    const candidatePayload = {
+      prompt: instruction,
+      models: [candidate.name],
+      params: { max_length: 512, max_context_length: 2048, temperature: 0.15, top_p: 0.9, n: 1 },
+      slow_workers: true,
+      allow_downgrade: true,
+      dry_run: true
+    };
+    const quoteResponse = await fetch("https://aihorde.net/api/v2/generate/text/async", { method: "POST", headers, body: JSON.stringify(candidatePayload), signal: AbortSignal.timeout(20000) });
+    const candidateQuote = await quoteResponse.json().catch(() => ({}));
+    quoteChecks.push({ model: candidate.name, status: quoteResponse.status, kudos: candidateQuote.kudos });
+    if (quoteResponse.ok && Number(candidateQuote.kudos) === 0) {
+      payload = candidatePayload;
+      quote = candidateQuote;
+      model = candidate.name;
+      break;
+    }
+  }
+  if (!payload) {
+    const candidatePayload = {
+      prompt: instruction,
+      params: { max_length: 512, max_context_length: 2048, temperature: 0.15, top_p: 0.9, n: 1 },
+      slow_workers: true,
+      allow_downgrade: true,
+      dry_run: true
+    };
+    const quoteResponse = await fetch("https://aihorde.net/api/v2/generate/text/async", { method: "POST", headers, body: JSON.stringify(candidatePayload), signal: AbortSignal.timeout(20000) });
+    const candidateQuote = await quoteResponse.json().catch(() => ({}));
+    quoteChecks.push({ model: "any-online-text-worker", status: quoteResponse.status, kudos: candidateQuote.kudos });
+    if (quoteResponse.ok && Number(candidateQuote.kudos) === 0) {
+      payload = candidatePayload;
+      quote = candidateQuote;
+      model = "any-online-text-worker";
+    }
+  }
+  assert.ok(payload, "No zero-kudos AI Horde text route is available; quotes checked: " + JSON.stringify(quoteChecks));
   const submitResponse = await fetch("https://aihorde.net/api/v2/generate/text/async", {
     method: "POST", headers, body: JSON.stringify({ ...payload, dry_run: false }), signal: AbortSignal.timeout(25000)
   });
