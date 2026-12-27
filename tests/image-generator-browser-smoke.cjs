@@ -2,15 +2,15 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 
 const base = "https://illuminer77.github.io/iridiumplan-command-center/";
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz3sAAAAASUVORK5CYII=", "base64");
-const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/browser-smoke.jpg";
+const png = Buffer.from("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", "base64");
 
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 });
     const pageErrors = [];
-    let jobs = 0;
+    let pollinationsRequests = 0;
+    let aiHordeSubmissions = 0;
     let asyncJobs = 0;
     let storageUploads = 0;
     let upscaleRequests = 0;
@@ -30,8 +30,15 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       }));
     });
 
-    // Keep this browser test deterministic: force the documented free-provider fallback.
-    await page.route("https://image.pollinations.ai/**", route => route.fulfill({ status: 503, headers: { "retry-after": "1" }, body: "temporary provider limit" }));
+    // Two direct-provider successes, then a documented FREE_LIMIT to verify the no-credit fallback.
+    await page.route("https://image.pollinations.ai/**", async route => {
+      pollinationsRequests += 1;
+      if (pollinationsRequests <= 2) {
+        await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "image/png", body: png });
+      } else {
+        await route.fulfill({ status: 402, headers: { "retry-after": "1", "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ code: "FREE_LIMIT" }) });
+      }
+    });
 
     await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/functions/v1/iridium-core", async route => {
       const body = route.request().postDataJSON() || {};
@@ -55,29 +62,16 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
         upscaleRequests += 1;
         await route.fulfill({ status: 410, contentType: "application/json", body: JSON.stringify({ error: "AI_UPSCALE_DISABLED" }) });
       } else if (body.action === "submit") {
-        jobs += 1;
+        aiHordeSubmissions += 1;
         lastGeneratedPrompt = String(body.prompt || "");
-        if (jobs <= 2) {
-          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-            ok: true, provider: "Pollinations",
-            image: { url: pollinationsImageUrl, provider: "Pollinations · FLUX", width: 768, height: 432, seed: jobs },
-            message: "تصویر پایه با Pollinations ساخته شد."
-          }) });
-        } else {
-          asyncJobs += 1;
-          await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({
-            ok: true, id: "browser-job-" + asyncJobs, provider: "AI Horde", models: ["Deliberate 3.0"]
-          }) });
-        }
-      } else if (body.action === "check") {
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, done: true, finished: 1, processing: 0, waiting: 0, faulted: false }) });
-      } else if (body.action === "status") {
-        const id = String(body.id || "browser-job-1");
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({ ok: true, done: true, faulted: false, images: [{ url: "https://mock.r2.dev/" + id + ".png" }] })
-        });
+        await route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({
+          error: "FREE_QUOTE_NONZERO",
+          kudos_quote: 8,
+          message: "AI Horde هزینه ۸ اعتبار اعلام کرد؛ برای جلوگیری از مصرف اعتبار، درخواست ارسال نشد."
+        }) });
+      } else if (body.action === "check" || body.action === "status") {
+        asyncJobs += 1;
+        await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "A paid or queued AI Horde job must never be created in this smoke test." }) });
       } else {
         await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "UNEXPECTED_ACTION" }) });
       }
@@ -89,7 +83,8 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
         await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST,OPTIONS", "access-control-allow-headers": "authorization,apikey,content-type,cache-control,x-upsert,x-client-info" } });
       } else if (method === "POST") {
         storageUploads += 1;
-        await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ Key: "cora-generated/cora-video-studio/enhanced-smoke.webp", Id: "browser-smoke-enhancement" }) });
+        const objectPath = new URL(route.request().url()).pathname.split("/storage/v1/object/")[1];
+        await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ Key: objectPath, Id: "browser-smoke-upload-" + storageUploads }) });
       } else {
         await route.continue();
       }
@@ -146,15 +141,16 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     await page.locator('[data-act="restore-original"]').click();
     await page.waitForFunction(source => document.querySelector("#cvs .vprev a.v-image-open")?.href===source, sourceImage, { timeout: 10000 });
     await page.locator('[data-act="restore-original"]').click();
-    await page.waitForFunction(() => document.querySelector("#cvs .vprev a.v-image-open")?.href.includes("enhanced-smoke.png"), { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelector("#cvs .vprev a.v-image-open")?.href.includes("enhanced-") && document.querySelector("#cvs .vprev a.v-image-open")?.href.endsWith(".webp"), { timeout: 10000 });
 
     await page.locator('[data-act="add"]').click();
     await page.locator("#sdesc").fill("Second storyboard shot.");
     await page.locator("#sprompt").fill("Second cinematic shot, same visual continuity.");
     await page.locator('[data-act="generate-all"]').click();
     await page.waitForFunction(() => {
+      const cards = Array.from(document.querySelectorAll("#cvs .vshot"));
       const imgs = Array.from(document.querySelectorAll("#cvs .vshot img"));
-      return imgs.length === 2 && imgs.some(img => img.src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/")) && imgs.some(img => img.src.startsWith("https://mock.r2.dev/"));
+      return cards.length === 2 && imgs.length === 1 && document.querySelector("#vstatus")?.textContent.includes("اعتبار");
     }, { timeout: 30000 });
 
     await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
@@ -162,19 +158,21 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     await page.locator('button[aria-label="استودیوی ویدئو"]').click();
     await page.waitForSelector("#cvs.open", { timeout: 15000 });
     await page.waitForFunction(() => {
+      const cards = Array.from(document.querySelectorAll("#cvs .vshot"));
       const imgs = Array.from(document.querySelectorAll("#cvs .vshot img"));
-      return imgs.length === 2 && imgs.some(img => img.src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/")) && imgs.some(img => img.src.startsWith("https://mock.r2.dev/"));
+      return cards.length === 2 && imgs.length === 1 && imgs[0].src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/");
     }, { timeout: 15000 });
 
     assert.ok(interpretedInputs.length >= 7, "main image and every storyboard image must pass through the semantic interpreter");
     for (const requiredPrompt of ["cinematic storyboard image, browser smoke test", "A cinematic test shot, realistic lighting.", "Second cinematic shot, same visual continuity."]) assert.ok(interpretedInputs.some(input => input.startsWith(requiredPrompt)), "semantic interpreter missed a generated image prompt: " + requiredPrompt);
-    assert.ok(lastGeneratedPrompt.startsWith("SEMANTIC_TRANSLATION:"), "the image provider must receive the interpreted semantic prompt, not raw or substituted text");
-    assert.equal(jobs, 3, "one main image, one per-shot image, and one batch image should be requested");
-    assert.equal(asyncJobs, 1, "AI Horde fallback must remain available when Pollinations is rate-limited");
+    assert.ok(lastGeneratedPrompt.startsWith("SEMANTIC_TRANSLATION:"), "the AI Horde fallback must receive the interpreted semantic prompt, not raw or substituted text");
+    assert.equal(pollinationsRequests, 4, "two image successes and one FREE_LIMIT with one retry must be exercised");
+    assert.equal(aiHordeSubmissions, 1, "the rate-limited image must attempt the free-only AI Horde fallback once");
+    assert.equal(asyncJobs, 0, "a nonzero 8-Kudos quote must never create a job");
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
     assert.equal(upscaleRequests, 0, "local resize must not call the unavailable AI upscaler");
-    assert.equal(storageUploads, 1, "local resize must save one enhanced image to Supabase Storage");
-    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", jobs, semanticInterpretations: interpretedInputs.length, pollinationsImages: 2, aiHordeFallbacks: asyncJobs, storyboardImages: 2, enhancement: "local-resample", storageUploads, originalComparison: true, persistence: true }));
+    assert.equal(storageUploads, 3, "two generated images and one local resize must be stored");
+    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", pollinationsRequests, semanticInterpretations: interpretedInputs.length, successfulPollinationsImages: 2, aiHordeQuoteRefusals: aiHordeSubmissions, hordeJobsCreated: asyncJobs, storyboardCards: 2, localResize: true, storageUploads, originalComparison: true, persistence: true }));
   } finally {
     await browser.close();
   }
