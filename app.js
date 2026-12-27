@@ -913,11 +913,11 @@
       return "<article class='cora-image-result'><a class='cora-image-open' href='" + escapeText(item.url) + "' target='_blank' rel='noopener' aria-label='باز کردن تصویر در اندازه اصلی'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'></a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a href='" + escapeText(item.url) + "' target='_blank' rel='noopener'>باز کردن تصویر</a></small></article>";
     }).join("");
     return controlCard("CORA Image Generator · Free Image Engine",
-      "<p>تولید پایه از سرویس رایگان انجام می‌شود. وضوح بالاتر فقط با بزرگ‌نمایی محلی مرورگر ممکن است و جزئیات جدید هوش مصنوعی تولید نمی‌کند.</p>" +
+      "<p>موتور اصلی تصویر: Stable Diffusion XL رایگان OVHcloud، بدون کلید و با سقف دو درخواست در دقیقه؛ در اختلال، Pollinations Classic جایگزین می‌شود. وضوح بالاتر فقط بزرگ‌نمایی محلی است و جزئیات جدید AI نمی‌سازد.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      "<p class='control-note'>متن درخواست برای فهم معنا به Kilo و برای ساخت تصویر به Pollinations ارسال می‌شود؛ اطلاعات شخصی یا محرمانه وارد نکن. AI Horde فقط در صورت اعلام هزینه صفر استفاده می‌شود.</p>" +
-      controlSelect("اندازه خروجی", "size", [{value:"1k",label:"768px · خروجی اصلی رایگان"},{value:"4k",label:"تا 3072px · بزرگ‌نمایی محلی"}], false, "1k") +
+      "<p class='control-note'>متن برای فهم معنا به Kilo و تصویر به OVHcloud SDXL یا مسیر جایگزین Pollinations ارسال می‌شود؛ اطلاعات شخصی یا محرمانه وارد نکن. هیچ مسیر پولی یا اعتباری فعال نمی‌شود.</p>" +
+      controlSelect("اندازه خروجی", "size", [{value:"1k",label:"1024px · خروجی اصلی رایگان SDXL"},{value:"4k",label:"تا 3072px · بزرگ‌نمایی محلی"}], false, "1k") +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
