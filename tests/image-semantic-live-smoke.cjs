@@ -13,19 +13,20 @@ const cases = [
 ];
 
 async function interpret(prompt) {
-  const response = await fetch("https://ai-gateway.kilo.ai/api/v1/chat/completions", {
+  const response = await fetch("https://api.kilo.ai/api/gateway/chat/completions", {
     method: "POST",
     headers: { "content-type": "application/json", "accept": "application/json" },
     body: JSON.stringify({
       model: "nvidia/nemotron-3.5-super-vl:free",
       temperature: 0.1,
-      max_tokens: 3000,
+      max_tokens: 512,
+      response_format: { type: "json_object" },
       messages: [
-        { role: "system", content: "You convert a user's image request into a precise English image-generation prompt. Preserve the requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. If an exact number of stages is requested in one image, specify exactly that number of separate sequential panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 160 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt." },
+        { role: "system", content: "You are a precise image-intent compiler. Convert the user's request into a concise, detailed English image-generation prompt. Preserve the actual requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. For a requested exact number of stages, describe exactly that many distinct panels and explicitly prohibit extra panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 120 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt." },
         { role: "user", content: prompt }
       ]
     }),
-    signal: AbortSignal.timeout(60000)
+    signal: AbortSignal.timeout(30000)
   });
   const raw = await response.text();
   assert.equal(response.status, 200, "Kilo anonymous free text interpreter HTTP " + response.status + ": " + raw.slice(0, 500));
@@ -61,7 +62,7 @@ async function generate(prompt, index) {
   const width = index === 2 ? 768 : 768;
   const height = index === 2 ? 576 : 768;
   const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
-    "?width=" + width + "&height=" + height + "&seed=" + (771900 + index) + "&nologo=true";
+    "?width=" + width + "&height=" + height + "&seed=" + (771900 + index) + "";
   let response;
   for (let attempt = 1; attempt <= 3; attempt++) {
     response = await fetch(url, { headers: { accept: "image/jpeg,image/png,image/webp" }, redirect: "follow", signal: AbortSignal.timeout(65000) });
