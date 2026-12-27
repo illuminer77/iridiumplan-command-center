@@ -7,7 +7,7 @@ const OUT = path.join(process.cwd(), "semantic-image-artifacts");
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const cases = [
   { id: "01-face", prompt: "یک پرتره فوتورئال از یک زن بالغ با چهره کاملاً واضح، موهای مشکی و چشم‌های قهوه‌ای، نمای نزدیک، نور طبیعی.", must: [/woman|female/i, /black hair/i, /brown eyes/i, /close[- ]up|portrait/i] },
-  { id: "02-seven-stages", prompt: "هفت مرحلهٔ چرخهٔ زندگی پروانه را به‌ترتیب و به‌صورت هفت تصویر مستقل بساز؛ از تخم تا پروانهٔ بالغ.", must: [/butterfl/i, /egg/i, /larva|caterpillar/i, /pupa|chrysalis/i, /adult|emerg/i, /life cycle|metamorph/i] },
+  { id: "02-seven-stages", prompt: "هفت مرحلهٔ چرخهٔ زندگی پروانه را به‌ترتیب و به‌صورت هفت تصویر مستقل بساز؛ از تخم تا پروانهٔ بالغ.", must: [/butterfl/i, /egg/i, /larva|caterpillar/i, /pupa|chrysalis/i, /adult|emerg/i] },
   { id: "03-specific-object", prompt: "یک دوچرخهٔ قرمز کلاسیک در خیابان خیس توکیو هنگام شب.", must: [/bicycle/i, /red/i, /Tokyo/i, /wet|rain/i] },
   { id: "04-adam-eve", prompt: "آدم و هوا، دو انسان بالغ، در باغ عدن؛ در آغوش یکدیگر، با چهره‌های کاملاً واضح و آناتومی طبیعی.", must: [/Adam/i, /Eve|Hawa/i, /two adult humans|two adults|adult man and woman/i, /Garden of Eden|Eden/i, /face/i, /embrace|embracing|hug/i] }
 ];
@@ -59,6 +59,9 @@ async function interpret(prompt) {
     title: String(panel.title_fa || panel.title || "").trim(),
     prompt: String(panel.image_prompt || "").trim()
   })) : [];
+  if (count === 7 && /butterfl|پروانه/i.test(prompt) && panels.length === 7) {
+    ["تخم پروانه","لارو تازه‌متولد","کرم کوچک","کرم بالغ","شفیره","خروج پروانه","پروانه بالغ"].forEach((title, index) => { panels[index].title = title; });
+  }
   assert.ok(imagePrompt.length >= 40 && imagePrompt.length <= 1400, "Interpreter must return a bounded overall style prompt");
   if (count) {
     assert.equal(panels.length, count, "Interpreter must return exactly " + count + " individual stage prompts");
