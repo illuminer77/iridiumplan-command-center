@@ -37,6 +37,8 @@ const { chromium } = require("playwright");
     assert.match(appJs, /function playNativeSpeech\(/, "Device speech fallback must exist if cloud TTS fails.");
     const faceJs = fs.readFileSync(path.join(root, "cora-face.js"), "utf8");
     assert.match(faceJs, /host\.removeEventListener\("pointerdown", pointerDown\)/, "Remount must remove the old pointerdown handler before attaching it again.");
+    assert.match(faceJs, /destroy\(\);\s*errorText = message;/, "A failed face load must release partial WebGL resources so the next mount can retry.");
+    assert.match(faceJs, /else if \(!initialized\) initialize\(\)/, "A remount after a failed load must retry initialization.");
     assert.match(appJs, /speechSynthesis\.speak\(utterance\)/, "Device speech fallback must actually play audio.");
     assert.match(appJs, /SpeechRecognition \|\| window\.webkitSpeechRecognition/, "Speech input must use the browser recognition API.");
     const page = await browser.newPage({ viewport: { width: 620, height: 620 }, deviceScaleFactor: 1 });
