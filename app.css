@@ -269,3 +269,10 @@ button{cursor:pointer}
 .cora-image-progress-result{margin:12px 0;padding:12px 14px;border-radius:12px;background:rgba(80,160,110,.12);border:1px solid rgba(80,160,110,.3);font-size:13px}
 .cora-image-progress-result.is-error{background:rgba(190,120,70,.12);border-color:rgba(190,120,70,.35)}
 @media(prefers-reduced-motion:reduce){.cora-image-progress-track i{transition:none}}
+
+
+/* Restored interactive 3D Cora face renderer */
+.portrait-stage{position:relative;isolation:isolate;overflow:hidden}
+.cora-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:pan-y;outline:none}
+.portrait-voice-controls{z-index:4}
+.portrait-caption{z-index:3;pointer-events:none}
