@@ -106,7 +106,6 @@ async function generate(prompt, imageIndex, width = 768, height = 576) {
     const missing = item.must.filter(re => !re.test(plan.combined)).map(re => String(re));
     assert.deepEqual(missing, [], "Semantic compiler lost required intent for " + item.id + ": " + plan.combined);
     plans.push({ id: item.id, source_prompt: item.prompt, image_prompt: plan.imagePrompt, requested_count: plan.requestedCount, panels: plan.panels });
-    if (imageIndex > 0) await sleep(46000);
     if (plan.panels.length) {
       for (let index = 0; index < plan.panels.length; index++) {
         if (imageIndex > 0) await sleep(46000);
@@ -121,6 +120,7 @@ async function generate(prompt, imageIndex, width = 768, height = 576) {
         console.log("SEMANTIC_PANEL_IMAGE_OK", JSON.stringify({ case_id: item.id, panel: index + 1, title: panel.title, bytes: image.bytes.length }));
       }
     } else {
+      if (imageIndex > 0) await sleep(46000);
       const image = await generate(plan.imagePrompt, ++imageIndex, 768, item.id === "03-specific-object" ? 576 : 768);
       const ext = image.contentType === "image/png" ? "png" : image.contentType === "image/webp" ? "webp" : "jpg";
       const file = item.id + "." + ext;
