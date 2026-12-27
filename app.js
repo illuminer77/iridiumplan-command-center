@@ -922,7 +922,7 @@
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>فهم درخواست: Kilo Gateway با مدل‌های رایگان Nemotron 3.5 Lightning و Super VL؛ موتور تصویر: Pollinations Classic با مدل Sana، خروجی پایه 768px و محدودیت یک تصویر در هر 45 ثانیه برای هر IP. پاسخ‌های 402/429/502/503/504 با رعایت Retry-After تا دو بار تلاش مجدد می‌شوند. AI Horde فقط در صورت تأیید هزینه صفر استفاده می‌شود؛ هیچ اعتبار یا مسیر پولی مصرف نمی‌شود.</p>"
+      "<p class='control-note'>فهم درخواست: Kilo Gateway با مدل‌های رایگان Nemotron 3.5 Super VL و Nemotron 3 Ultra؛ موتور تصویر: Pollinations Classic با مدل Sana، خروجی پایه 768px و محدودیت یک تصویر در هر 45 ثانیه برای هر IP. پاسخ‌های 402/429/502/503/504 با رعایت Retry-After تا دو بار تلاش مجدد می‌شوند. AI Horde فقط در صورت تأیید هزینه صفر استفاده می‌شود؛ هیچ اعتبار یا مسیر پولی مصرف نمی‌شود.</p>"
     );
   }
 
