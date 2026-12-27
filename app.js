@@ -905,7 +905,7 @@
       "<p>حالت پیش‌فرض فقط یک تولید مستقیم است. بازسازی‌های اضافی اختیاری‌اند و زمان را زیاد می‌کنند؛ سرعت صف GPU رایگان به ظرفیت لحظه‌ای شبکه وابسته است.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      controlSelect("سرعت و وضوح", "size", [{value:"1k",label:"سریع · بدون ارتقای ×4"},{value:"4k",label:"وضوح بیشتر · ارتقای ×4"}], false, "1k") +
+      controlSelect("سرعت و وضوح", "size", [{value:"1k",label:"رایگان · خروجی پایه 768px"}], false, "1k") +
       controlSelect("بازسازی اضافی", "passes", [{value:"0",label:"بدون بازسازی · سریع‌ترین"},{value:"1",label:"۱ مرحله · بهبود بیشتر"},{value:"2",label:"۲ مرحله · جزئیات بیشتر"},{value:"4",label:"۴ مرحله · کندتر"},{value:"7",label:"۷ مرحله · بسیار کند"}], false, "0") +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
@@ -1172,7 +1172,7 @@
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
         const passes = Math.max(0, Math.min(7, Number(data.passes) || 0));
-        const requestedSize = 1024;
+        const requestedSize = 768;
         // No artificial client-side delay; provider limits are handled by failover.
         const preferHorde = localStorage.getItem("cora.image.providerPriority") === "horde";
         let result;
