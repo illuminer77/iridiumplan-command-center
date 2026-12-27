@@ -1328,33 +1328,6 @@
     throw new Error("درخواست بیش از پنج دقیقه در صف ماند.");
   }
 
-  async function imageToWebpBase64(url) {
-    const response = await fetch(url, { cache: "no-store", mode: "cors" });
-    if (!response.ok) throw new Error("دریافت تصویر برای لایه بعدی ناموفق بود.");
-    const blob = await response.blob();
-    const bitmap = await createImageBitmap(blob);
-    const scale = Math.min(1, 1536 / Math.max(bitmap.width, bitmap.height));
-    const width = Math.max(256, Math.round(bitmap.width * scale / 64) * 64);
-    const height = Math.max(256, Math.round(bitmap.height * scale / 64) * 64);
-    const canvas = document.createElement("canvas");
-    canvas.width = width; canvas.height = height;
-    const context = canvas.getContext("2d", { alpha: false });
-    if (!context) throw new Error("مرورگر نتوانست تصویر را آماده کند.");
-    context.imageSmoothingEnabled = true;
-    context.imageSmoothingQuality = "high";
-    context.drawImage(bitmap, 0, 0, width, height);
-    bitmap.close();
-    const webp = await new Promise(function (resolve, reject) {
-      canvas.toBlob(function (value) { value ? resolve(value) : reject(new Error("تبدیل تصویر به WebP ناموفق بود.")); }, "image/webp", 0.94);
-    });
-    const bytes = new Uint8Array(await webp.arrayBuffer());
-    let binary = "";
-    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
-    }
-    return { data: btoa(binary), width: width, height: height };
-  }
-
   async function upscaleImageLocally(imageUrl, onProgress) {
     const sessionResult = await sb.auth.getSession();
     const session = sessionResult && sessionResult.data && sessionResult.data.session;
