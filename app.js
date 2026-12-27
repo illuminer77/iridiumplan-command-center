@@ -916,12 +916,13 @@
       "<p>حالت پیش‌فرض فقط یک تولید مستقیم است. بازسازی‌های اضافی اختیاری‌اند و زمان را زیاد می‌کنند؛ سرعت صف GPU رایگان به ظرفیت لحظه‌ای شبکه وابسته است.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
+      "<p class='control-note'>متن درخواست برای تفسیر به مدل رایگان بیرونی ارسال می‌شود؛ اطلاعات شخصی یا محرمانه وارد نکن.</p>" +
       controlSelect("سرعت و وضوح", "size", [{value:"1k",label:"رایگان · خروجی پایه 768px"}], false, "1k") +
       controlSelect("بازسازی اضافی", "passes", [{value:"0",label:"بدون بازسازی · سریع‌ترین"},{value:"1",label:"۱ مرحله · بهبود بیشتر"},{value:"2",label:"۲ مرحله · جزئیات بیشتر"},{value:"4",label:"۴ مرحله · کندتر"},{value:"7",label:"۷ مرحله · بسیار کند"}], false, "0") +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>فهم درخواست: Kilo Auto Free، رایگان و بدون کلید. موتور تصویر: Pollinations Classic با مدل Sana؛ رایگان و مستقیم از مرورگر اجرا می‌شود. در خطای موقت 429/503، درخواست با رعایت Retry-After یک‌بار خودکار تکرار می‌شود. Stable Diffusion از AI Horde فقط در صورت تأیید هزینه صفر استفاده می‌شود؛ هیچ اعتبار یا مسیر پولی مصرف نمی‌شود.</p>"
+      "<p class='control-note'>فهم درخواست: Kilo Gateway با مدل‌های رایگان Nemotron 3.5 Lightning و Super VL؛ موتور تصویر: Pollinations Classic با مدل Sana، خروجی پایه 768px و محدودیت یک تصویر در هر 45 ثانیه برای هر IP. پاسخ‌های 402/429/502/503/504 با رعایت Retry-After تا دو بار تلاش مجدد می‌شوند. AI Horde فقط در صورت تأیید هزینه صفر استفاده می‌شود؛ هیچ اعتبار یا مسیر پولی مصرف نمی‌شود.</p>"
     );
   }
 
