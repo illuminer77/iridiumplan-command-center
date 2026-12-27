@@ -10,6 +10,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 });
     const pageErrors = [];
     let pollinationsRequests = 0;
+    let ovhRequests = 0;
     let aiHordeSubmissions = 0;
     let asyncJobs = 0;
     let storageUploads = 0;
@@ -19,7 +20,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     page.on("pageerror", error => pageErrors.push(error.message));
 
     await page.addInitScript(() => {
-      localStorage.setItem("cora.pollinations.last", "0");
+      localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0");
       localStorage.setItem("sb-qvxlodifxnxzapyzmijh-auth-token", JSON.stringify({
         currentSession: {
           access_token: "browser-smoke-owner-token",
@@ -31,13 +32,41 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     });
 
     // Two direct-provider successes, then a documented FREE_LIMIT to verify the no-credit fallback.
+    await page.route("https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations", async route => {
+      const request = route.request();
+      const corsHeaders = {
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "POST, OPTIONS",
+        "access-control-allow-headers": "content-type"
+      };
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+        return;
+      }
+      ovhRequests += 1;
+      const body = request.postDataJSON() || {};
+      assert.equal(body.model, "stable-diffusion-xl-base-v10");
+      assert.equal(body.size, "1024x1024");
+      if (ovhRequests <= 2) {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders,
+          contentType: "application/json",
+          body: JSON.stringify({ model: body.model, data: [{ b64_json: png.toString("base64") }] })
+        });
+      } else {
+        await route.fulfill({
+          status: 503,
+          headers: corsHeaders,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "temporary OVH outage" })
+        });
+      }
+    });
+
     await page.route("https://image.pollinations.ai/**", async route => {
       pollinationsRequests += 1;
-      if (pollinationsRequests <= 2) {
-        await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "image/png", body: png });
-      } else {
-        await route.fulfill({ status: 402, headers: { "retry-after": "1", "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ code: "FREE_LIMIT" }) });
-      }
+      await route.fulfill({ status: 402, headers: { "retry-after": "1", "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ code: "FREE_LIMIT" }) });
     });
 
     await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/functions/v1/iridium-core", async route => {
@@ -215,13 +244,14 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     assert.ok(interpretedInputs.length >= 7, "main image and every storyboard image must pass through the semantic interpreter");
     for (const requiredPrompt of ["cinematic storyboard image, browser smoke test", "A cinematic test shot, realistic lighting.", "Second cinematic shot, same visual continuity."]) assert.ok(interpretedInputs.some(input => input.startsWith(requiredPrompt)), "semantic interpreter missed a generated image prompt: " + requiredPrompt);
     assert.ok(lastGeneratedPrompt.startsWith("SEMANTIC_TRANSLATION:"), "the AI Horde fallback must receive the interpreted semantic prompt, not raw or substituted text");
-    assert.equal(pollinationsRequests, 4, "two image successes and one FREE_LIMIT with one retry must be exercised");
+    assert.equal(ovhRequests, 3, "OVH SDXL must serve the main and first storyboard images before the simulated outage");
+    assert.equal(pollinationsRequests, 2, "the OVH outage must fall back to Pollinations Classic and retry once");
     assert.equal(aiHordeSubmissions, 1, "the rate-limited image must attempt the free-only AI Horde fallback once");
     assert.equal(asyncJobs, 0, "a nonzero 8-Kudos quote must never create a job");
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
     assert.equal(upscaleRequests, 0, "local resize must not call the unavailable AI upscaler");
     assert.equal(storageUploads, 4, "main image, main local resize, storyboard image, and storyboard local resize must be stored");
-    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", pollinationsRequests, semanticInterpretations: interpretedInputs.length, successfulPollinationsImages: 2, aiHordeQuoteRefusals: aiHordeSubmissions, hordeJobsCreated: asyncJobs, storyboardCards: 2, localResize: true, storageUploads, originalComparison: true, persistence: true }));
+    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", ovhRequests, pollinationsRequests, semanticInterpretations: interpretedInputs.length, successfulPollinationsImages: 2, aiHordeQuoteRefusals: aiHordeSubmissions, hordeJobsCreated: asyncJobs, storyboardCards: 2, localResize: true, storageUploads, originalComparison: true, persistence: true }));
   } finally {
     await browser.close();
   }
