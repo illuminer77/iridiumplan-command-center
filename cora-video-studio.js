@@ -37,7 +37,7 @@ async function generateShotImage(index=n,fromBatch=false){
   }
   if(!imageUrl)throw Error("موتورهای رایگان تصویری برنگرداندند؛ هیچ اعتبار پولی مصرف نشد.");
   p.shots[index].image=imageUrl;n=index;saveLocal();draw();if(status())status().textContent="تصویر مرجع نما ساخته و به استوری‌بورد متصل شد.";toast("تصویر نما آماده شد");
- }catch(e){if(status())status().textContent=e.message;toast(e.message)}finally{busy=false;draw()}
+ }catch(e){if(status())status().textContent=e.message;if(fromBatch)throw e;toast(e.message)}finally{busy=false;draw()}
 }
 async function enhanceShotImage(index=n){
  syncFields();const shot=p.shots[index];if(!shot?.image)return toast("ابتدا تصویر این نما را تولید یا بارگذاری کن");if(busy||batchBusy)return toast("یک عملیات دیگر در حال اجراست");
@@ -82,7 +82,7 @@ async function enhanceShotImage(index=n){
  }catch(e){if(status())status().textContent=e.message;toast(e.message)}
  finally{if(canvas){canvas.width=0;canvas.height=0}busy=false;draw()}
 }
-async function generateAllShotImages(){syncFields();if(!p.shots.length)return toast("ابتدا استوری‌بورد بساز");if(busy||batchBusy)return toast("یک عملیات دیگر در حال اجراست");batchBusy=true;try{for(let i=0;i<p.shots.length;i++){if(p.shots[i].image)continue;n=i;draw();await generateShotImage(i,true)}toast("تولید گروهی تصاویر پایان یافت")}finally{batchBusy=false;draw()}}
+async function generateAllShotImages(){syncFields();if(!p.shots.length)return toast("ابتدا استوری‌بورد بساز");if(busy||batchBusy)return toast("یک عملیات دیگر در حال اجراست");batchBusy=true;let batchError=null;try{for(let i=0;i<p.shots.length;i++){if(p.shots[i].image)continue;n=i;draw();await generateShotImage(i,true)}toast("تولید گروهی تصاویر پایان یافت")}catch(error){batchError=error}finally{batchBusy=false;draw();if(batchError){const status=Q("#vstatus");const message="تولید گروهی در نمای "+(n+1)+" متوقف شد: "+(batchError.message||String(batchError));if(status)status.textContent=message;toast(message)}}}
 function saveFields(){syncFields()}
 function saveLocal(){try{localStorage.setItem(DB,JSON.stringify(p))}catch{toast("حافظه محلی پر شده است")}}
 function update(){syncFields();saveLocal();draw();toast("تغییرات نما ثبت شد")}
