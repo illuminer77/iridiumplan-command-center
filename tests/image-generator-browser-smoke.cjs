@@ -87,7 +87,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       persian: window.CoraImagePromptCompiler.getPanelCount("هفت مرحله"),
       english: window.CoraImagePromptCompiler.getPanelCount("exactly 7 stages")
     }));
-    assert.deepEqual(panelCounts, { persian: 7, english: 7 }, "the compiler must detect exact panel counts in Persian and English");
+    assert.deepEqual(panelCounts, { persian: 7, english: 7 }, "the compiler must detect exact panel counts in Persian and English");\n    assert.ok(compiledPrompts.every(value => value.length <= 1550), "compiled prompts must never exceed the full provider payload limit");
 
     const promptFidelityCases = [
       "آدم و حوا",
@@ -99,7 +99,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       Promise.all(prompts.map(prompt => window.CoraImagePromptCompiler.compile(prompt))), promptFidelityCases);
     assert.ok(compiledPrompts.every((value, i) => value === "SEMANTIC_TRANSLATION: " + promptFidelityCases[i] + "; accurate visual representation, high detail, coherent scene."),
       "every prompt must be semantically compiled through the server before image generation");
-    assert.deepEqual(interpretedInputs.slice(0, promptFidelityCases.length), promptFidelityCases,
+    await assert.rejects(() => page.evaluate(() => window.CoraImagePromptCompiler.compile("OVERSIZE")), /دستور تصویری معتبر/);\n    assert.deepEqual(interpretedInputs.slice(0, promptFidelityCases.length), promptFidelityCases,
       "the interpreter must receive the exact original user text without substitutions");
 
     await page.locator("#imageGeneratorButton").click();
