@@ -14,9 +14,10 @@ window.supabase={
   const storageKey="sb-qvxlodifxnxzapyzmijh-auth-token";
   let memorySession=null,refreshPromise=null;
   const listeners=new Set();
-  const read=()=>{try{const raw=localStorage.getItem(storageKey);if(raw){const parsed=JSON.parse(raw);memorySession=parsed?.currentSession||parsed||null}}catch{}return memorySession};
+  const read=()=>{try{const raw=localStorage.getItem(storageKey);if(!raw){memorySession=null;return null}const parsed=JSON.parse(raw);memorySession=parsed?.currentSession||parsed||null}catch{memorySession=null}return memorySession};
   const write=session=>{memorySession=session;try{if(session)localStorage.setItem(storageKey,JSON.stringify({currentSession:session,expiresAt:session.expires_at||null}));else localStorage.removeItem(storageKey)}catch{}};
   const emit=(event,session)=>{for(const cb of listeners){try{cb(event,session)}catch(error){console.error("Auth listener:",error)}}};
+  window.addEventListener("storage",event=>{if(event.key!==storageKey)return;const previous=memorySession;const next=read();if(next?.access_token!==previous?.access_token)emit(next?"TOKEN_REFRESHED":"SIGNED_OUT",next)});
   const request=async(path,body)=>{
    const response=await fetch(projectUrl.replace(/\/$/,"")+"/auth/v1/"+path,{method:"POST",headers:{"Content-Type":"application/json","apikey":anonKey,"Accept":"application/json"},body:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(18000)});
    const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}
@@ -26,10 +27,31 @@ window.supabase={
   const normalize=data=>({...data,expires_at:data.expires_at||Math.floor(Date.now()/1000)+(data.expires_in||3600),token_type:data.token_type||"bearer"});
   const refresh=async(session)=>{
    if(refreshPromise)return refreshPromise;
+   const refreshOnce=async()=>{
+    const latest=read();
+    if(latest&&latest.refresh_token&&latest.refresh_token!==session.refresh_token)return latest;
+    try{
+     const data=normalize(await request("token?grant_type=refresh_token",{refresh_token:session.refresh_token}));
+     write(data);emit("TOKEN_REFRESHED",data);return data;
+    }catch(error){
+     const current=read();
+     // A different tab may have rotated the token while this request was in flight.
+     if(current&&current.refresh_token&&current.refresh_token!==session.refresh_token)return current;
+     if(error.status===400||error.status===401){
+      if(current&&current.refresh_token===session.refresh_token){write(null);emit("SIGNED_OUT",null)}
+      return null;
+     }
+     if((current?.expires_at||session.expires_at||0)>Math.floor(Date.now()/1000))return current||session;
+     throw error;
+    }
+   };
    refreshPromise=(async()=>{
-    try{const data=normalize(await request("token?grant_type=refresh_token",{refresh_token:session.refresh_token}));write(data);emit("TOKEN_REFRESHED",data);return data}
-    catch(error){if(error.status===400||error.status===401){write(null);emit("SIGNED_OUT",null);return null}if((session.expires_at||0)>Math.floor(Date.now()/1000))return session;throw error}
-    finally{refreshPromise=null}
+    try{
+     if(navigator.locks&&typeof navigator.locks.request==="function"){
+      return await navigator.locks.request("iridiumplan-auth-refresh-"+storageKey,refreshOnce);
+     }
+     return await refreshOnce();
+    }finally{refreshPromise=null}
    })();
    return refreshPromise;
   };
