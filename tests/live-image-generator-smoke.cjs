@@ -15,7 +15,7 @@ async function verifyFreeImageProvider() {
       signal: AbortSignal.timeout(60000),
       redirect: "follow"
     });
-    if ((response.status === 429 || response.status === 503) && attempt < 2) {
+    if ([402, 429, 502, 503, 504].includes(response.status) && attempt < 2) {
       const raw = Number(response.headers.get("retry-after"));
       const seconds = Number.isFinite(raw) && raw > 0 ? raw : (response.status === 429 ? 45 : 10);
       await new Promise(resolve => setTimeout(resolve, Math.max(2, Math.min(45, seconds)) * 1000));
@@ -62,7 +62,12 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
       assert.ok(app.includes("window.CoraImageEngine") && app.includes("image.pollinations.ai/prompt/"), "Live app must generate directly from the browser using the free no-key image endpoint");
       assert.ok(app.includes("IMAGE_STORAGE_FAILED") && app.includes("/storage/v1/object/cora-generated/"), "Live app must store generated images in the authenticated owner bucket");
       assert.ok(!app.includes("preferHorde") && !app.includes("cora.image.providerPriority"), "Live Image Generator must issue one provider request without stale retries");
-      assert.ok(studio.includes('data-act="enhance-image"') && studio.includes("async function enhanceShotImage(index=n)") && studio.includes("upscale_submit") && studio.includes("upscale_status"), "Storyboard must expose AI ×4 enhancement");
+      assert.ok(studio.includes('data-act="enhance-image"') && studio.includes("async function enhanceShotImage(index=n)") && studio.includes('imageSmoothingQuality="high"') && studio.includes('storage.upload(storagePath,blob') && studio.includes('method:"local-resample"'), "Storyboard must expose local high-quality resize without paid AI upscaling");
+      assert.ok(!studio.includes('imageCall("upscale_submit"') && !studio.includes('imageCall("upscale_status"'), "Storyboard must not call the unavailable AI upscaler");
+      assert.ok(studio.includes("if(fromBatch)throw e") && studio.includes("let batchError=null"), "Storyboard batch generation must stop honestly on a failed free-provider fallback");
+      assert.ok(html.includes("cora-video-studio.js?v=20261228-local-resample-v1"), "Live HTML must bust the Video Studio script cache");
+      assert.ok(html.includes("app.js?v=20261228-exact-panel-layout-v10"), "Live HTML must serve the exact-panel prompt compiler version");
+      assert.ok(app.includes('imageApi("interpret_prompt"') && app.includes("Kilo Gateway") && app.includes("اطلاعات شخصی یا محرمانه وارد نکن"), "Live app must use and disclose the free semantic prompt interpreter");
       assert.ok(studio.includes("async function generateAllShotImages()") && studio.includes("batchBusy=true"), "Storyboard must support sequential batch generation");
       assert.ok(studio.includes("window.CoraImageEngine.generate"), "Storyboard must use the same direct free browser image engine");
       const provider = await verifyFreeImageProvider();
@@ -78,7 +83,7 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
       await sleep(6000);
     }
   }
-  throw new Error("Live Image Generator verification failed after 45 seconds: " + lastError);
+  throw new Error("Live Image Generator verification failed after 120 seconds: " + lastError);
 })().catch(error => {
   console.error(error);
   process.exit(1);
