@@ -987,6 +987,8 @@
     if (!session || !session.access_token || !session.user || !session.user.id) {
       throw new Error("نشست ورود برای ذخیره تصویر معتبر نیست.");
     }
+    const safePrompt = String(promptText || "").trim();
+    if (!safePrompt || safePrompt.length > 1550) throw new Error("دستور تصویری باید بین ۱ تا ۱۵۵۰ نویسه باشد؛ برای جلوگیری از حذف جزئیات، درخواست ناقص ارسال نشد.");
     const requestedWidth = Math.max(256, Number(width) || 768);
     const requestedHeight = Math.max(256, Number(height) || 768);
     const scale = Math.min(1, 768 / Math.max(requestedWidth, requestedHeight));
@@ -1000,9 +1002,7 @@
     }
     let response = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
-      const safePrompt = String(promptText || "").trim();
-    if (!safePrompt || safePrompt.length > 1550) throw new Error("دستور تصویری باید بین ۱ تا ۱۵۵۰ نویسه باشد؛ برای جلوگیری از حذف جزئیات، درخواست ناقص ارسال نشد.");
-    const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(safePrompt));
+      const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(safePrompt));
       url.searchParams.set("width", String(outputWidth));
       url.searchParams.set("height", String(outputHeight));
       url.searchParams.set("seed", String(Math.floor(Math.random() * 1000000000)));
