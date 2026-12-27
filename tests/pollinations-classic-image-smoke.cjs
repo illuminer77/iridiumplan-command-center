@@ -4,13 +4,13 @@ const fs = require("node:fs/promises");
 (async () => {
   const nonce = Date.now() + "-" + Math.random().toString(36).slice(2);
   const prompt = "cinematic storyboard frame, futuristic city street at dawn, realistic atmospheric lighting, wide composition, no text, unique generation " + nonce;
-  const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=768&height=432&seed=771984&nologo=true";
+  const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=768&height=432&seed=771984";
   let response;
   for (let attempt = 0; attempt < 3; attempt++) {
     response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(30000) });
     if (response.ok || ![429, 502, 503, 504].includes(response.status) || attempt === 2) break;
     const retryAfter = Number(response.headers.get("retry-after") || 0);
-    await new Promise(resolve => setTimeout(resolve, Math.min(8000, retryAfter > 0 ? retryAfter * 1000 : 2000 * (attempt + 1))));
+    await new Promise(resolve => setTimeout(resolve, Math.max(45000, Math.min(90000, retryAfter > 0 ? retryAfter * 1000 : 45000))));
   }
   if (response.status === 402) {
     const refusal = await response.json().catch(() => ({}));
