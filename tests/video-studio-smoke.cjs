@@ -43,6 +43,8 @@ assert.match(js,/data-act="enhance-image"/);
 assert.match(js,/imageSmoothingQuality="high"/);
 assert.match(js,/storage\.upload\(storagePath,blob/);
 assert.match(js,/method:"local-resample"/);
+assert.match(app,/FINAL COMPOSITION CONSTRAINT/);
+assert.match(app,/four panels across the top row and three across the bottom row/);
 assert.match(js,/if\(fromBatch\)throw e/);
 assert.match(js,/let batchError=null/);
 assert.match(js,/batchError\.message/);
