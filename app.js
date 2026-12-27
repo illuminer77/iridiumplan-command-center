@@ -1117,6 +1117,112 @@
     return { url: publicUrl, provider: "Pollinations Classic · Sana", width: outputWidth, height: outputHeight };
   }
 
+  async function uploadGeneratedImageBlob(blob, onProgress) {
+    const sessionResult = await sb.auth.getSession();
+    const session = sessionResult && sessionResult.data && sessionResult.data.session;
+    if (!session || !session.access_token || !session.user || !session.user.id) throw new Error("نشست ورود برای ذخیره تصویر معتبر نیست.");
+    const id = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
+    const path = "generated/" + session.user.id + "/composite-" + id + ".webp";
+    const storageUrl = SUPABASE_URL + "/storage/v1/object/cora-generated/" + path.split("/").map(encodeURIComponent).join("/");
+    if (onProgress) onProgress("هفت تصویر مستقل آماده شد؛ در حال ترکیب و ذخیره خروجی نهایی…");
+    const upload = await fetch(storageUrl, {
+      method: "POST",
+      headers: { "apikey": KEY, "Authorization": "Bearer " + session.access_token, "Content-Type": "image/webp" },
+      body: blob,
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000)
+    });
+    if (!upload.ok) {
+      const detail = await upload.text().catch(function () { return ""; });
+      const failure = new Error("ترکیب تصویر ساخته شد، اما ذخیره‌سازی آن ناموفق بود (HTTP " + upload.status + "). " + detail.slice(0, 180));
+      failure.code = "IMAGE_STORAGE_FAILED";
+      throw failure;
+    }
+    return SUPABASE_URL + "/storage/v1/object/public/cora-generated/" + path.split("/").map(encodeURIComponent).join("/");
+  }
+
+  async function imageBitmapFromBlob(blob) {
+    if (typeof createImageBitmap === "function") return await createImageBitmap(blob);
+    const objectUrl = URL.createObjectURL(blob);
+    return await new Promise(function (resolve, reject) {
+      const image = new Image();
+      image.onload = function () { URL.revokeObjectURL(objectUrl); resolve(image); };
+      image.onerror = function () { URL.revokeObjectURL(objectUrl); reject(new Error("یکی از تصاویر مرحله‌ای قابل رمزگشایی نبود.")); };
+      image.src = objectUrl;
+    });
+  }
+
+  async function composePanelBlobs(blobs, panels) {
+    const count = panels.length;
+    const columns = count === 7 ? 4 : count === 9 ? 3 : count <= 4 ? count : Math.ceil(count / 2);
+    const rows = Math.ceil(count / columns);
+    const cellWidth = 384, imageHeight = 288, labelHeight = 44, cellHeight = imageHeight + labelHeight;
+    const canvas = document.createElement("canvas");
+    canvas.width = columns * cellWidth;
+    canvas.height = rows * cellHeight;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("مرورگر امکان ترکیب تصویرهای مرحله‌ای را فراهم نکرد.");
+    context.fillStyle = "#11151d";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+    for (let index = 0; index < count; index++) {
+      const row = Math.floor(index / columns);
+      const column = index % columns;
+      const rowCount = Math.min(columns, count - row * columns);
+      const offset = Math.floor((columns - rowCount) * cellWidth / 2);
+      const x = offset + column * cellWidth;
+      const y = row * cellHeight;
+      const bitmap = await imageBitmapFromBlob(blobs[index]);
+      context.drawImage(bitmap, x, y, cellWidth, imageHeight);
+      if (bitmap && typeof bitmap.close === "function") bitmap.close();
+      context.fillStyle = "#171c26";
+      context.fillRect(x, y + imageHeight, cellWidth, labelHeight);
+      context.fillStyle = "#f5f6f8";
+      context.font = "bold 20px sans-serif";
+      context.direction = "ltr";
+      context.textAlign = "left";
+      context.fillText(String(index + 1), x + 14, y + imageHeight + 29);
+      context.direction = "rtl";
+      context.textAlign = "right";
+      context.fillText(String(panels[index].title || "مرحله " + (index + 1)), x + cellWidth - 14, y + imageHeight + 29, cellWidth - 58);
+    }
+    const blob = await new Promise(function (resolve) { canvas.toBlob(resolve, "image/webp", 0.92); });
+    if (!blob || blob.size < 100) throw new Error("ساخت تصویر ترکیبی مرحله‌ها ناموفق بود.");
+    return { blob, width: canvas.width, height: canvas.height };
+  }
+
+  async function generatePanelComposite(plan, onProgress) {
+    const count = plan.panels.length;
+    if (count < 2 || count > 10 || count !== plan.requestedCount) throw new Error("تعداد مرحله‌های دریافتی با درخواست اصلی برابر نیست.");
+    const blobs = [];
+    try {
+      for (let index = 0; index < count; index++) {
+        const panel = plan.panels[index];
+        const prompt = plan.imagePrompt + ". Single standalone image for stage " + (index + 1) + " of " + count + ": " + panel.image_prompt +
+          ". Show only this one stage. No collage, grid, multiple frames, text, numbers, border, or other stages. Keep a consistent visual style.";
+        const detail = "در حال تولید تصویر مستقل مرحله " + (index + 1) + " از " + count + " · " + panel.title + "؛ محدودیت رایگان سرویس ممکن است حدود ۴۶ ثانیه بین تصاویر فاصله ایجاد کند.";
+        if (onProgress) onProgress(detail);
+        if (typeof imageProgress === "function") imageProgress("ساخت تصویر چندمرحله‌ای", 24 + Math.round(index / count * 62), detail, (count - index) * 46);
+        const generated = await generatePollinationsImage(prompt, 768, 576, onProgress, { returnBlob: true });
+        blobs.push(generated.blob);
+      }
+      const composite = await composePanelBlobs(blobs, plan.panels);
+      const url = await uploadGeneratedImageBlob(composite.blob, onProgress);
+      return { url, provider: "Pollinations Classic · Sana · local " + count + "-panel composite", width: composite.width, height: composite.height, panels: count };
+    } catch (error) {
+      if (error && error.code !== "IMAGE_STORAGE_FAILED") error.code = "PANEL_SEQUENCE_FAILED";
+      throw error;
+    } finally {
+      blobs.length = 0;
+    }
+  }
+
+  async function generateImagePlan(plan, width, height, onProgress) {
+    if (plan && Array.isArray(plan.panels) && plan.panels.length) return generatePanelComposite(plan, onProgress);
+    return generatePollinationsImage(plan.imagePrompt, width, height, onProgress);
+  }
+
   function getRequestedPanelCount(sourceText) {
     const normalized = String(sourceText || "").normalize("NFKC")
       .replace(/[\u200c\u064b-\u065f]/g, " ")
