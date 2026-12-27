@@ -1134,17 +1134,6 @@
     if (!interpreted || interpreted.ok !== true || compiled.length < 40 || compiled.length > 1550) {
       throw new Error("مدل فهم درخواست، دستور تصویری معتبر برنگرداند؛ برای جلوگیری از تولید تصویر بی‌ربط، ساخت تصویر متوقف شد.");
     }
-    const panelCount = getRequestedPanelCount(source);
-    if (panelCount >= 2) {
-      const columns = panelCount === 7 ? 4 : panelCount === 9 ? 3 : panelCount <= 4 ? panelCount : Math.ceil(panelCount / 2);
-      const rows = Math.ceil(panelCount / columns);
-      const layout = panelCount === 7
-        ? "FINAL COMPOSITION CONSTRAINT: exactly seven separate, equal-sized chronological panels; four panels across the top row and three across the bottom row; read left to right, then top to bottom."
-        : "FINAL COMPOSITION CONSTRAINT: exactly " + panelCount + " separate, equal-sized chronological panels arranged in " + rows + " rows and " + columns + " columns; read left to right, then top to bottom.";
-      const noExtras = " No extra panels, no duplicated stages, and no unrelated subjects.";
-      const suffix = " " + layout + noExtras;
-      return compiled.slice(0, Math.max(40, 1550 - suffix.length)) + suffix;
-    }
     return compiled;
   }
 
