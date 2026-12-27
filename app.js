@@ -1235,7 +1235,7 @@
     const count = panels.length;
     const columns = count === 7 ? 4 : count === 9 ? 3 : count <= 4 ? count : Math.ceil(count / 2);
     const rows = Math.ceil(count / columns);
-    const cellWidth = 384, imageHeight = 288, labelHeight = 44, cellHeight = imageHeight + labelHeight;
+    const cellWidth = 384, imageHeight = 384, labelHeight = 44, cellHeight = imageHeight + labelHeight;
     const canvas = document.createElement("canvas");
     canvas.width = columns * cellWidth;
     canvas.height = rows * cellHeight;
@@ -1275,6 +1275,7 @@
     const count = plan.panels.length;
     if (count < 2 || count > 10 || count !== plan.requestedCount) throw new Error("تعداد مرحله‌های دریافتی با درخواست اصلی برابر نیست.");
     const blobs = [];
+    const providerCounts = {};
     try {
       for (let index = 0; index < count; index++) {
         const panel = plan.panels[index];
@@ -1283,12 +1284,14 @@
         const detail = "در حال تولید تصویر مستقل مرحله " + (index + 1) + " از " + count + " · " + panel.title + "؛ محدودیت رایگان سرویس ممکن است حدود ۴۶ ثانیه بین تصاویر فاصله ایجاد کند.";
         if (onProgress) onProgress(detail);
         if (typeof imageProgress === "function") imageProgress("ساخت تصویر چندمرحله‌ای", 24 + Math.round(index / count * 62), detail, (count - index) * 46);
-        const generated = await generatePollinationsImage(prompt, 768, 576, onProgress, { returnBlob: true });
+        const generated = await generateFreeImage(prompt, 1024, 1024, onProgress, { returnBlob: true });
         blobs.push(generated.blob);
+        providerCounts[generated.provider] = (providerCounts[generated.provider] || 0) + 1;
       }
       const composite = await composePanelBlobs(blobs, plan.panels);
       const url = await uploadGeneratedImageBlob(composite.blob, onProgress);
-      return { url, provider: "Pollinations Classic · Sana · local " + count + "-panel composite", width: composite.width, height: composite.height, panels: count };
+      const providerLabel = Object.entries(providerCounts).map(([name, used]) => name + " ×" + used).join(" + ");
+      return { url, provider: providerLabel + " · local " + count + "-panel composite", width: composite.width, height: composite.height, panels: count };
     } catch (error) {
       if (error && error.code !== "IMAGE_STORAGE_FAILED") error.code = "PANEL_SEQUENCE_FAILED";
       throw error;
@@ -1299,7 +1302,7 @@
 
   async function generateImagePlan(plan, width, height, onProgress) {
     if (plan && Array.isArray(plan.panels) && plan.panels.length) return generatePanelComposite(plan, onProgress);
-    return generatePollinationsImage(plan.imagePrompt, width, height, onProgress);
+    return generateFreeImage(plan.imagePrompt, width, height, onProgress);
   }
 
   function getRequestedPanelCount(sourceText) {
