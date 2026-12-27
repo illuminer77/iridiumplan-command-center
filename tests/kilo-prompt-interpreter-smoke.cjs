@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 
 const endpoint = "https://api.kilo.ai/api/gateway/chat/completions";
 const models = [
+  "upstage/solar-mini-4-5-free",
   "nvidia/nemotron-3.5-lightning:free",
   "nvidia/nemotron-3.5-super-vl:free"
 ];
