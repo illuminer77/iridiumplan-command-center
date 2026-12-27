@@ -9,7 +9,7 @@ async function verifyFreeImageProvider() {
   for (let attempt = 1; attempt <= 2; attempt++) {
     const prompt = "CORA live integration test, a single blue glass bird on a clean white background";
     const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
-      "?width=768&height=768&seed=" + (638300 + attempt) + "&nologo=true";
+      "?width=768&height=768&seed=" + (638300 + attempt) + "";
     response = await fetch(url, {
       headers: { Accept: "image/jpeg,image/png,image/webp" },
       signal: AbortSignal.timeout(60000),
