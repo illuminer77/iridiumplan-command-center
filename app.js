@@ -1470,23 +1470,22 @@
         const originalPrompt = String(data.prompt || "").trim();
         if (!originalPrompt) throw new Error("توصیف تصویر را وارد کن.");
         imageProgress("فهم معنای درخواست", 8, "مدل زبانی سوژه، کنش، تعداد، محیط و ترکیب‌بندی را از متن استخراج می‌کند.", 0, true);
-        const promptText = await prepareImagePrompt(originalPrompt);
-        imageProgress("طراحی صحنه", 22, "معنای درخواست به دستور تصویری دقیق تبدیل شد؛ اکنون تولید تصویر پایه آغاز می‌شود.", 0);
+        const plan = await prepareImagePlan(originalPrompt);
+        const promptText = plan.imagePrompt;
+        imageProgress("طراحی صحنه", 22, plan.panels.length ? "طرح دقیق " + plan.panels.length + " مرحله تأیید شد؛ هر مرحله جداگانه ساخته و سپس ترکیب می‌شود." : "معنای درخواست به دستور تصویری دقیق تبدیل شد؛ اکنون تولید تصویر پایه آغاز می‌شود.", plan.panels.length ? plan.panels.length * 46 : 0);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
         const passes = Math.max(0, Math.min(7, Number(data.passes) || 0));
         const requestedWidth = 768;
         const requestedHeight = getRequestedPanelCount(originalPrompt) >= 5 ? 576 : 768;
-        // Generate directly from the user's browser IP; the free Classic endpoint rate-limits by IP.
         let result;
         try {
-          const generated = await generatePollinationsImage(promptText, requestedWidth, requestedHeight, function (detail) {
-            imageProgress("تولید تصویر رایگان", 48, detail, 0);
+          const generated = await generateImagePlan(plan, requestedWidth, requestedHeight, function (detail) {
+            imageProgress(plan.panels.length ? "ساخت مرحله‌های تصویر" : "تولید تصویر رایگان", 48, detail, 0);
           });
           result = { image: { url: generated.url, provider: generated.provider } };
         } catch (directError) {
-          if (directError && directError.code === "IMAGE_STORAGE_FAILED") throw directError;
-          // The server may still have free AI Horde capacity; it refuses every non-zero quote.
+          if (directError && (directError.code === "IMAGE_STORAGE_FAILED" || directError.code === "PANEL_SEQUENCE_FAILED" || plan.panels.length)) throw directError;
           result = await imageApi("submit", { prompt: promptText, width: requestedWidth, height: requestedHeight, upscale: upscale });
         }
         if (result.image && result.image.url) {
