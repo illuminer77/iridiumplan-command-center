@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 (async () => {
   const nonce = Date.now() + "-" + Math.random().toString(36).slice(2);
   const prompt = "cinematic storyboard frame, futuristic city street at dawn, realistic atmospheric lighting, wide composition, no text, unique generation " + nonce;
-  const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?model=flux&width=768&height=432&seed=771984&enhance=true&nologo=true";
+  const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) + "?width=768&height=432&seed=771984&nologo=true";
   let response;
   for (let attempt = 0; attempt < 3; attempt++) {
     response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(30000) });
@@ -12,12 +12,12 @@ const fs = require("node:fs/promises");
     const retryAfter = Number(response.headers.get("retry-after") || 0);
     await new Promise(resolve => setTimeout(resolve, Math.min(8000, retryAfter > 0 ? retryAfter * 1000 : 2000 * (attempt + 1))));
   }
-  assert.equal(response.status, 200, "Pollinations FLUX endpoint must return HTTP 200 after bounded retries");
+  assert.equal(response.status, 200, "Pollinations Classic no-key endpoint used by CORA must return HTTP 200 after bounded retries");
   assert.match(response.headers.get("content-type") || "", /^image\//i, "Pollinations must return image bytes");
   const bytes = Buffer.from(await response.arrayBuffer());
   assert.ok(bytes.length > 10000, "Pollinations image must contain a real image payload");
-  await fs.writeFile("pollinations-flux-smoke.jpg", bytes);
-  console.log("POLLINATIONS_FLUX_IMAGE_OK", JSON.stringify({
+  await fs.writeFile("pollinations-classic-smoke.jpg", bytes);
+  console.log("POLLINATIONS_CLASSIC_IMAGE_OK", JSON.stringify({
     bytes: bytes.length,
     content_type: response.headers.get("content-type"),
     final_host: new URL(response.url).host,
