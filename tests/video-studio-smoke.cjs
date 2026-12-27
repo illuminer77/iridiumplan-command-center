@@ -55,6 +55,7 @@ assert.match(edge, /requestBody\.response_format=\{type:"json_object"\}/);
 assert.match(edge, /requestedCount>=2&&requestedCount<=10/);
 assert.match(edge, /rawPanels\.length!==requestedCount/);
 assert.match(edge, /seenPrompts/);
+assert.match(edge, /butterflyTitles/);
 assert.match(edge, /title_fa/);
 assert.match(edge, /panels\.push\(\{title,image_prompt:panelPrompt\}\)/);
 assert.match(edge, /requested_count:requestedCount/);
