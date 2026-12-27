@@ -1356,63 +1356,86 @@
     return { data: btoa(binary), width: width, height: height };
   }
 
-  async function runImagePipeline(baseUrl, promptText, upscale, passes, originalPrompt) {
-    const status = $("coraImageStatus");
-    let currentUrl = baseUrl;
-    let completed = 0;
-    const modelsUsed = [];
-    const candidateModels = new Set();
-    const total = Math.max(0, Math.min(7, Number(passes) || 0));
-    for (let stage = 1; stage <= total; stage++) {
-      try {
-        imageProgress("بازسازی تصویر · مرحله " + stage + " از " + total, 20 + ((stage - 1) / total) * 68, "ارسال تصویر قبلی و پرامپت اصلی به مدل بازسازی", 0);
-        const source = await imageToWebpBase64(currentUrl);
-        const job = await imageApi("refine_submit", {
-          source_image: source.data,
-          prompt: promptText,
-          width: source.width,
-          height: source.height,
-          stage: stage
-        });
-        if (Array.isArray(job.models)) job.models.forEach(function (name) { if (name) candidateModels.add(String(name)); });
-        const result = await waitForImageJob(job.id, 20 + ((stage - 1) / total) * 68, 68 / total, "بازسازی · مرحله " + stage + " از " + total);
-        currentUrl = result.url;
-        completed++;
-        if (result.model) modelsUsed.push(result.model);
-      } catch (error) {
-        finishImageProgress("بازسازی در مرحله " + stage + " متوقف شد؛ بهترین نسخه حفظ شد. " + error.message, true);
-        break;
-      }
+  async function upscaleImageLocally(imageUrl, onProgress) {
+    const sessionResult = await sb.auth.getSession();
+    const session = sessionResult && sessionResult.data && sessionResult.data.session;
+    if (!session || !session.access_token || !session.user || !session.user.id) throw new Error("نشست ورود برای ذخیره نسخه بزرگ‌نمایی‌شده معتبر نیست.");
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.decoding = "async";
+    image.src = imageUrl;
+    if (typeof image.decode === "function") await image.decode();
+    else await new Promise(function (resolve, reject) {
+      image.onload = resolve;
+      image.onerror = function () { reject(new Error("تصویر اصلی برای بزرگ‌نمایی محلی بارگذاری نشد.")); };
+    });
+    const sourceWidth = image.naturalWidth || image.width;
+    const sourceHeight = image.naturalHeight || image.height;
+    if (!sourceWidth || !sourceHeight) throw new Error("ابعاد تصویر اصلی معتبر نیست.");
+    const scale = Math.min(4, 3072 / Math.max(sourceWidth, sourceHeight), Math.sqrt(7000000 / (sourceWidth * sourceHeight)));
+    if (scale <= 1.01) return { url: imageUrl, width: sourceWidth, height: sourceHeight, scale: 1, skipped: true };
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("مرورگر امکان بزرگ‌نمایی محلی تصویر را فراهم نکرد.");
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, 0, 0, width, height);
+    const blob = await new Promise(function (resolve) { canvas.toBlob(resolve, "image/webp", 0.92); });
+    if (!blob || blob.size < 100) throw new Error("ساخت نسخه بزرگ‌نمایی‌شده ناموفق بود.");
+    const id = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
+    const path = "generated/" + session.user.id + "/local-upscale-" + id + ".webp";
+    const storageUrl = SUPABASE_URL + "/storage/v1/object/cora-generated/" + path.split("/").map(encodeURIComponent).join("/");
+    if (onProgress) onProgress("ذخیره نسخه بزرگ‌نمایی‌شده محلی…");
+    const upload = await fetch(storageUrl, {
+      method: "POST",
+      headers: { "apikey": KEY, "Authorization": "Bearer " + session.access_token, "Content-Type": "image/webp" },
+      body: blob,
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000)
+    });
+    if (!upload.ok) {
+      const detail = await upload.text().catch(function () { return ""; });
+      throw new Error("ذخیره نسخه محلی ناموفق بود (HTTP " + upload.status + "). " + detail.slice(0, 160));
     }
-    let finalUrl = currentUrl;
-    let finalUpscaled = false;
+    return {
+      url: SUPABASE_URL + "/storage/v1/object/public/cora-generated/" + path.split("/").map(encodeURIComponent).join("/"),
+      width, height, scale, skipped: false
+    };
+  }
+
+  async function runImagePipeline(baseUrl, promptText, upscale, originalPrompt) {
+    let finalUrl = baseUrl;
+    let localUpscale = null;
+    let upscaleNotice = "";
     if (upscale) {
       try {
-        imageProgress("افزایش وضوح نهایی ×4", 92, "ارسال تصویر نهایی به موتور ارتقای وضوح", 0);
-        const up = await imageApi("upscale_submit", { image_url: currentUrl, upscaler: "4xNomos8kSC" });
-        const upStarted = Date.now();
-        while (Date.now() - upStarted < 300000) {
-          await new Promise(function (resolve) { setTimeout(resolve, 2500); });
-          const state = await imageApi("upscale_status", { id: up.id });
-          if (state.done && state.url) { finalUrl = state.url; finalUpscaled = true; break; }
-          if (state.faulted) break;
-          imageProgress("افزایش وضوح نهایی ×4", 94, "در انتظار پردازشگر ارتقای تصویر", 0);
-        }
+        imageProgress("بزرگ‌نمایی محلی", 88, "افزایش اندازه با درون‌یابی باکیفیت مرورگر؛ بدون مصرف اعتبار یا سرویس AI.", 0);
+        localUpscale = await upscaleImageLocally(baseUrl, function (detail) {
+          imageProgress("بزرگ‌نمایی محلی", 94, detail, 0);
+        });
+        finalUrl = localUpscale.url;
+        if (localUpscale.skipped) upscaleNotice = " تصویر از قبل به‌اندازه کافی بزرگ بود؛ نسخه اصلی حفظ شد.";
       } catch (error) {
-        if (status) status.textContent = "ارتقای ×4 در دسترس نبود؛ نسخهٔ بازسازی‌شده حفظ شد. " + error.message;
+        upscaleNotice = " بزرگ‌نمایی محلی انجام نشد؛ تصویر اصلی حفظ شد. " + (error.message || "");
       }
     }
     const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
     const added = [{
       url: finalUrl,
+      original_url: baseUrl,
       prompt: originalPrompt || promptText,
-      resolution: (finalUpscaled ? "Nomos 8K ×4" : (total ? "بازسازی چندمرحله‌ای" : "تولید مستقیم")) + " · " + completed + "/" + total + " layers",
-      provider: "Pollinations Classic · Sana / AI Horde free-only",
-      models: modelsUsed,
+      resolution: localUpscale && !localUpscale.skipped ? localUpscale.width + "×" + localUpscale.height + " · local resize ×" + localUpscale.scale.toFixed(2) : "خروجی اصلی Pollinations · حداکثر 768px",
+      provider: localUpscale && !localUpscale.skipped ? "Pollinations Classic · Sana + local resample" : "Pollinations Classic · Sana",
       created_at: new Date().toISOString()
     }];
     localStorage.setItem("cora.image.history", JSON.stringify(added.concat(history).slice(0, 20)));
-    controlNotice = "خروجی آماده شد · " + (total ? completed + " مرحله از " + total + " مرحلهٔ بازسازی" : "تولید مستقیم") + (completed < total ? "؛ بهترین نسخهٔ موجود حفظ شد." : "") + (candidateModels.size ? " مدل‌های فعال در صف انتخاب: " + Array.from(candidateModels).slice(0, 10).join("، ") : "");
+    controlNotice = (localUpscale && !localUpscale.skipped
+      ? "تصویر آماده شد؛ بزرگ‌نمایی محلی تا " + localUpscale.width + "×" + localUpscale.height + " انجام شد. این روش جزئیات جدید AI تولید نمی‌کند."
+      : "تصویر آماده شد؛ خروجی اصلی رایگان حفظ شد.") + upscaleNotice;
     renderControl();
     finishImageProgress(controlNotice, false);
   }
