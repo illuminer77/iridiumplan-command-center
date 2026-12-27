@@ -1,0 +1,30 @@
+name: Live CORA semantic image verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app.js"
+      - "tests/image-semantic-live-smoke.cjs"
+      - ".github/workflows/live-image-generator-smoke.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  semantic-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify Persian semantic interpretation and generate real sample images
+        run: node tests/image-semantic-live-smoke.cjs
+      - name: Upload real generated images for visual inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-semantic-image-samples
+          path: semantic-image-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
