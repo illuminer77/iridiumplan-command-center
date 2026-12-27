@@ -13,33 +13,33 @@ const cases = [
 ];
 
 async function interpret(prompt) {
-  const response = await fetch("https://ai-gateway.kilo.ai/api/v1/chat/completions", {
+  const response = await fetch("https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", {
     method: "POST",
-    headers: { "content-type": "application/json", "accept": "application/json", "x-kilocode-version": "Iridiumplan-CORA/1.1" },
+    headers: { "content-type": "application/json", "accept": "application/json" },
     body: JSON.stringify({
-      model: "kilo-auto/free",
+      model: "Qwen3.5-397B-A17B",
       temperature: 0.1,
       max_tokens: 450,
       messages: [
-        { role: "system", content: "You convert a user's image request into a precise English image-generation prompt. Preserve the requested subject, action, people, count, objects, setting, and style. Do not replace the subject or invent unrelated elements. If an exact number of stages is requested in one image, specify exactly that number of separate sequential panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep the image_prompt concise, 60 to 120 words, and include every essential requested detail. Return only one JSON object with one string field named image_prompt." },
+        { role: "system", content: "You convert a user's image request into a precise English image-generation prompt. Preserve the requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. If an exact number of stages is requested in one image, specify exactly that number of separate sequential panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt concise, 60 to 120 words. Return only one JSON object with one string field named image_prompt." },
         { role: "user", content: prompt }
       ]
     }),
     signal: AbortSignal.timeout(60000)
   });
   const raw = await response.text();
-  assert.equal(response.status, 200, "Kilo Auto Free interpreter HTTP " + response.status + ": " + raw.slice(0, 500));
+  assert.equal(response.status, 200, "OVH anonymous text interpreter HTTP " + response.status + ": " + raw.slice(0, 500));
   const payload = JSON.parse(raw);
-  const content = payload.choices?.[0]?.message?.content || "";
+  const content = String(payload.choices?.[0]?.message?.content || "").trim();
   let parsed;
   try { parsed = JSON.parse(content); } catch {
     const first = content.indexOf("{"), last = content.lastIndexOf("}");
-    if (first < 0 || last <= first) throw new Error("Kilo did not return JSON: " + content.slice(0, 500));
+    if (first < 0 || last <= first) throw new Error("OVH text model did not return JSON: " + raw.slice(0, 700));
     parsed = JSON.parse(content.slice(first, last + 1));
   }
   const imagePrompt = String(parsed.image_prompt || "").trim();
   assert.ok(imagePrompt.length >= 40 && imagePrompt.length <= 6000, "Interpreter must return a substantial image_prompt");
-  console.log("FREE_TEXT_INTERPRETER_OK", JSON.stringify({ model: payload.model || "kilo-auto/free", outputLength: imagePrompt.length }));
+  console.log("FREE_TEXT_INTERPRETER_OK", JSON.stringify({ model: payload.model || "Qwen3.5-397B-A17B", outputLength: imagePrompt.length }));
   return imagePrompt;
 }
 async function generate(prompt, index) {
@@ -70,10 +70,10 @@ async function generate(prompt, index) {
   const results = [];
   for (let i = 0; i < cases.length; i++) {
     const item = cases[i];
+    if (i > 0) await sleep(46000);
     const imagePrompt = await interpret(item.prompt);
     const missing = item.must.filter(re => !re.test(imagePrompt)).map(re => String(re));
     assert.deepEqual(missing, [], "Semantic compiler lost required intent for " + item.id + ": " + imagePrompt);
-    if (i > 0) await sleep(46000);
     const image = await generate(imagePrompt, i + 1);
     const ext = image.contentType === "image/png" ? "png" : image.contentType === "image/webp" ? "webp" : "jpg";
     const file = item.id + "." + ext;
