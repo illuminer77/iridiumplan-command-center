@@ -5,7 +5,8 @@ on:
     paths:
       - "app.js"
       - "tests/image-semantic-live-smoke.cjs"
-      - ".github/workflows/live-image-generator-smoke.yml"
+      - ".github/workflows/semantic-image-verification.yml"
+      - "supabase/functions/cora-image-generator/index.ts"
   workflow_dispatch:
 permissions:
   contents: read
