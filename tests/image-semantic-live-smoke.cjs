@@ -46,7 +46,7 @@ async function interpret(prompt) {
 function enforcePanelLayout(source, prompt) {
   const clean = String(source || "").normalize("NFKC").replace(/[\u200c\u064b-\u065f]/g, " ").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
   const words = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, "یک":1, "دو":2, "سه":3, "چهار":4, "پنج":5, "شش":6, "هفت":7, "هشت":8, "نه":9, "ده":10 };
-  const match = clean.match(/(?:exactly\\s+)?(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\\s*[-–]?\\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
+  const match = clean.match(/(?:exactly\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\s*[-–]?\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
   if (!match) return prompt;
   const count = Number(match[1]) || words[match[1].toLowerCase()];
   if (!Number.isInteger(count) || count < 2 || count > 10) return prompt;
