@@ -82,6 +82,11 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
 
     await page.goto(base + "?browser-smoke=" + Date.now(), { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
+    const panelCounts = await page.evaluate(() => ({
+      persian: window.CoraImagePromptCompiler.getPanelCount("هفت مرحله"),
+      english: window.CoraImagePromptCompiler.getPanelCount("exactly 7 stages")
+    }));
+    assert.deepEqual(panelCounts, { persian: 7, english: 7 }, "the compiler must detect exact panel counts in Persian and English");
 
     const promptFidelityCases = [
       "آدم و حوا",
