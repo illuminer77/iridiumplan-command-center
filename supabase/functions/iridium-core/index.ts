@@ -429,7 +429,7 @@ Deno.serve(async (req: Request) => {
     const cfg=body.configuration&&typeof body.configuration==="object"&&!Array.isArray(body.configuration)?body.configuration:{};
     const made=await supabase.from("api_connectors").insert({connector_code:code,display_name:name,base_url:base,secret_reference:"none",enabled:true,status:"pending_credentials",configuration:cfg}).select("id,connector_code,display_name,base_url,enabled,status,configuration").single();
     if(made.error||!made.data)return json({error:"API_CONNECTOR_CREATE_FAILED",detail:made.error?.message},400);
-    if(key){const saved=await supabase.rpc("iridium_store_api_connector_secret",{p_connector_code:code,p_api_key:key});if(saved.error){await supabase.from("api_connectors").delete().eq("connector_code",code);return json({error:"API_CONNECTOR_SECRET_STORE_FAILED",detail:saved.error.message},500);}}
+    if(key){if(!serviceClient)return json({error:"SERVICE_ROLE_NOT_CONFIGURED",message:"Secure API credential storage is unavailable."},503);const saved=await serviceClient.rpc("iridium_store_api_connector_secret",{p_connector_code:code,p_api_key:key,p_owner_id:auth.user.id});if(saved.error){await supabase.from("api_connectors").delete().eq("connector_code",code);return json({error:"API_CONNECTOR_SECRET_STORE_FAILED",detail:saved.error.message},500);}}
     const done=await supabase.from("api_connectors").update({status:key?"ready":"pending_credentials",updated_at:now}).eq("connector_code",code).select("id,connector_code,display_name,base_url,enabled,status,configuration").single();
     if(done.error)return fail(done.error);return json({ok:true,connector:done.data});
   }
@@ -443,7 +443,7 @@ Deno.serve(async (req: Request) => {
     if(body.base_url!==undefined){let v=str(body.base_url,1500);while(v.endsWith("/"))v=v.slice(0,-1);try{const u=new URL(v);if(u.protocol!=="https:"||u.username||u.password||u.hostname==="localhost"||u.hostname.endsWith(".local")||u.hostname.endsWith(".internal"))throw 0;patch.base_url=v;}catch{return json({error:"INVALID_API_URL"},400);}}
     if(body.configuration!==undefined){if(!body.configuration||typeof body.configuration!=="object"||Array.isArray(body.configuration))return json({error:"INVALID_CONFIGURATION"},400);patch.configuration=body.configuration;}
     if(body.enabled!==undefined)patch.enabled=body.enabled===true;
-    if(body.api_key!==undefined){const key=str(body.api_key,8192);if(!key)return json({error:"INVALID_API_KEY"},400);const saved=await supabase.rpc("iridium_store_api_connector_secret",{p_connector_code:code,p_api_key:key});if(saved.error)return json({error:"API_CONNECTOR_SECRET_STORE_FAILED",detail:saved.error.message},500);patch.status="ready";}
+    if(body.api_key!==undefined){const key=str(body.api_key,8192);if(!key)return json({error:"INVALID_API_KEY"},400);if(!serviceClient)return json({error:"SERVICE_ROLE_NOT_CONFIGURED",message:"Secure API credential storage is unavailable."},503);const saved=await serviceClient.rpc("iridium_store_api_connector_secret",{p_connector_code:code,p_api_key:key,p_owner_id:auth.user.id});if(saved.error)return json({error:"API_CONNECTOR_SECRET_STORE_FAILED",detail:saved.error.message},500);patch.status="ready";}
     if(patch.enabled===false)patch.status="disabled";
     const done=await supabase.from("api_connectors").update(patch).eq("connector_code",code).select("id,connector_code,display_name,base_url,enabled,status,configuration").single();
     if(done.error)return fail(done.error);return json({ok:true,connector:done.data});
@@ -508,7 +508,7 @@ Deno.serve(async (req: Request) => {
     const config={default_model,api_format,http_method,query_params,response_type,content_type:str(body.content_type,160)||"application/json",endpoint_path:str(body.endpoint_path,500),auth_header:str(body.auth_header,120)||"Authorization",auth_prefix:body.auth_prefix===undefined?"Bearer ":str(body.auth_prefix,120),custom_headers:customHeaders,body_overrides:bodyOverrides,request_template:requestTemplate,response_path:responsePath};
     const created=await supabase.from("model_providers").insert({provider_code,display_name,base_url:base_url.replace(/\/+$/,""),api_key_secret_name:"pending:"+provider_code,priority,is_enabled:true,status:"pending_credentials",capabilities:["chat_completions"],config}).select("provider_code").single();
     if(created.error||!created.data)return json({error:"PROVIDER_CREATE_FAILED",detail:created.error?.message},400);
-    if(api_key){const stored=await supabase.rpc("iridium_store_provider_secret",{p_provider_code:provider_code,p_api_key:api_key});
+    if(api_key){if(!serviceClient)return json({error:"SERVICE_ROLE_NOT_CONFIGURED",message:"Secure provider credential storage is unavailable."},503);const stored=await serviceClient.rpc("iridium_store_provider_secret",{p_provider_code:provider_code,p_api_key:api_key,p_owner_id:auth.user.id});
     if(stored.error){await supabase.from("model_providers").delete().eq("provider_code",provider_code);return json({error:"PROVIDER_SECRET_STORE_FAILED",detail:stored.error.message},500);}}
     else {const pending=await supabase.from("model_providers").update({api_key_secret_name:"none"}).eq("provider_code",provider_code);if(pending.error)return json({error:"PROVIDER_FINALIZE_FAILED",detail:pending.error.message},500);}
     const credentialReady=Boolean(api_key)||api_format==="custom-json";
@@ -524,7 +524,7 @@ Deno.serve(async (req: Request) => {
       .select("config,api_key_secret_name,is_enabled").eq("provider_code",provider_code).maybeSingle();
     if(existingError||!existing)return json({error:"PROVIDER_NOT_FOUND"},404);
     const patch:Record<string,unknown>={updated_at:now};
-    if(body.api_key!==undefined){const key=str(body.api_key,8192);if(!key)return json({error:"INVALID_API_KEY"},400);const stored=await supabase.rpc("iridium_store_provider_secret",{p_provider_code:provider_code,p_api_key:key});if(stored.error)return json({error:"PROVIDER_SECRET_STORE_FAILED",detail:stored.error.message},500);}
+    if(body.api_key!==undefined){const key=str(body.api_key,8192);if(!key)return json({error:"INVALID_API_KEY"},400);if(!serviceClient)return json({error:"SERVICE_ROLE_NOT_CONFIGURED",message:"Secure provider credential storage is unavailable."},503);const stored=await serviceClient.rpc("iridium_store_provider_secret",{p_provider_code:provider_code,p_api_key:key,p_owner_id:auth.user.id});if(stored.error)return json({error:"PROVIDER_SECRET_STORE_FAILED",detail:stored.error.message},500);}
     const enabled=body.is_enabled===undefined?existing.is_enabled:body.is_enabled===true;
     patch.is_enabled=enabled;
     const config={...(existing.config||{})};
