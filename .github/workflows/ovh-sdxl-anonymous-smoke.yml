@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: cora-ovh-sdxl-anonymous-${{ github.ref }}
-  cancel-in-progress: true
+  group: cora-free-image-provider-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   image:
     runs-on: ubuntu-latest
