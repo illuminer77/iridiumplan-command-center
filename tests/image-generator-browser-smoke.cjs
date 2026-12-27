@@ -17,6 +17,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     page.on("pageerror", error => pageErrors.push(error.message));
 
     await page.addInitScript(() => {
+      localStorage.setItem("cora.pollinations.last", "0");
       localStorage.setItem("sb-qvxlodifxnxzapyzmijh-auth-token", JSON.stringify({
         currentSession: {
           access_token: "browser-smoke-owner-token",
@@ -28,7 +29,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     });
 
     // Keep this browser test deterministic: force the documented free-provider fallback.
-    await page.route("https://image.pollinations.ai/**", route => route.abort());
+    await page.route("https://image.pollinations.ai/**", route => route.fulfill({ status: 503, headers: { "retry-after": "1" }, body: "temporary provider limit" }));
 
     await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/functions/v1/iridium-core", async route => {
       const body = route.request().postDataJSON() || {};
@@ -107,7 +108,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     assert.equal(size, "1k", "free base generation must be selected by default");
     await page.locator('form[data-form="image"] textarea[name="prompt"]').fill("cinematic storyboard image, browser smoke test");
     await page.locator('form[data-form="image"] button[type="submit"]').click();
-    await page.waitForFunction(() => { const a=document.querySelector("#coraImageResults a.cora-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 30000 });
+    await page.waitForFunction(() => { const a=document.querySelector("#coraImageResults a.cora-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 30000 });.catch(async error => { const state = await page.evaluate(() => ({ status: document.querySelector("#coraImageStatus")?.innerText, results: document.querySelector("#coraImageResults")?.innerHTML, errors: document.body.innerText.slice(-1200) })); throw new Error(error.message + " | IMAGE_STATE " + JSON.stringify(state) + " | PAGE_ERRORS " + JSON.stringify(pageErrors)); });
     await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
 
     await page.locator("#closeSettings").click();
