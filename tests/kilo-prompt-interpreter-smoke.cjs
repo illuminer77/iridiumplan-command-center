@@ -16,7 +16,7 @@ const prompt = "یک دوچرخه قرمز کنار یک در آبی در خیا
         body: JSON.stringify({
           model,
           temperature: 0.1,
-          max_tokens: 900,
+          max_tokens: 512,
           ...(model.includes("super-vl") ? { response_format: { type: "json_object" } } : {}),
           messages: [
             {
