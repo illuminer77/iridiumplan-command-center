@@ -13,46 +13,6 @@ Deno.serve(async(req:Request)=>{
  if(profileError||!profile||profile.account_role!=="owner"||profile.is_active!==true)return json({error:"OWNER_ACCESS_REQUIRED"},403);
  let body:Record<string,unknown>;try{body=await req.json();if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"INVALID_JSON"},400);}catch{return json({error:"INVALID_JSON"},400);}
  const action=typeof body.action==="string"?body.action:"";const apiKey="0000000000";const base="https://aihorde.net/api/v2";const agent="Iridiumplan-CORA:1.1:owner-integration";
-  async function generatePollinationsClassic(prompt:string,width=768,height=768){
-  let lastError:any=null;
-  const scale=Math.min(1,768/Math.max(width,height));
-  const outWidth=Math.max(256,Math.round(width*scale/64)*64);
-  const outHeight=Math.max(256,Math.round(height*scale/64)*64);
-  for(let attempt=1;attempt<=2;attempt++){
-   try{
-    const url=new URL("https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt.slice(0,1600)));
-    url.searchParams.set("width",String(outWidth));url.searchParams.set("height",String(outHeight));url.searchParams.set("seed",String(Math.floor(Math.random()*1000000000)));url.searchParams.set("nologo","true");
-    const response=await fetch(url.href,{headers:{Accept:"image/jpeg,image/png,image/webp","User-Agent":"Iridiumplan-CORA/1.0"},signal:AbortSignal.timeout(45000),redirect:"follow"});
-    const contentType=(response.headers.get("content-type")||"").split(";")[0].toLowerCase();
-    if((response.status===429||response.status===503)&&attempt<2){
-     const rawDelay=response.headers.get("retry-after")||"";
-     const parsedDelay=Number(rawDelay);
-     const retrySeconds=Number.isFinite(parsedDelay)&&parsedDelay>0?parsedDelay:response.status===429?45:10;
-     const delay=Math.max(2,Math.min(response.status===429?45:15,retrySeconds));
-     await new Promise(resolve=>setTimeout(resolve,delay*1000));
-     continue;
-    }
-    if(!response.ok||!contentType.startsWith("image/")){
-     const retryAfter=response.headers.get("retry-after");
-     return{ok:false,error:"POLLINATIONS_GENERATION_FAILED",status:response.status,retryAfter,message:"سرویس رایگان تصویر در دسترس نبود (HTTP "+response.status+")."};
-    }
-    const bytes=new Uint8Array(await response.arrayBuffer());
-    if(bytes.length<1000||bytes.length>12*1024*1024)return{ok:false,error:"POLLINATIONS_IMAGE_SIZE_INVALID",message:"پاسخ موتور تصویر ناقص بود."};
-    const isJpeg=bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
-    const isPng=bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47;
-    const isWebp=bytes[0]===0x52&&bytes[1]===0x49&&bytes[2]===0x46&&bytes[3]===0x46&&bytes[8]===0x57&&bytes[9]===0x45&&bytes[10]===0x42&&bytes[11]===0x50;
-    if(!isJpeg&&!isPng&&!isWebp)return{ok:false,error:"POLLINATIONS_IMAGE_FORMAT_INVALID",message:"موتور تصویر فایل تصویری معتبری برنگرداند."};
-    const ext=isPng?"png":isWebp?"webp":"jpg";
-    const path="generated/"+ownerUserId+"/"+crypto.randomUUID()+"."+ext;
-    const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType,cacheControl:"3600",upsert:false});
-    if(uploaded.error)return{ok:false,error:"IMAGE_STORAGE_FAILED",message:uploaded.error.message};
-    const publicUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
-    if(!publicUrl)return{ok:false,error:"IMAGE_PUBLIC_URL_FAILED"};
-    return{ok:true,image:{url:publicUrl,provider:"Pollinations Classic · Sana (free, no key)",width:outWidth,height:outHeight},message:"تصویر با موتور رایگان Sana ساخته و در فضای ابری ذخیره شد."};
-   }catch(error){lastError=error;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,5000));}
-  }
-  return{ok:false,error:"POLLINATIONS_UPSTREAM_UNAVAILABLE",message:lastError instanceof Error?lastError.message:"سرویس رایگان تصویر پاسخ نداد."};
- }
  async function submitFreeStableDiffusion(payload:Record<string,unknown>){
   const headers={apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent};
   const quoteResponse=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:true}),signal:AbortSignal.timeout(20000)});
@@ -107,14 +67,9 @@ Deno.serve(async(req:Request)=>{
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
    const width=Number(body.width)||512,height=Number(body.height)||512;
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
-   let pollinations:any={ok:false,error:"POLLINATIONS_NOT_ATTEMPTED",message:"سرویس رایگان تصویر اجرا نشد."};
-   {
-    pollinations=await generatePollinationsClassic(prompt,width,height);
-    if(pollinations.ok)return json({ok:true,provider:"Pollinations Classic · Sana",image:pollinations.image,message:pollinations.message});
-   }
    const payload:any={prompt,models:["stable_diffusion"],params:{width,height,steps:24,cfg_scale:6,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,shared:true,replacement_filter:false,slow_workers:true,allow_downgrade:true};
    const submitted=await submitFreeStableDiffusion(payload);
-   if(!submitted.ok)return json({error:submitted.error,message:(pollinations.message?pollinations.message+" ":"")+submitted.message,kudos_quote:submitted.kudos_quote??null,pollinations_error:pollinations.error??null,pollinations_status:pollinations.status??null,requested:{width,height}},submitted.status);
+   if(!submitted.ok)return json({error:submitted.error,message:submitted.message,kudos_quote:submitted.kudos_quote??null,requested:{width,height}},submitted.status);
    return json({ok:true,id:submitted.id,kudos:0,provider:"AI Horde · Stable Diffusion (free-only)",requested:{width,height},message:"درخواست Stable Diffusion پس از تأیید هزینه صفر وارد صف GPU شد."},202);
   }
   if(action==="refine_submit"){
