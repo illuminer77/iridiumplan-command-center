@@ -66,6 +66,7 @@ assert.match(edge,/image_prompt/);
 assert.ok(edge.includes("https://api.kilo.ai/api/gateway/chat/completions"));
 assert.ok(edge.includes("nvidia/nemotron-3.5-super-vl:free"));
 assert.ok(edge.includes("max_tokens:2048"));
+assert.ok(edge.includes('reasoning:{effort:"none"}'));
 assert.ok(edge.includes('requestBody.response_format={type:"json_object"}'));
 assert.ok(edge.includes("FINAL COMPOSITION CONSTRAINT"));
 assert.match(edge,/FINAL COMPOSITION CONSTRAINT/);
