@@ -85,31 +85,36 @@ async function interpret(prompt) {
   return { imagePrompt, panels, combined, requestedCount: count };
 }
 
-async function generate(prompt, imageIndex, width = 768, height = 576) {
-  const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
-    "?width=" + width + "&height=" + height + "&seed=" + (771900 + imageIndex);
-  let response;
+async function generate(prompt, imageIndex) {
+  const endpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations";
+  let response, raw;
   for (let attempt = 1; attempt <= 2; attempt++) {
-    response = await fetch(url, {
-      headers: { accept: "image/jpeg,image/png,image/webp" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(65000)
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json", "accept": "application/json" },
+      body: JSON.stringify({
+        model: "stable-diffusion-xl-base-v10",
+        prompt,
+        size: "1024x1024",
+        n: 1,
+        response_format: "b64_json"
+      }),
+      signal: AbortSignal.timeout(90000)
     });
+    raw = await response.text();
     if (response.ok) break;
+    if (response.status !== 429 || attempt === 2) break;
     const retry = Number(response.headers.get("retry-after") || 0);
-    if (![402, 429, 502, 503, 504].includes(response.status) || attempt === 2) break;
-    await sleep(Math.max(45000, Math.min(90000, retry > 0 ? retry * 1000 : 45000)));
+    await sleep(Math.max(31000, Math.min(90000, retry > 0 ? retry * 1000 : 31000)));
   }
-  assert.ok(response && response.ok, "Image provider failed with HTTP " + (response && response.status));
-  const type = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
-  assert.ok(type.startsWith("image/"), "Provider response must be an image");
-  const bytes = Buffer.from(await response.arrayBuffer());
-  assert.ok(bytes.length > 10000, "Generated image payload is too small");
-  const jpeg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
-  const png = bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71;
-  const webp = bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
-  assert.ok(jpeg || png || webp, "Image must have a valid signature");
-  return { bytes, contentType: type, url: response.url };
+  assert.ok(response && response.ok, "OVH anonymous SDXL image request failed with HTTP " + (response && response.status) + ": " + String(raw || "").slice(0, 500));
+  const payload = JSON.parse(raw);
+  const encoded = payload.data?.[0]?.b64_json || "";
+  assert.ok(encoded.length > 10000, "OVH SDXL returned no usable base64 image for image " + imageIndex);
+  const bytes = Buffer.from(encoded, "base64");
+  assert.ok(bytes.length > 10000, "OVH SDXL image payload is too small");
+  assert.ok(bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71, "OVH SDXL response must be a PNG image");
+  return { bytes, contentType: "image/png", url: endpoint };
 }
 
 (async () => {
@@ -124,7 +129,7 @@ async function generate(prompt, imageIndex, width = 768, height = 576) {
     plans.push({ id: item.id, source_prompt: item.prompt, image_prompt: plan.imagePrompt, requested_count: plan.requestedCount, panels: plan.panels });
     if (plan.panels.length) {
       for (let index = 0; index < plan.panels.length; index++) {
-        if (imageIndex > 0) await sleep(46000);
+        if (imageIndex > 0) await sleep(31000);
         const panel = plan.panels[index];
         const singleScenePrompt = plan.imagePrompt + ". Single standalone scene for stage " + (index + 1) + " of " + plan.panels.length + ": " + panel.prompt +
           ". Show one scene only. No collage, grid, text, numbers, border, or other stages. Maintain the same visual style and natural anatomy.";
