@@ -34,7 +34,7 @@ async function interpret(prompt) {
   const payload = {
     prompt: instruction,
     models: [model],
-    params: { max_length: 420, max_context_length: 2048, temperature: 0.15, top_p: 0.9, n: 1 },
+    params: { max_length: 512, max_context_length: 2048, temperature: 0.15, top_p: 0.9, n: 1 },
     slow_workers: true,
     allow_downgrade: true,
     dry_run: true
