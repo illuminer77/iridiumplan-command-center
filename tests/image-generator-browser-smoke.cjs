@@ -12,6 +12,8 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     const pageErrors = [];
     let jobs = 0;
     let asyncJobs = 0;
+    const interpretedInputs = [];
+    let lastGeneratedPrompt = "";
     page.on("pageerror", error => pageErrors.push(error.message));
 
     await page.addInitScript(() => {
@@ -38,12 +40,18 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
 
     await page.route("https://qvxlodifxnxzapyzmijh.supabase.co/functions/v1/cora-image-generator", async route => {
       const body = route.request().postDataJSON() || {};
-      if (body.action === "upscale_submit") {
+      if (body.action === "interpret_prompt") {
+        interpretedInputs.push(body.prompt);
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          ok: true, image_prompt: "SEMANTIC_TRANSLATION: " + body.prompt
+        }) });
+      } else if (body.action === "upscale_submit") {
         await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ ok: true, id: "browser-upscale-job", upscaler: "RealESRGAN_x4plus" }) });
       } else if (body.action === "upscale_status") {
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, done: true, url: "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/enhanced-smoke.png", faulted: false }) });
       } else if (body.action === "submit") {
         jobs += 1;
+        lastGeneratedPrompt = String(body.prompt || "");
         if (jobs <= 2) {
           await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
             ok: true, provider: "Pollinations",
@@ -81,10 +89,12 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       "یک خانه مدرن با نمای سنگی و پنجره‌های بزرگ",
       "A photorealistic red vintage car in a rainy Tokyo street"
     ];
-    const compiledPrompts = await page.evaluate((prompts) =>
-      prompts.map(prompt => window.CoraImagePromptCompiler.compile(prompt)), promptFidelityCases);
-    assert.deepEqual(compiledPrompts, promptFidelityCases,
-      "image prompt compiler must preserve every user prompt verbatim without substitution");
+    const compiledPrompts = await page.evaluate(async (prompts) =>
+      Promise.all(prompts.map(prompt => window.CoraImagePromptCompiler.compile(prompt))), promptFidelityCases);
+    assert.ok(compiledPrompts.every((value, i) => value === "SEMANTIC_TRANSLATION: " + promptFidelityCases[i]),
+      "every prompt must be semantically compiled through the server before image generation");
+    assert.deepEqual(interpretedInputs.slice(0, promptFidelityCases.length), promptFidelityCases,
+      "the interpreter must receive the exact original user text without substitutions");
 
     await page.locator("#imageGeneratorButton").click();
     await page.waitForSelector('form[data-form="image"]', { timeout: 15000 });
@@ -133,10 +143,12 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
       return imgs.length === 2 && imgs.some(img => img.src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/")) && imgs.some(img => img.src.startsWith("https://mock.r2.dev/"));
     }, { timeout: 15000 });
 
+    assert.ok(interpretedInputs.length >= 8, "main image and every storyboard image must pass through the semantic interpreter");
+    assert.ok(lastGeneratedPrompt.startsWith("SEMANTIC_TRANSLATION:"), "the image provider must receive the interpreted semantic prompt, not raw or substituted text");
     assert.equal(jobs, 3, "one main image, one per-shot image, and one batch image should be requested");
     assert.equal(asyncJobs, 1, "AI Horde fallback must remain available when Pollinations is rate-limited");
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
-    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", jobs, pollinationsImages: 2, aiHordeFallbacks: asyncJobs, storyboardImages: 2, enhancement: true, originalComparison: true, persistence: true }));
+    console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", jobs, semanticInterpretations: interpretedInputs.length, pollinationsImages: 2, aiHordeFallbacks: asyncJobs, storyboardImages: 2, enhancement: true, originalComparison: true, persistence: true }));
   } finally {
     await browser.close();
   }
