@@ -58,9 +58,16 @@ assert.match(edge,/action==="refine_submit"/);
 assert.match(edge,/source_processing:"img2img"/);
 assert.match(edge,/const denoisingStrength=\[0,0\.22,0\.19,0\.16,0\.14,0\.12,0\.10,0\.09\]/);
 assert.match(edge,/denoising_strength:denoisingStrength/);
-assert.match(edge,/slow_workers:false/);
-assert.match(edge,/enhance=false/);
-assert.match(edge,/model=flux/);
+assert.match(edge,/async function generatePollinationsClassic\(prompt:string\)/);
+assert.match(edge,/https:\/\/image\.pollinations\.ai\/prompt\//);
+assert.match(edge,/url\.searchParams\.set\("width","768"\)/);
+assert.match(edge,/url\.searchParams\.set\("height","768"\)/);
+assert.match(edge,/CLOUDFLARE_API_TOKEN/);
+assert.match(edge,/CLOUDFLARE_CONFIG_MISSING/);
+assert.match(edge,/POLLINATIONS_UPSTREAM_UNAVAILABLE/);
+assert.match(edge,/quoted!==0/);
+assert.match(edge,/slow_workers:true/);
+assert.doesNotMatch(edge,/model=flux/);
 
 assert.match(app,/async function prepareImagePrompt\(originalPrompt\)/);
 assert.match(app,/coreCall\("chat"/);
@@ -68,7 +75,8 @@ assert.match(app,/Do not add people, women, faces/);
 
 assert.match(app,/cora\.image\.providerPriority/);
 assert.match(app,/prefer_horde:\s*preferHorde/);
-assert.match(edge,/body\.prefer_horde!==true/);
+assert.match(edge,/body\.upscale!==true/);
+assert.match(edge,/generatePollinationsClassic\(prompt\)/);
 
 assert.match(app,/const candidateModels = new Set\(\)/);
 assert.match(app,/candidateModels\.size/);
