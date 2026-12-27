@@ -69,6 +69,29 @@ Deno.serve(async(req:Request)=>{
   return{ok:true,status:202,id:data.id,kudos:data.kudos??0};
  }
  try{
+  if(action==="interpret_prompt"){
+   const source=typeof body.prompt==="string"?body.prompt.trim():"";
+   if(!source)return json({ok:false,error:"PROMPT_REQUIRED"},400);
+   if(source.length>1600)return json({ok:false,error:"PROMPT_TOO_LONG",message:"توصیف تصویر حداکثر ۱۶۰۰ نویسه باشد."},400);
+   const systemPrompt='You are CORA\'s semantic image-intent compiler. Convert the user\'s request into a precise, detailed English prompt for an image model. Preserve the user\'s actual meaning exactly: all named subjects, actions, relationships, counts, stages, objects, settings, and style constraints. Do not replace the subject, omit requested actions, or invent unrelated objects, logos, architecture, symbols, flowers, text, or decorative frames. Do not sanitize or reinterpret the request beyond applicable safety limits. If the user asks for an exact number of stages or steps in one image, describe exactly that many distinct sequential visual panels in one composition. If the user asks for a person or people, require clear recognizable faces, natural human anatomy, correct limb and hand structure, realistic proportions, and visible requested clothing/features. Add only visual details needed to render the requested scene clearly and coherently. Return ONLY valid JSON in this exact shape: {"image_prompt":"English prompt"}.';
+   let upstream:Response;
+   try{
+    upstream=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({model:"openai-fast",temperature:0.1,max_tokens:700,messages:[{role:"system",content:systemPrompt},{role:"user",content:source}]}),signal:AbortSignal.timeout(45000)});
+   }catch(error){return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",message:"مدل فهم درخواست در دسترس نیست؛ برای جلوگیری از تولید تصویر بی‌ربط، تصویر ساخته نشد."},502);}
+   if(!upstream.ok)return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:upstream.status,message:"مدل فهم درخواست پاسخ معتبر نداد؛ تولید تصویر متوقف شد."},502);
+   const data=await upstream.json().catch(()=>null);
+   let content=data?.choices?.[0]?.message?.content??data?.content??null;
+   if(Array.isArray(content))content=content.map((part:any)=>typeof part==="string"?part:part?.text||"").join("\\n");
+   if(typeof content!=="string")return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_RESPONSE",message:"پاسخ مدل فهم درخواست قابل‌خواندن نبود."},502);
+   let parsed:any=null;
+   try{parsed=JSON.parse(content);}catch{
+    const match=content.match(/\\{[\\s\\S]*\\}/);
+    if(match){try{parsed=JSON.parse(match[0]);}catch{}}
+   }
+   const imagePrompt=typeof parsed?.image_prompt==="string"?parsed.image_prompt.trim():"";
+   if(imagePrompt.length<40||imagePrompt.length>6000)return json({ok:false,error:"PROMPT_INTERPRETER_INVALID_PROMPT",message:"مدل فهم درخواست دستور تصویری کامل و معتبری نساخت؛ تولید متوقف شد."},502);
+   return json({ok:true,image_prompt:imagePrompt,interpreter:"Pollinations Classic · openai-fast",source_length:source.length});
+  }
   if(action==="submit"){
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
    const width=Number(body.width)||512,height=Number(body.height)||512;
