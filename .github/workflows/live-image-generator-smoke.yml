@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: cora-free-image-provider-${{ github.ref }}
-  cancel-in-progress: false
+  group: cora-live-app-smoke-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   live-image-generator:
     runs-on: ubuntu-latest
