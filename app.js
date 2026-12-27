@@ -1023,12 +1023,33 @@
         }
         throw new Error("اتصال به موتور رایگان تصویر برقرار نشد: " + (networkError.message || "network error"));
       }
-      if ((response.status === 429 || response.status === 503) && attempt < 2) {
+      if (response.status === 402) {
+        const rateLimit = await response.clone().json().catch(function () { return {}; });
+        const code = rateLimit && (rateLimit.code || rateLimit.error && rateLimit.error.code);
+        if (code === "FREE_LIMIT" && attempt < 2) {
+          const retryHeader = response.headers.get("retry-after") || "";
+          const parsed = Number(retryHeader);
+          const retrySeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : 45;
+          const delaySeconds = Math.max(2, Math.min(45, retrySeconds));
+          if (onProgress) onProgress("سهمیه رایگان این IP موقتاً مصرف شده؛ تلاش دوباره پس از " + delaySeconds + " ثانیه.");
+          await new Promise(function (resolve) { setTimeout(resolve, delaySeconds * 1000); });
+          continue;
+        }
+        const failure = new Error(code === "FREE_LIMIT"
+          ? "سهمیه رایگان تصویر برای این اتصال فعلاً تمام شده است؛ پس از زمان اعلام‌شده دوباره تلاش کن."
+          : "سرویس تصویر درخواست را نپذیرفت (HTTP 402).");
+        failure.code = code || "POLLINATIONS_PAYMENT_REQUIRED";
+        failure.status = 402;
+        failure.retryAfter = response.headers.get("retry-after") || null;
+        throw failure;
+      }
+      if ([429, 502, 503, 504].includes(response.status) && attempt < 2) {
         const retryHeader = response.headers.get("retry-after") || "";
         const parsed = Number(retryHeader);
-        const retrySeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : (response.status === 429 ? 45 : 10);
+        const fallback = response.status === 429 ? 45 : 8;
+        const retrySeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
         const delaySeconds = Math.max(2, Math.min(response.status === 429 ? 45 : 15, retrySeconds));
-        if (onProgress) onProgress("محدودیت موقت سرویس؛ تلاش مجدد پس از " + delaySeconds + " ثانیه.");
+        if (onProgress) onProgress("موتور تصویر موقتاً پاسخ‌گو نیست؛ تلاش دوباره پس از " + delaySeconds + " ثانیه.");
         await new Promise(function (resolve) { setTimeout(resolve, delaySeconds * 1000); });
         continue;
       }
@@ -1036,6 +1057,7 @@
         const failure = new Error("موتور رایگان تصویر پاسخ نداد (HTTP " + response.status + ").");
         failure.code = "POLLINATIONS_UNAVAILABLE";
         failure.status = response.status;
+        failure.retryAfter = response.headers.get("retry-after") || null;
         throw failure;
       }
       break;
