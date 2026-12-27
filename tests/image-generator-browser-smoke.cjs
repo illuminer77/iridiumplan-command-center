@@ -75,15 +75,16 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     await page.goto(base + "?browser-smoke=" + Date.now(), { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
 
-    const compiledPrompt = await page.evaluate(() => window.CoraImagePromptCompiler.compile("آدم و حوا"));
-    assert.match(compiledPrompt, /exactly two distinct adult human figures/i);
-    assert.match(compiledPrompt, /Adam.*Eve/s);
-    assert.match(compiledPrompt, /no lotus flower/i);
-    const spokenHawaPrompt = await page.evaluate(() => window.CoraImagePromptCompiler.compile("رابطه‌ی جنسی آدم و هوا"));
-    assert.match(spokenHawaPrompt, /Adam and Eve/i);
-    assert.match(spokenHawaPrompt, /Their faces are prominent/i);
-    assert.match(spokenHawaPrompt, /intimate romantic union/i);
-    assert.doesNotMatch(spokenHawaPrompt, /Original request \(Persian; preserve its meaning exactly\)/i);
+    const promptFidelityCases = [
+      "آدم و حوا",
+      "رابطه‌ی جنسی آدم و هوا",
+      "یک خانه مدرن با نمای سنگی و پنجره‌های بزرگ",
+      "A photorealistic red vintage car in a rainy Tokyo street"
+    ];
+    const compiledPrompts = await page.evaluate((prompts) =>
+      prompts.map(prompt => window.CoraImagePromptCompiler.compile(prompt)), promptFidelityCases);
+    assert.deepEqual(compiledPrompts, promptFidelityCases,
+      "image prompt compiler must preserve every user prompt verbatim without substitution");
 
     await page.locator("#imageGeneratorButton").click();
     await page.waitForSelector('form[data-form="image"]', { timeout: 15000 });
