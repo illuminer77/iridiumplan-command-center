@@ -4,6 +4,39 @@ const assert = require("node:assert/strict");
 const base = "https://illuminer77.github.io/iridiumplan-command-center/";
 const deadline = Date.now() + 120000;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function verifyFreeImageProvider() {
+  let response = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const prompt = "CORA live integration test, a single blue glass bird on a clean white background";
+    const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
+      "?width=768&height=768&seed=" + (638300 + attempt) + "&nologo=true";
+    response = await fetch(url, {
+      headers: { Accept: "image/jpeg,image/png,image/webp" },
+      signal: AbortSignal.timeout(60000),
+      redirect: "follow"
+    });
+    if ((response.status === 429 || response.status === 503) && attempt < 2) {
+      const raw = Number(response.headers.get("retry-after"));
+      const seconds = Number.isFinite(raw) && raw > 0 ? raw : (response.status === 429 ? 45 : 10);
+      await new Promise(resolve => setTimeout(resolve, Math.max(2, Math.min(45, seconds)) * 1000));
+      continue;
+    }
+    break;
+  }
+  assert.ok(response && response.ok, "Pollinations Classic must return an image without API key (HTTP " + (response && response.status) + ")");
+  const contentType = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  assert.ok(contentType.startsWith("image/"), "Free provider must return an image content type");
+  const cors = response.headers.get("access-control-allow-origin");
+  assert.ok(cors === "*" || cors === "https://illuminer77.github.io", "Free provider must allow browser CORS");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.ok(bytes.length > 1000, "Generated image must contain real image data");
+  const valid = (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) ||
+    (bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) ||
+    (bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP");
+  assert.ok(valid, "Generated response must have a valid JPEG, PNG, or WebP signature");
+  return { status: response.status, contentType, bytes: bytes.length, model: response.headers.get("x-model-used"), cors };
+}
+
 let lastError = "GitHub Pages has not served the latest Image Generator build yet.";
 
 (async () => {
@@ -31,6 +64,9 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
       assert.ok(studio.includes('data-act="enhance-image"') && studio.includes("async function enhanceShotImage(index=n)") && studio.includes("upscale_submit") && studio.includes("upscale_status"), "Storyboard must expose AI ×4 enhancement");
       assert.ok(studio.includes("async function generateAllShotImages()") && studio.includes("batchBusy=true"), "Storyboard must support sequential batch generation");
       assert.ok(studio.includes("window.CoraImageEngine.generate"), "Storyboard must use the same direct free browser image engine");
+      const provider = await verifyFreeImageProvider();
+      assert.equal(provider.model, "sana", "The free no-key endpoint must serve the Sana model");
+      console.log("LIVE_IMAGE_PROVIDER_OK", JSON.stringify(provider));
       console.log("LIVE_IMAGE_GENERATOR_OK", JSON.stringify({ attempt, html: htmlResponse.status, app: appResponse.status, studio: studioResponse.status }));
       return;
     } catch (error) {
