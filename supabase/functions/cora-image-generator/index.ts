@@ -79,16 +79,33 @@ Deno.serve(async(req:Request)=>{
    const list=await listResponse.json().catch(()=>[]);
    const models=Array.isArray(list)?list.filter((m:any)=>Number(m.count)>0).sort((a:any,b:any)=>Number(a.eta||0)-Number(b.eta||0)):[];
    if(!models.length)return json({ok:false,error:"NO_FREE_TEXT_WORKERS"},503);
-   const model=String(models[0].name);
-   const instruction="Convert this request into a clear, detailed English prompt for an image model. Keep the requested subject, action, people, count, objects, setting and style. Do not change the subject. If an exact number of stages is requested, describe exactly that many separate panels in one image. For people, specify clear faces and natural anatomy. Return one JSON object with one string field named image_prompt. Request: "+JSON.stringify(source);
-   const payload={prompt:instruction,models:[model],params:{max_length:420,max_context_length:2048,temperature:0.15,top_p:0.9,n:1},slow_workers:true,allow_downgrade:true,dry_run:true};
-   const quoteResponse=await fetch(hordeBase+"/v2/generate/text/async",{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
-   const quote=await quoteResponse.json().catch(()=>({}));
-   if(!quoteResponse.ok||!Number.isFinite(Number(quote.kudos)))return json({ok:false,error:"TEXT_QUOTE_FAILED"},503);
-   if(Number(quote.kudos)!==0)return json({ok:false,error:"TEXT_NOT_FREE",kudos_quote:quote.kudos},503);
-   const submitResponse=await fetch(hordeBase+"/v2/generate/text/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:false}),signal:AbortSignal.timeout(25000)});
-   const job=await submitResponse.json().catch(()=>({}));
-   if(submitResponse.status!==202||!job.id)return json({ok:false,error:"TEXT_SUBMIT_FAILED"},503);
+   const instruction=[
+    "You are a precise semantic compiler for an image-generation model.",
+    "Convert the user's request into a detailed, unambiguous English visual prompt.",
+    "Preserve the requested subject, actions, relationships, quantities, stages, objects, environment and style. Do not change the subject or invent unrelated elements.",
+    "If an exact number of stages is requested in one image, specify exactly that number of separate sequential panels.",
+    "For people, require clear recognizable faces and anatomically natural bodies, hands, and limbs.",
+    "Return only one JSON object with one string field named image_prompt.",
+    "REQUEST: "+JSON.stringify(source),
+    "JSON:"
+   ].join("\\n");
+   let payload:any=null,quote:any=null,model="any-online-text-worker";
+   const basePayload={prompt:instruction,params:{max_length:512,max_context_length:2048,temperature:0.15,top_p:0.9,n:1},slow_workers:true,allow_downgrade:true,dry_run:true};
+   for(const candidate of models.slice(0,20)){
+    const candidatePayload={...basePayload,models:[candidate.name]};
+    const response=await fetch(hordeBase+"/v2/generate/text/async",{method:"POST",headers,body:JSON.stringify(candidatePayload),signal:AbortSignal.timeout(15000)});
+    const result=await response.json().catch(()=>({}));
+    if(response.ok&&Number(result.kudos)===0){payload=candidatePayload;quote=result;model=String(candidate.name);break;}
+   }
+   if(!payload){
+    const response=await fetch(hordeBase+"/v2/generate/text/async",{method:"POST",headers,body:JSON.stringify(basePayload),signal:AbortSignal.timeout(15000)});
+    const result=await response.json().catch(()=>({}));
+    if(response.ok&&Number(result.kudos)===0){payload=basePayload;quote=result;}
+   }
+   if(!payload)return json({ok:false,error:"FREE_TEXT_CAPACITY_UNAVAILABLE",message:"در حال حاضر هیچ پردازشگر زبانی با هزینهٔ صفر در دسترس نیست؛ هیچ اعتباری مصرف و هیچ تصویر بی‌ربطی تولید نشد."},503);
+   const submit=await fetch(hordeBase+"/v2/generate/text/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:false}),signal:AbortSignal.timeout(25000)});
+   const job=await submit.json().catch(()=>({}));
+   if(submit.status!==202||!job.id)return json({ok:false,error:"TEXT_SUBMIT_FAILED"},503);
    const deadline=Date.now()+85000;
    let output="";
    while(Date.now()<deadline){
@@ -97,14 +114,14 @@ Deno.serve(async(req:Request)=>{
     if(!poll.ok)continue;
     const state=await poll.json().catch(()=>({}));
     if(state.faulted)return json({ok:false,error:"TEXT_JOB_FAILED"},503);
-    if(state.done||Number(state.finished)>0){const g=Array.isArray(state.generations)?state.generations.find((x:any)=>x.state==="ok")||state.generations[0]:null;output=String(g?.text||"").trim();break;}
+    if(state.done||Number(state.finished)>0){const generation=Array.isArray(state.generations)?state.generations.find((g:any)=>g.state==="ok")||state.generations[0]:null;output=String(generation?.text||"").trim();break;}
    }
    if(!output)return json({ok:false,error:"TEXT_TIMEOUT"},504);
-   let data:any=null;
-   try{data=JSON.parse(output);}catch{const a=output.indexOf("{"),b=output.lastIndexOf("}");if(a>=0&&b>a){try{data=JSON.parse(output.slice(a,b+1));}catch{}}}
-   const imagePrompt=typeof data?.image_prompt==="string"?data.image_prompt.trim():"";
+   let parsed:any=null;
+   try{parsed=JSON.parse(output);}catch{const first=output.indexOf("{"),last=output.lastIndexOf("}");if(first>=0&&last>first){try{parsed=JSON.parse(output.slice(first,last+1));}catch{}}}
+   const imagePrompt=typeof parsed?.image_prompt==="string"?parsed.image_prompt.trim():"";
    if(imagePrompt.length<40||imagePrompt.length>6000)return json({ok:false,error:"TEXT_INVALID_OUTPUT"},502);
-   return json({ok:true,image_prompt:imagePrompt,interpreter:"AI Horde zero-kudos",model,kudos:0});
+   return json({ok:true,image_prompt:imagePrompt,interpreter:"AI Horde zero-kudos text worker",model,kudos:0});
   }
   if(action==="submit"){
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
