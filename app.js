@@ -1091,6 +1091,8 @@
       "User's original request: " + source;
   }
 
+  window.CoraImagePromptCompiler = { compile: prepareImagePrompt };
+
   let imageProgressTimer = null;
   let imageProgressStarted = 0;
   function imageProgress(title, percent, detail, etaSeconds, resetClock) {
