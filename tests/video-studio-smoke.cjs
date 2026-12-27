@@ -43,6 +43,7 @@ assert.match(studio, /method:"local-resample"/);
 assert.match(studio, /if\(fromBatch\)throw e/);
 assert.match(studio, /let batchError=null/);
 assert.match(studio, /window\.CoraImageEngine\.generate/);
+assert.match(studio, /PANEL_SEQUENCE_FAILED/);
 assert.doesNotMatch(studio, /imageCall\("(?:upscale_submit|upscale_status)"/);
 
 assert.match(edge, /action==="interpret_prompt"/);
