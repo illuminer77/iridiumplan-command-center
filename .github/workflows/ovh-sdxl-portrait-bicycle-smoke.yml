@@ -1,0 +1,29 @@
+name: OVH SDXL simple-scene fidelity test
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/ovh-sdxl-portrait-bicycle-smoke.cjs"
+      - ".github/workflows/ovh-sdxl-portrait-bicycle-smoke.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate two images anonymously with no API key
+        run: node tests/ovh-sdxl-portrait-bicycle-smoke.cjs
+      - name: Upload images for visual inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cora-ovh-sdxl-simple-scenes
+          path: ovh-sdxl-samples/
+          if-no-files-found: warn
+          retention-days: 7
