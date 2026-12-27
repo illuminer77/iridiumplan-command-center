@@ -35,6 +35,8 @@ const { chromium } = require("playwright");
     assert.match(appHtml, /id="coraListenButton"/, "The portrait must expose a direct talk/listen control.");
     assert.match(appHtml, /id="coraAudioButton"/, "The portrait must expose an audio toggle.");
     assert.match(appJs, /function playNativeSpeech\(/, "Device speech fallback must exist if cloud TTS fails.");
+    const faceJs = fs.readFileSync(path.join(root, "cora-face.js"), "utf8");
+    assert.match(faceJs, /host\.removeEventListener\("pointerdown", pointerDown\)/, "Remount must remove the old pointerdown handler before attaching it again.");
     assert.match(appJs, /speechSynthesis\.speak\(utterance\)/, "Device speech fallback must actually play audio.");
     assert.match(appJs, /SpeechRecognition \|\| window\.webkitSpeechRecognition/, "Speech input must use the browser recognition API.");
     const page = await browser.newPage({ viewport: { width: 620, height: 620 }, deviceScaleFactor: 1 });
