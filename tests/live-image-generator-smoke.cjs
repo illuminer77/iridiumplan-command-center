@@ -25,9 +25,12 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
       assert.ok(app.includes("حالت پیش‌فرض فقط یک تولید مستقیم است") && app.includes('value:"0",label:"بدون بازسازی · سریع‌ترین"'), "Live app must expose the fast single-pass default");
       assert.ok(app.includes('activeControlTab = "images"'), "Image Generator button must open its tab");
       assert.ok(app.includes("Pollinations Classic") && app.includes("cora-image-open"), "Live Image Generator must expose the no-key provider");
+      assert.ok(app.includes("window.CoraImageEngine") && app.includes("image.pollinations.ai/prompt/"), "Live app must generate directly from the browser using the free no-key image endpoint");
+      assert.ok(app.includes("IMAGE_STORAGE_FAILED") && app.includes("/storage/v1/object/cora-generated/"), "Live app must store generated images in the authenticated owner bucket");
       assert.ok(!app.includes("preferHorde") && !app.includes("cora.image.providerPriority"), "Live Image Generator must issue one provider request without stale retries");
       assert.ok(studio.includes('data-act="enhance-image"') && studio.includes("async function enhanceShotImage(index=n)") && studio.includes("upscale_submit") && studio.includes("upscale_status"), "Storyboard must expose AI ×4 enhancement");
       assert.ok(studio.includes("async function generateAllShotImages()") && studio.includes("batchBusy=true"), "Storyboard must support sequential batch generation");
+      assert.ok(studio.includes("window.CoraImageEngine.generate"), "Storyboard must use the same direct free browser image engine");
       console.log("LIVE_IMAGE_GENERATOR_OK", JSON.stringify({ attempt, html: htmlResponse.status, app: appResponse.status, studio: studioResponse.status }));
       return;
     } catch (error) {
