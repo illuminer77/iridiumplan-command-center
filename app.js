@@ -921,7 +921,7 @@
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>موتور اصلی: Pollinations Classic با مدل Sana؛ رایگان و بدون کلید و مستقیماً از مرورگر اجرا می‌شود. در خطای موقت 429/503، درخواست با رعایت Retry-After یک‌بار خودکار تکرار می‌شود. Stable Diffusion از AI Horde فقط در صورت تأیید هزینه صفر استفاده می‌شود؛ هیچ اعتبار یا مسیر پولی مصرف نمی‌شود.</p>"
+      "<p class='control-note'>فهم درخواست: Kilo Auto Free، رایگان و بدون کلید. موتور تصویر: Pollinations Classic با مدل Sana؛ رایگان و مستقیم از مرورگر اجرا می‌شود. در خطای موقت 429/503، درخواست با رعایت Retry-After یک‌بار خودکار تکرار می‌شود. Stable Diffusion از AI Horde فقط در صورت تأیید هزینه صفر استفاده می‌شود؛ هیچ اعتبار یا مسیر پولی مصرف نمی‌شود.</p>"
     );
   }
 
