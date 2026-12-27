@@ -1,3 +1,4 @@
+// Regression coverage includes the free, no-key image fallback and fail-closed paid routes.
 const fs=require("node:fs");
 const assert=require("node:assert/strict");
 const html=fs.readFileSync("index.html","utf8");
