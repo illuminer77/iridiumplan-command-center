@@ -36,7 +36,7 @@ Deno.serve(async(req:Request)=>{
    let imagePrompt="";
    let interpreterModel="";
    let lastUpstreamStatus=0;
-   const interpreterModels=["nvidia/nemotron-3.5-lightning:free","nvidia/nemotron-3.5-super-vl:free"];
+   const interpreterModels=["upstage/solar-mini-4-5-free","nvidia/nemotron-3.5-lightning:free","nvidia/nemotron-3.5-super-vl:free"];
    for(const model of interpreterModels){
     try{
      const requestBody:any={model,temperature:0.1,max_tokens:900,messages:[{role:"system",content:instruction},{role:"user",content:source}]};
