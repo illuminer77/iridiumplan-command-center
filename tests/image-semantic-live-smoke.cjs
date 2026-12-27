@@ -112,7 +112,7 @@ async function generate(prompt, imageIndex) {
   const ovhStatus = ovhResponse.status;
   const ovhDetail = (await ovhResponse.text().catch(() => "")).slice(0, 250);
   console.log("OVH_FREE_FALLBACK", JSON.stringify({ image: imageIndex, status: ovhStatus, detail: ovhDetail }));
-  const remaining = Math.max(0, 46000 - (Date.now() - lastPollinationsAt));
+  const remaining = Math.max(0, 66000 - (Date.now() - lastPollinationsAt));
   if (remaining > 0) await sleep(remaining);
   const pollinationsUrl = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
     "?width=768&height=768&seed=" + (771900 + imageIndex);
@@ -127,7 +127,7 @@ async function generate(prompt, imageIndex) {
     if (fallbackResponse.status === 402 || fallbackResponse.status === 429 || [502,503,504].includes(fallbackResponse.status)) {
       if (attempt === 2) break;
       const retry = Number(fallbackResponse.headers.get("retry-after") || 0);
-      await sleep(Math.max(46000, Math.min(90000, retry > 0 ? retry * 1000 : 46000)));
+      await sleep(Math.max(66000, Math.min(180000, retry > 0 ? retry * 1000 : 66000)));
       continue;
     }
     break;
