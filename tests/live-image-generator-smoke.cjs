@@ -70,6 +70,7 @@ let lastError = "GitHub Pages has not served the latest Image Generator build ye
       assert.ok(app.includes('imageApi("interpret_prompt"') && app.includes("Kilo Gateway") && app.includes("اطلاعات شخصی یا محرمانه وارد نکن"), "Live app must use and disclose the free semantic prompt interpreter");
       assert.ok(app.includes("async function prepareImagePlan") && app.includes("async function generatePanelComposite") && app.includes("composePanelBlobs"), "Live app must build exact-count sequences from independent images");
       assert.ok(app.includes("async function upscaleImageLocally") && app.includes("تا 3072px · بزرگ‌نمایی محلی"), "Live app must offer only the disclosed local resize option");
+      assert.ok(app.includes("oai.endpoints.kepler.ai.cloud.ovh.net") && app.includes("stable-diffusion-xl-base-v10") && app.includes("cora.ovh.sdxl.last"), "Live app must use anonymous OVH SDXL as its primary image provider");
       assert.ok(!app.includes('imageApi("refine_submit"') && !app.includes('imageApi("upscale_submit"') && !app.includes('controlSelect("بازسازی اضافی"'), "Live app must not expose unavailable AI refinement calls");
       assert.ok(studio.includes("async function generateAllShotImages()") && studio.includes("batchBusy=true"), "Storyboard must support sequential batch generation");
       assert.ok(studio.includes("window.CoraImageEngine.generate"), "Storyboard must use the same direct free browser image engine");
