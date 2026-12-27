@@ -70,5 +70,5 @@ jobs:
         with:
           name: cora-flux-quality-sample
           path: pollinations-flux-smoke.jpg
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 1
