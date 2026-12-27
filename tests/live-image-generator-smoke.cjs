@@ -21,7 +21,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       assert.equal(appResponse.status, 200, "Live app.js must return HTTP 200");
       assert.equal(studioResponse.status, 200, "Live CORA Video Studio must return HTTP 200");
       const [html, app, studio] = await Promise.all([htmlResponse.text(), appResponse.text(), studioResponse.text()]);
-      assert.ok(html.includes("app.js?v=20261228-square-panel-crop-v15"), "Pages must reference the current OVH SDXL app build");
+      assert.ok(html.includes("app.js?v=20261228-ovh-png-validation-v16"), "Pages must reference the current OVH SDXL app build");
       assert.ok(html.includes("cora-video-studio.js?v=20261228-panel-fallback-guard-v2"), "Pages must reference the current storyboard build");
       assert.ok(html.includes('id="imageGeneratorButton"'), "Live UI must expose Image Generator");
       assert.ok(app.includes("async function prepareImagePlan") && app.includes("async function generatePanelComposite") && app.includes("composePanelBlobs"), "Live app must validate and compose exact-count independent stages");
