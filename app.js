@@ -1,4 +1,4 @@
-/* IRIDIUMPLAN Cora application controller — radial equalizer edition. */
+/* IRIDIUMPLAN Cora application controller — interactive 3D face edition. */
 (function () {
   "use strict";
 
@@ -10,7 +10,7 @@
   const $ = (id) => document.getElementById(id);
   const auth = $("auth"), app = $("app"), login = $("login");
   const messages = $("messages"), prompt = $("prompt");
-  // The inline radial renderer starts while the app shell is hidden; pause it until login.
+  // Keep the 3D face renderer idle while the authenticated app shell is hidden.
   if (window.CoraFace && typeof window.CoraFace.destroy === "function") window.CoraFace.destroy();
   let activeSession = null, conversationId = null, voiceEnabled = localStorage.getItem("cora.voice") !== "false";
   let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voicePrefetch = null, voiceAudio = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0, nativeSpeech = null, nativeSpeechRaf = 0;
@@ -1000,7 +1000,9 @@
     }
     let response = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
-      const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(String(promptText || "").slice(0, 1600)));
+      const safePrompt = String(promptText || "").trim();
+    if (!safePrompt || safePrompt.length > 1550) throw new Error("دستور تصویری باید بین ۱ تا ۱۵۵۰ نویسه باشد؛ برای جلوگیری از حذف جزئیات، درخواست ناقص ارسال نشد.");
+    const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(safePrompt));
       url.searchParams.set("width", String(outputWidth));
       url.searchParams.set("height", String(outputHeight));
       url.searchParams.set("seed", String(Math.floor(Math.random() * 1000000000)));
@@ -1105,7 +1107,7 @@
     if (source.length > 1600) throw new Error("توصیف تصویر بیش از ۱۶۰۰ نویسه است؛ آن را کوتاه‌تر کن.");
     const interpreted = await imageApi("interpret_prompt", { prompt: source });
     const compiled = String(interpreted && interpreted.image_prompt || "").trim();
-    if (!interpreted || interpreted.ok !== true || compiled.length < 40 || compiled.length > 6000) {
+    if (!interpreted || interpreted.ok !== true || compiled.length < 40 || compiled.length > 1550) {
       throw new Error("مدل فهم درخواست، دستور تصویری معتبر برنگرداند؛ برای جلوگیری از تولید تصویر بی‌ربط، ساخت تصویر متوقف شد.");
     }
     return compiled;
