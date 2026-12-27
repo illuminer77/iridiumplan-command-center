@@ -8,6 +8,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: cora-ovh-sdxl-anonymous-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   image:
     runs-on: ubuntu-latest
@@ -17,7 +21,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate one real image with no key and no credit
+      - name: Install Chromium for real browser CORS verification
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Generate one real SDXL image from the deployed app origin without a key
         run: node tests/ovh-sdxl-anonymous-smoke.cjs
       - name: Upload SDXL output for visual inspection
         if: always()
