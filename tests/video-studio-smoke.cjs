@@ -68,9 +68,11 @@ assert.match(edge,/slow_workers:true/);
 assert.doesNotMatch(edge,/model=flux/);
 
 assert.match(app,/function prepareImagePrompt\(originalPrompt\)/);
-assert.doesNotMatch(app.slice(app.indexOf("function prepareImagePrompt"),app.indexOf("let imageProgressTimer")),/coreCall\("chat"/);
-assert.match(app,/coreCall\("chat"/);
-assert.match(app,/Do not add people, women, faces/);
+const promptPreparationStart = app.indexOf("function prepareImagePrompt(originalPrompt)");
+const promptPreparationEnd = app.indexOf("  let imageProgressTimer", promptPreparationStart);
+assert.ok(promptPreparationStart >= 0 && promptPreparationEnd > promptPreparationStart, "Image prompt preparation must be present");
+assert.doesNotMatch(app.slice(promptPreparationStart, promptPreparationEnd), /coreCall\(/);
+assert.doesNotMatch(app.slice(promptPreparationStart, promptPreparationEnd), /fetch\(/);
 
 assert.doesNotMatch(app,/cora\.image\.providerPriority|preferHorde|prefer_horde/);
 assert.match(edge,/generatePollinationsClassic\(prompt,width,height\)/);
