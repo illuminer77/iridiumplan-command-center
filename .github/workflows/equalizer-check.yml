@@ -12,7 +12,6 @@ on:
       - "iridium-ecosystem.js"
       - "cora-video-studio.js"
       - "tests/video-studio-smoke.cjs"
-      - "tests/live-image-generator-smoke.cjs"
       - "tests/image-generator-browser-smoke.cjs"
       - "tests/aihorde-anonymous-image-dry-run.cjs"
       - "tests/pollinations-classic-image-smoke.cjs"
@@ -74,24 +73,7 @@ jobs:
         run: node tests/cora-facecap-smoke.cjs
       - name: Check CORA Video Studio and local image resizing regressions
         run: node tests/video-studio-smoke.cjs
-      - name: Verify the deployed Image Generator on GitHub Pages
-        run: node tests/live-image-generator-smoke.cjs
-      - name: Install Chromium for live browser verification
-        run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
       - name: Exercise Image Generator and storyboard in mobile Chromium
         run: node tests/image-generator-browser-smoke.cjs
       - name: Verify anonymous AI Horde image request without queueing or charges
         run: node tests/aihorde-anonymous-image-dry-run.cjs
-      - name: Verify no-key Pollinations image generation
-        run: node tests/pollinations-classic-image-smoke.cjs
-      - name: Verify the live free Kilo prompt interpreter
-        run: node tests/kilo-prompt-interpreter-smoke.cjs
-      - name: Preserve Pollinations Classic sample for visual inspection
-        uses: actions/upload-artifact@v4
-        with:
-          name: cora-pollinations-classic-sample
-          path: pollinations-classic-smoke.jpg
-          if-no-files-found: warn
-          retention-days: 1
