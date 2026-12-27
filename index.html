@@ -57,9 +57,12 @@ window.supabase={
     try{const session=normalize(await request("token?grant_type=password",{email,password}));write(session);emit("SIGNED_IN",session);return {data:{user:session.user,session},error:null}}
     catch(error){return {data:{user:null,session:null},error}}
    },
+   clearLocalSession(){
+    write(null);emit("SIGNED_OUT",null);return {error:null}
+   },
    async signOut(){
     const session=read();try{if(session?.access_token)await fetch(projectUrl.replace(/\/$/,"")+"/auth/v1/logout",{method:"POST",headers:{"apikey":anonKey,"Authorization":"Bearer "+session.access_token},cache:"no-store",signal:AbortSignal.timeout(8000)})}catch{}
-    write(null);emit("SIGNED_OUT",null);return {error:null}
+    return auth.clearLocalSession()
    },
    onAuthStateChange(callback){
     listeners.add(callback);queueMicrotask(async()=>{if(listeners.has(callback)){const result=await auth.getSession();callback("INITIAL_SESSION",result.data.session)}});
