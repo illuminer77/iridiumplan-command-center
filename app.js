@@ -1059,7 +1059,8 @@
       failure.code = "POLLINATIONS_INVALID_IMAGE";
       throw failure;
     }
-    await rejectBlackImage(blob);\n    const contentType = jpeg ? "image/jpeg" : png ? "image/png" : "image/webp";
+    await rejectBlackImage(blob);
+    const contentType = jpeg ? "image/jpeg" : png ? "image/png" : "image/webp";
     const extension = jpeg ? "jpg" : png ? "png" : "webp";
     localStorage.setItem("cora.pollinations.last", String(Date.now()));
     const path = "generated/" + session.user.id + "/" + crypto.randomUUID() + "." + extension;
