@@ -982,7 +982,8 @@
     }
   }
 
-  async function generatePollinationsImage(promptText, width, height, onProgress) {
+  async function generatePollinationsImage(promptText, width, height, onProgress, options) {
+    options = options || {};
     const sessionResult = await sb.auth.getSession();
     const session = sessionResult && sessionResult.data && sessionResult.data.session;
     if (!session || !session.access_token || !session.user || !session.user.id) {
@@ -1089,6 +1090,7 @@
     const contentType = jpeg ? "image/jpeg" : png ? "image/png" : "image/webp";
     const extension = jpeg ? "jpg" : png ? "png" : "webp";
     localStorage.setItem("cora.pollinations.last", String(Date.now()));
+    if (options.returnBlob) return { blob, provider: "Pollinations Classic · Sana", width: outputWidth, height: outputHeight };
     const path = "generated/" + session.user.id + "/" + crypto.randomUUID() + "." + extension;
     const storageUrl = SUPABASE_URL + "/storage/v1/object/cora-generated/" +
       path.split("/").map(encodeURIComponent).join("/");
