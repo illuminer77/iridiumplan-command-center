@@ -112,6 +112,10 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await assert.rejects(() => page.evaluate(() => window.CoraImagePromptCompiler.compile("OVERSIZE")), /دستور تصویری معتبر/);
     assert.deepEqual(interpretedInputs.slice(0, promptFidelityCases.length), promptFidelityCases,
       "the interpreter must receive the exact original user text without substitutions");
+    const sevenPanelPrompt = await page.evaluate(() => window.CoraImagePromptCompiler.compile("هفت مرحله از چرخه زندگی پروانه از تخم تا پروانه بالغ"));
+    assert.match(sevenPanelPrompt, /exactly seven separate, equal-sized chronological panels/);
+    assert.match(sevenPanelPrompt, /four panels across the top row and three across the bottom row/);
+    assert.match(sevenPanelPrompt, /no duplicated stages/);
 
     await page.locator("#imageGeneratorButton").click();
     await page.waitForSelector('form[data-form="image"]', { timeout: 15000 });
