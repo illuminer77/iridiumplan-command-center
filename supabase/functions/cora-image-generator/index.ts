@@ -32,8 +32,16 @@ Deno.serve(async(req:Request)=>{
   if(action==="interpret_prompt"){
    const source=typeof body.prompt==="string"?body.prompt.trim():"";
    if(!source||source.length>1600)return json({ok:false,error:"INVALID_PROMPT"},400);
-   const instruction="You are a precise image-intent compiler. Convert the user's request into a concise, detailed English image-generation prompt. Preserve the actual requested subject, action, people, count, objects, setting, and style. Do not change the subject or invent unrelated elements. For a requested exact number of stages, describe exactly that many distinct panels and explicitly prohibit extra panels. For people, specify clearly visible recognizable faces and natural human anatomy. Keep image_prompt under 100 words. Use short phrases, not long explanations. Return only one JSON object with one string field named image_prompt.";
+   const normalized=source.normalize("NFKC").replace(/[\\u200c\\u064b-\\u065f]/g," ").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+   const numberWords:any={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,"یک":1,"دو":2,"سه":3,"چهار":4,"پنج":5,"شش":6,"هفت":7,"هشت":8,"نه":9,"ده":10};
+   const countMatch=normalized.match(/(?:exactly\\s+)?(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\\s*[-–]?\\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
+   const requestedCount=countMatch?(Number(countMatch[1])||numberWords[countMatch[1].toLowerCase()]):0;
+   const panelInstruction=requestedCount>=2&&requestedCount<=10
+    ?" The user requires exactly "+requestedCount+" sequential stages. Return a panels array with exactly "+requestedCount+" objects. Each object must have title_fa, a short Persian stage label, and image_prompt, a concise English prompt for one standalone image of only that stage. Make every stage visually distinct and chronologically correct. Do not describe a collage, grid, or multiple panels inside an individual image_prompt."
+    :" Return panels as an empty array because no exact number of stages was requested.";
+   const instruction="You are a precise visual planning compiler. Convert the user's request into a concise English overall style prompt and, when an exact count is requested, a structured sequence of individual scene prompts. Preserve the actual requested subject, action, people, objects, setting, and style. Do not change the subject or invent unrelated elements. The image_prompt field must describe only shared visual style and context, under 80 words, without instructions for a grid or collage. Each panel image_prompt must describe one single scene, with natural anatomy and clear recognizable subjects where people appear. Return only one valid JSON object with fields image_prompt (string) and panels (array)."+panelInstruction;
    let imagePrompt="";
+   let panels:any[]=[];
    let interpreterModel="";
    let lastUpstreamStatus=0;
    const interpreterModels=["nvidia/nemotron-3.5-super-vl:free"];
@@ -41,7 +49,7 @@ Deno.serve(async(req:Request)=>{
     try{
      const requestBody:any={model,temperature:0.1,max_tokens:2048,reasoning:{effort:"none"},messages:[{role:"system",content:instruction},{role:"user",content:source}]};
      if(model.includes("super-vl"))requestBody.response_format={type:"json_object"};
-     const response=await fetch("https://api.kilo.ai/api/gateway/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(requestBody),signal:AbortSignal.timeout(20000)});
+     const response=await fetch("https://api.kilo.ai/api/gateway/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(requestBody),signal:AbortSignal.timeout(30000)});
      if(!response.ok){lastUpstreamStatus=response.status;continue;}
      const data=await response.json().catch(()=>null);
      const message=data?.choices?.[0]?.message||{};
@@ -59,6 +67,22 @@ Deno.serve(async(req:Request)=>{
      if(candidate.length>=40&&candidate.length<=1400){
       imagePrompt=candidate;
       interpreterModel=model;
+      const rawPanels=Array.isArray(parsed?.panels)?parsed.panels:[];
+      if(requestedCount>=2&&requestedCount<=10){
+       if(rawPanels.length!==requestedCount)return json({ok:false,error:"PANEL_PLAN_COUNT_MISMATCH",requested_count:requestedCount,received_count:rawPanels.length,message:"مدل نتوانست دقیقاً "+requestedCount+" مرحله متمایز بسازد؛ برای جلوگیری از تصویر با تعداد اشتباه، تولید متوقف شد."},422);
+       const seen=new Set<string>();
+       for(let index=0;index<rawPanels.length;index++){
+        const item=rawPanels[index]||{};
+        const title=String(item.title_fa||item.title||"").trim();
+        const panelPrompt=String(item.image_prompt||"").trim();
+        const key=title.normalize("NFKC").toLowerCase();
+        if(title.length<1||title.length>80||panelPrompt.length<30||panelPrompt.length>500||seen.has(key)){
+         return json({ok:false,error:"INVALID_PANEL_PLAN",requested_count:requestedCount,message:"شرح مراحل تصویر ناقص یا تکراری بود؛ هیچ تصویر ناقصی تولید نشد."},422);
+        }
+        seen.add(key);
+        panels.push({title,image_prompt:panelPrompt});
+       }
+      }
       break;
      }
     }catch(error){
@@ -68,16 +92,8 @@ Deno.serve(async(req:Request)=>{
    if(!imagePrompt){
     return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:lastUpstreamStatus||null,message:"پردازشگر زبانی رایگان فعلاً پاسخ معتبر نداد؛ برای جلوگیری از تولید تصویر بی‌ربط، درخواست متوقف شد."},503);
    }
-   const normalized=source.normalize("NFKC").replace(/[\u200c\u064b-\u065f]/g," ").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
-   const numberWords:any={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,"یک":1,"دو":2,"سه":3,"چهار":4,"پنج":5,"شش":6,"هفت":7,"هشت":8,"نه":9,"ده":10};
-   const countMatch=normalized.match(/(?:exactly\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\s*[-–]?\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
-   const requestedCount=countMatch?(Number(countMatch[1])||numberWords[countMatch[1].toLowerCase()]):0;
-   if(requestedCount>=2&&requestedCount<=10){
-    if(requestedCount===7)imagePrompt+=" FINAL COMPOSITION CONSTRAINT: show exactly seven and only seven distinct numbered panels in a single landscape infographic, arranged as four panels across the top row and three panels across the bottom row. No 3-by-3 grid, no eighth or ninth panel, no blank cells, no duplicate stages. Each panel contains one complete, clearly recognizable, different stage in the correct sequence, with a large visible number from 1 to 7.";
-    else imagePrompt+=" FINAL COMPOSITION CONSTRAINT: show exactly "+requestedCount+" and only "+requestedCount+" distinct numbered panels in one image, with no extra, blank, or duplicate panels. Each panel contains one complete, clearly recognizable, different stage in the correct sequence.";
-   }
-   if(imagePrompt.length>1550||imagePrompt.split(/\s+/).length>160)return json({ok:false,error:"PROMPT_INTERPRETER_OUTPUT_TOO_LONG",message:"دستور تصویری از ظرفیت موتور تصویر بیشتر است؛ برای جلوگیری از حذف جزئیات، تصویر ساخته نشد."},422);
-   return json({ok:true,image_prompt:imagePrompt,interpreter:"Kilo · Nemotron Free",model:interpreterModel,source_length:source.length,cost:0});
+   if(imagePrompt.length>1400||imagePrompt.split(/\\s+/).length>100)return json({ok:false,error:"PROMPT_INTERPRETER_OUTPUT_TOO_LONG",message:"دستور تصویری از ظرفیت موتور تصویر بیشتر است؛ برای جلوگیری از حذف جزئیات، تصویر ساخته نشد."},422);
+   return json({ok:true,image_prompt:imagePrompt,panels,requested_count:requestedCount,interpreter:"Kilo · Nemotron Free",model:interpreterModel,source_length:source.length,cost:0});
   }
   if(action==="submit"){
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
