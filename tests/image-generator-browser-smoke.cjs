@@ -81,7 +81,7 @@ const pollinationsImageUrl = "https://qvxlodifxnxzapyzmijh.supabase.co/storage/v
     assert.match(compiledPrompt, /no lotus flower/i);
     const spokenHawaPrompt = await page.evaluate(() => window.CoraImagePromptCompiler.compile("رابطه‌ی جنسی آدم و هوا"));
     assert.match(spokenHawaPrompt, /Adam and Eve/i);
-    assert.match(spokenHawaPrompt, /Both faces must be large/i);
+    assert.match(spokenHawaPrompt, /Their faces are prominent/i);
     assert.match(spokenHawaPrompt, /intimate romantic union/i);
     assert.doesNotMatch(spokenHawaPrompt, /Original request \(Persian; preserve its meaning exactly\)/i);
 
