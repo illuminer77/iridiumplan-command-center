@@ -1089,6 +1089,16 @@
     return { url: publicUrl, provider: "Pollinations Classic · Sana", width: outputWidth, height: outputHeight };
   }
 
+  function getRequestedPanelCount(sourceText) {
+    const normalized = String(sourceText || "").normalize("NFKC")
+      .replace(/[\\u200c\\u064b-\\u065f]/g, " ")
+      .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+    const words = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, "یک":1, "دو":2, "سه":3, "چهار":4, "پنج":5, "شش":6, "هفت":7, "هشت":8, "نه":9, "ده":10 };
+    const match = normalized.match(/(?:exactly\\s+)?(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\\s*[-–]?\\s*(?:stages?|steps?|panels?|frames?|مرحله(?:\\s*(?:ها|ی|ای))?|گام(?:\\s*(?:ها|ی|ای))?)/i);
+    const count = match ? (Number(match[1]) || words[match[1].toLowerCase()]) : 0;
+    return Number.isInteger(count) && count >= 2 && count <= 10 ? count : 0;
+  }
+
   async function prepareImagePrompt(originalPrompt) {
     const source = String(originalPrompt || "").trim();
     if (!source) throw new Error("توصیف تصویر خالی است.");
@@ -1106,10 +1116,12 @@
   window.CoraImageEngine = {
     generate: async function (promptText, width, height, onProgress) {
       const interpreted = await prepareImagePrompt(promptText);
-      return generatePollinationsImage(interpreted, width, height, onProgress);
+      const panelCount = getRequestedPanelCount(promptText);
+      const outputHeight = panelCount >= 5 ? Math.min(Number(height) || 768, 576) : height;
+      return generatePollinationsImage(interpreted, width, outputHeight, onProgress);
     }
   };
-  window.CoraImagePromptCompiler = { compile: prepareImagePrompt };
+  window.CoraImagePromptCompiler = { compile: prepareImagePrompt, getPanelCount: getRequestedPanelCount };
 
   let imageProgressTimer = null;
   let imageProgressStarted = 0;
@@ -1313,18 +1325,19 @@
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
         const passes = Math.max(0, Math.min(7, Number(data.passes) || 0));
-        const requestedSize = 768;
+        const requestedWidth = 768;
+        const requestedHeight = getRequestedPanelCount(originalPrompt) >= 5 ? 576 : 768;
         // Generate directly from the user's browser IP; the free Classic endpoint rate-limits by IP.
         let result;
         try {
-          const generated = await generatePollinationsImage(promptText, requestedSize, requestedSize, function (detail) {
+          const generated = await generatePollinationsImage(promptText, requestedWidth, requestedHeight, function (detail) {
             imageProgress("تولید تصویر رایگان", 48, detail, 0);
           });
           result = { image: { url: generated.url, provider: generated.provider } };
         } catch (directError) {
           if (directError && directError.code === "IMAGE_STORAGE_FAILED") throw directError;
           // The server may still have free AI Horde capacity; it refuses every non-zero quote.
-          result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale });
+          result = await imageApi("submit", { prompt: promptText, width: requestedWidth, height: requestedHeight, upscale: upscale });
         }
         if (result.image && result.image.url) {
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
