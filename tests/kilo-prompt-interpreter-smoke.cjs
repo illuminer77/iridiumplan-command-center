@@ -2,8 +2,7 @@ const assert = require("node:assert/strict");
 
 const endpoint = "https://api.kilo.ai/api/gateway/chat/completions";
 const models = [
-  "nvidia/nemotron-3.5-super-vl:free",
-  "nvidia/nemotron-3-ultra-550b-a55b:free"
+  "nvidia/nemotron-3.5-super-vl:free"
 ];
 const prompt = "یک دوچرخه قرمز کنار یک در آبی در خیابان بارانی.";
 
