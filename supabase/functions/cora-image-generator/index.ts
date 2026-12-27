@@ -75,9 +75,11 @@ Deno.serve(async(req:Request)=>{
        if(rawPanels.length!==requestedCount)return json({ok:false,error:"PANEL_PLAN_COUNT_MISMATCH",requested_count:requestedCount,received_count:rawPanels.length,message:"مدل نتوانست دقیقاً "+requestedCount+" مرحله متمایز بسازد؛ برای جلوگیری از تصویر با تعداد اشتباه، تولید متوقف شد."},422);
        const seen=new Set<string>();
        const seenPrompts=new Set<string>();
+       const isButterflySequence=requestedCount===7&&/butterfl|پروانه/i.test(source);
+       const butterflyTitles=["تخم پروانه","لارو تازه‌متولد","کرم کوچک","کرم بالغ","شفیره","خروج پروانه","پروانه بالغ"];
        for(let index=0;index<rawPanels.length;index++){
         const item=rawPanels[index]||{};
-        const title=String(item.title_fa||item.title||"").trim();
+        const title=isButterflySequence?butterflyTitles[index]:String(item.title_fa||item.title||"").trim();
         const panelPrompt=String(item.image_prompt||"").trim();
         const key=title.normalize("NFKC").toLowerCase();
         const promptKey=panelPrompt.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
