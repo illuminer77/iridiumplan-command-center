@@ -1577,7 +1577,7 @@
         controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
         renderControl();
         const baseImage = await waitForImageJob(result.id, 5, 15, "تولید تصویر پایه");
-        await runImagePipeline(baseImage.url, promptText, upscale, originalPrompt);
+        await runImagePipeline(baseImage.url, promptText, upscale, originalPrompt, baseImage.provider);
       } else if (type === "provider") {
         data.priority = Number(data.priority || 100);
         data.query_params = parseJsonInput(data.query_params, "Query parameters");
