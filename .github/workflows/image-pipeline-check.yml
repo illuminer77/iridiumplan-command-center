@@ -16,6 +16,7 @@ jobs:
           node-version: 20
       - name: Check application JavaScript
         run: |
+          node tests/auth-refresh-race-smoke.cjs
           node --check app.js
           node --check cora-video-studio.js
       - name: Run image pipeline regression
