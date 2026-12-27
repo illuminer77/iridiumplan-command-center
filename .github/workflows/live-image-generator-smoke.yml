@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: cora-free-image-provider-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   live-image-generator:
     runs-on: ubuntu-latest
