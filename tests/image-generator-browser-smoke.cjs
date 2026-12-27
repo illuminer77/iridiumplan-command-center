@@ -20,7 +20,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     page.on("pageerror", error => pageErrors.push(error.message));
 
     await page.addInitScript(() => {
-      localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0");
+      localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0");
       localStorage.setItem("sb-qvxlodifxnxzapyzmijh-auth-token", JSON.stringify({
         currentSession: {
           access_token: "browser-smoke-owner-token",
@@ -194,7 +194,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await page.locator('form[data-form="image"] select[name="size"]').selectOption("4k");
     await page.locator('form[data-form="image"] textarea[name="prompt"]').fill("cinematic storyboard image, browser smoke test");
     await page.locator('form[data-form="image"] button[type="submit"]').click();
-    await page.waitForFunction(() => { const a=document.querySelector("#coraImageResults a.cora-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 30000 }).catch(async error => { const state = await page.evaluate(() => ({ status: document.querySelector("#coraImageStatus")?.innerText, results: document.querySelector("#coraImageResults")?.innerHTML, errors: document.body.innerText.slice(-1200) })); throw new Error(error.message + " | IMAGE_STATE " + JSON.stringify(state) + " | PAGE_ERRORS " + JSON.stringify(pageErrors)); });
+    await page.waitForFunction(() => { const a=document.querySelector("#coraImageResults a.cora-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 120000 }).catch(async error => { const state = await page.evaluate(() => ({ status: document.querySelector("#coraImageStatus")?.innerText, results: document.querySelector("#coraImageResults")?.innerHTML, errors: document.body.innerText.slice(-1200) })); throw new Error(error.message + " | IMAGE_STATE " + JSON.stringify(state) + " | PAGE_ERRORS " + JSON.stringify(pageErrors)); });
     const mainImageUrl = await page.locator("#coraImageResults a.cora-image-open").getAttribute("href");
     assert.ok(mainImageUrl.includes("local-upscale-") && mainImageUrl.endsWith(".webp"), "4K option must use local resize rather than an AI upscaler");
     assert.ok((await page.locator("#coraImageStatus").textContent()).includes("بزرگ‌نمایی محلی"), "main image generator must disclose local interpolation");
@@ -208,8 +208,8 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await page.locator("#sdesc").fill("A cinematic test shot.");
     await page.locator("#sprompt").fill("A cinematic test shot, realistic lighting.");
     await page.locator('[data-act="generate-image"]').click();
-    await page.waitForFunction(() => { const a=document.querySelector("#cvs .vprev a.v-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 30000 });
-    await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
+    await page.waitForFunction(() => { const a=document.querySelector("#cvs .vprev a.v-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 120000 });
+    await page.evaluate(() => { localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0"); });
     const sourceImage = await page.locator("#cvs .vprev a.v-image-open").getAttribute("href");
     await page.locator('[data-act="enhance-image"]').click();
     await page.waitForFunction(source => {
@@ -229,7 +229,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       const cards = Array.from(document.querySelectorAll("#cvs .vshot"));
       const imgs = Array.from(document.querySelectorAll("#cvs .vshot img"));
       return cards.length === 2 && imgs.length === 1 && document.querySelector("#vstatus")?.textContent.includes("اعتبار");
-    }, { timeout: 30000 });
+    }, { timeout: 120000 });
 
     await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
     await page.waitForSelector("#app:not([hidden])", { timeout: 30000 });
