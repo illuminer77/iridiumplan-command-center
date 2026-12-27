@@ -53,7 +53,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       if (body.action === "interpret_prompt") {
         interpretedInputs.push(body.prompt);
         const source = String(body.prompt || "");
-        const panelLayout = /(?:هفت|seven|7)\\s*(?:مرحله|stages?)/i.test(source)
+        const panelLayout = /(?:هفت|seven|7)\s*(?:مرحله|stages?)/i.test(source)
           ? " FINAL COMPOSITION CONSTRAINT: exactly seven separate, equal-sized chronological panels; four panels across the top row and three across the bottom row. No extra panels, no duplicated stages, and no unrelated subjects."
           : "";
         const imagePrompt = body.prompt === "OVERSIZE"
