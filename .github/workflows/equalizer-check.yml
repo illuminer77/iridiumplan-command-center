@@ -1,4 +1,4 @@
-name: CORA radial equalizer checks
+name: CORA 3D face and image checks
 
 on:
   push:
@@ -46,7 +46,7 @@ jobs:
           node --check tests/image-generator-browser-smoke.cjs
           node --check tests/aihorde-anonymous-image-dry-run.cjs
           node --check tests/pollinations-classic-image-smoke.cjs
-      - name: Check equalizer and app integration
+      - name: Check 3D face and app integration
         run: node tests/equalizer-smoke.cjs
       - name: Check CORA Video Studio and AI enhancement regressions
         run: node tests/video-studio-smoke.cjs
