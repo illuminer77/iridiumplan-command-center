@@ -45,6 +45,13 @@
     if (welcome) welcome.remove();
   }
 
+  function handleInvalidSession(payload) {
+    if (!payload || payload.error !== "SESSION_INVALID") return false;
+    if (sb.auth && typeof sb.auth.clearLocalSession === "function") sb.auth.clearLocalSession();
+    $("loginerr").textContent = "نشست قبلی توسط سرور لغو شده است. دوباره وارد حساب شو.";
+    return true;
+  }
+
   async function coreCall(action, extra) {
     const result = await sb.auth.getSession();
     const session = result && result.data && result.data.session;
@@ -64,7 +71,10 @@
     let payload = {};
     try { payload = raw ? JSON.parse(raw) : {}; }
     catch (_) { throw new Error("پاسخ هسته مرکزی قابل‌خواندن نیست (HTTP " + response.status + ")."); }
-    if (!response.ok) throw new Error(payload.message || payload.detail || payload.error || "خطای هسته مرکزی (" + response.status + ").");
+    if (!response.ok) {
+      handleInvalidSession(payload);
+      throw new Error(payload.message || payload.detail || payload.error || "خطای هسته مرکزی (" + response.status + ").");
+    }
     return payload;
   }
 
@@ -122,6 +132,7 @@
       const contentType = response.headers.get("content-type") || "";
       if (!response.ok) {
         const errorBody = await response.json().catch(() => ({}));
+        handleInvalidSession(errorBody);
         throw new Error(errorBody.message || errorBody.error || "خطای ارسال پیام (" + response.status + ").");
       }
       if (!contentType.includes("text/event-stream")) {
@@ -928,7 +939,10 @@
     const raw = await response.text();
     let data = {};
     try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
-    if (!response.ok) throw new Error(data.message || data.error || "خطای سرویس تصویر (" + response.status + ").");
+    if (!response.ok) {
+      handleInvalidSession(data);
+      throw new Error(data.message || data.error || "خطای سرویس تصویر (" + response.status + ").");
+    }
     return data;
   }
 
