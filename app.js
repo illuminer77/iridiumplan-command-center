@@ -1173,25 +1173,15 @@
         const upscale = selected === "4k";
         const passes = Math.max(0, Math.min(7, Number(data.passes) || 0));
         const requestedSize = 768;
-        // No artificial client-side delay; provider limits are handled by failover.
-        const preferHorde = localStorage.getItem("cora.image.providerPriority") === "horde";
-        let result;
-        try {
-          result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale, prefer_horde: preferHorde });
-        } catch (providerError) {
-          if (!preferHorde) throw providerError;
-          localStorage.setItem("cora.image.providerPriority", "pollinations");
-          result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale, prefer_horde: false });
-        }
+        // One request per action; the server selects only verified free providers.
+        const result = await imageApi("submit", { prompt: promptText, width: requestedSize, height: requestedSize, upscale: upscale });
         if (result.image && result.image.url) {
-          localStorage.setItem("cora.image.providerPriority", "pollinations");
           localStorage.setItem("cora.pollinations.last", String(Date.now()));
           controlNotice = passes ? "تصویر پایه آماده شد؛ " + passes + " مرحلهٔ بازسازی اختیاری شروع می‌شود." : "تصویر با یک مرحلهٔ مستقیم آماده شد؛ بازسازی اضافی اجرا نشد.";
           renderControl();
           await runImagePipeline(result.image.url, promptText, upscale, passes, originalPrompt);
           return;
         }
-        localStorage.setItem("cora.image.providerPriority", "horde");
         controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
         renderControl();
         const baseImage = await waitForImageJob(result.id, 5, 15, "تولید تصویر پایه");
