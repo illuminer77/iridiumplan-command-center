@@ -1200,7 +1200,7 @@
       const binary = atob(encoded);
       const bytes = new Uint8Array(binary.length);
       for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-      if (bytes.length < 10000 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) {
+      if (bytes.length < 1000 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) {
         const error = new Error("خروجی OVH SDXL امضای PNG معتبر ندارد.");
         error.code = "OVH_SDXL_INVALID_IMAGE";
         throw error;
