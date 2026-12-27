@@ -149,7 +149,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     assert.ok(compiledPrompts.every(value => value.length <= 1550), "compiled prompts must never exceed the full provider payload limit");
     assert.ok(compiledPrompts.every((value, i) => value === "SEMANTIC_TRANSLATION: " + promptFidelityCases[i] + "; accurate visual representation, high detail, coherent scene."),
       "every prompt must be semantically compiled through the server before image generation");
-    await assert.rejects(() => page.evaluate(() => window.CoraImagePromptCompiler.compile("OVERSIZE")), /دستور تصویری معتبر/);
+    await assert.rejects(() => page.evaluate(() => window.CoraImagePromptCompiler.compile("OVERSIZE")), /طرح تصویری معتبر/);
     assert.deepEqual(interpretedInputs.slice(0, promptFidelityCases.length), promptFidelityCases,
       "the interpreter must receive the exact original user text without substitutions");
     const sevenPanelPlan = await page.evaluate(() => window.CoraImagePromptCompiler.compilePlan("هفت مرحله از چرخه زندگی پروانه از تخم تا پروانه بالغ"));
