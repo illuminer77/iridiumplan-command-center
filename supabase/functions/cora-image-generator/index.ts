@@ -99,7 +99,8 @@ Deno.serve(async(req:Request)=>{
     if(requestedCount===7)imagePrompt+=" FINAL COMPOSITION CONSTRAINT: show exactly seven and only seven distinct numbered panels in a single landscape infographic, arranged as four panels across the top row and three panels across the bottom row. No 3-by-3 grid, no eighth or ninth panel, no blank cells, no duplicate stages. Each panel contains one complete, clearly recognizable, different stage in the correct sequence, with a large visible number from 1 to 7.";
     else imagePrompt+=" FINAL COMPOSITION CONSTRAINT: show exactly "+requestedCount+" and only "+requestedCount+" distinct numbered panels in one image, with no extra, blank, or duplicate panels. Each panel contains one complete, clearly recognizable, different stage in the correct sequence.";
    }
-   if(imagePrompt.length>1550||imagePrompt.split(/\\s+/).length>160)return json({ok:false,error:"PROMPT_INTERPRETER_OUTPUT_TOO_LONG",message:"دستور تصویری از ظرفیت موتور تصویر بیشتر است؛ برای جلوگیری از حذف جزئیات، تصویر ساخته نشد."},502);\n   return json({ok:true,image_prompt:imagePrompt,interpreter:"Kilo · Nemotron Free",model:data?.model||"nvidia/nemotron-3.5-super-vl:free",source_length:source.length,cost:0});
+   if(imagePrompt.length>1550||imagePrompt.split(/\s+/).length>160)return json({ok:false,error:"PROMPT_INTERPRETER_OUTPUT_TOO_LONG",message:"دستور تصویری از ظرفیت موتور تصویر بیشتر است؛ برای جلوگیری از حذف جزئیات، تصویر ساخته نشد."},502);
+   return json({ok:true,image_prompt:imagePrompt,interpreter:"Kilo · Nemotron Free",model:data?.model||"nvidia/nemotron-3.5-super-vl:free",source_length:source.length,cost:0});
   }
   if(action==="submit"){
    const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1800):"";if(!prompt)return json({error:"PROMPT_REQUIRED"},400);
