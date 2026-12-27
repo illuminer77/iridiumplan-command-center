@@ -1274,6 +1274,7 @@
     visible = !document.hidden;
     if (host) {
       host.removeEventListener("pointermove", pointerMove);
+      host.removeEventListener("pointerdown", pointerDown);
       host.removeEventListener("pointerleave", pointerLeave);
       host.addEventListener("pointermove", pointerMove, { passive: true });
       host.addEventListener("pointerdown", pointerDown, { passive: true });
