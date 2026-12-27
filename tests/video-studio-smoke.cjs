@@ -6,8 +6,8 @@ const app = fs.readFileSync("app.js", "utf8");
 const studio = fs.readFileSync("cora-video-studio.js", "utf8");
 const edge = fs.readFileSync("supabase/functions/cora-image-generator/index.ts", "utf8");
 
-assert.match(html, /app\\.js\\?v=20261228-structured-panels-local-upscale-v11/);
-assert.match(html, /cora-video-studio\\.js\\?v=20261228-local-resample-v1/);
+assert.ok(html.includes("app.js?v=20261228-structured-panels-local-upscale-v11"));
+assert.ok(html.includes("cora-video-studio.js?v=20261228-local-resample-v1"));
 assert.match(html, /id="settingsButton"/);
 assert.match(html, /id="imageGeneratorButton"/);
 
@@ -25,7 +25,7 @@ assert.match(app, /imageSmoothingQuality = "high"/);
 assert.match(app, /local-upscale-/);
 assert.match(app, /تا 3072px · بزرگ‌نمایی محلی/);
 assert.match(app, /imageApi\("interpret_prompt"/);
-assert.match(app, /image\.pollinations\.ai\\/prompt/);
+assert.ok(app.includes("image.pollinations.ai/prompt"));
 assert.match(app, /Pollinations Classic · Sana/);
 assert.doesNotMatch(app, /imageApi\("(?:refine_submit|upscale_submit|upscale_status)"/);
 assert.doesNotMatch(app, /controlSelect\("بازسازی اضافی"/);
