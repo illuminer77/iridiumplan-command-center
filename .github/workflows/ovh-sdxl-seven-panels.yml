@@ -8,8 +8,8 @@ on:
       - ".github/workflows/ovh-sdxl-seven-panels.yml"
   workflow_dispatch:
 concurrency:
-  group: cora-ovh-seven-panels
-  cancel-in-progress: true
+  group: cora-free-image-provider-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
