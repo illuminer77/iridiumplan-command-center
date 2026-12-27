@@ -63,7 +63,7 @@ async function enhanceShotImage(index=n){
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   ctx.drawImage(source,0,0,width,height);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",0.92));
-  if(!blob||blob.size<100)throw new Error("ساخت فایل تصویر بزرگ‌نمایی‌شده ناموفق بود.");
+  if(!blob||blob.size<20)throw new Error("ساخت فایل تصویر بزرگ‌نمایی‌شده ناموفق بود.");
   const authResult=await authClient.auth.getSession();
   const session=authResult&&authResult.data&&authResult.data.session;
   if(!session?.user?.id)throw new Error("نشست ورود معتبر نیست؛ برای ذخیره تصویر دوباره وارد شو.");
