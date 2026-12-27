@@ -15,7 +15,7 @@ Deno.serve(async(req:Request)=>{
  const action=typeof body.action==="string"?body.action:"";const apiKey="0000000000";const base="https://aihorde.net/api/v2";const agent="Iridiumplan-CORA:1.1:owner-integration";
  async function submitFreeStableDiffusion(payload:Record<string,unknown>){
   const headers={apikey:apiKey,"Content-Type":"application/json","Client-Agent":agent};
-  const quoteResponse=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:true}),signal:AbortSignal.timeout(20000)});
+  const quoteResponse=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:true}),signal:AbortSignal.timeout(30000)});
   const quote=await quoteResponse.json().catch(()=>({}));
   const quoted=Number(quote.kudos);
   if(!quoteResponse.ok||!Number.isFinite(quoted))return{ok:false,status:503,error:"FREE_QUOTE_UNAVAILABLE",message:"سهمیه یا پاسخ موتور رایگان Stable Diffusion قابل تأیید نیست؛ برای جلوگیری از مصرف اعتبار، درخواست ارسال نشد."};
@@ -66,7 +66,7 @@ Deno.serve(async(req:Request)=>{
     }
    }
    if(!imagePrompt){
-    return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:lastUpstreamStatus||null,message:"پردازشگرهای زبانی رایگان فعلاً پاسخ معتبر ندادند؛ برای جلوگیری از تولید تصویر بی‌ربط، درخواست متوقف شد."},503);
+    return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:lastUpstreamStatus||null,message:"پردازشگر زبانی رایگان فعلاً پاسخ معتبر نداد؛ برای جلوگیری از تولید تصویر بی‌ربط، درخواست متوقف شد."},503);
    }
    const normalized=source.normalize("NFKC").replace(/[\u200c\u064b-\u065f]/g," ").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
    const numberWords:any={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,"یک":1,"دو":2,"سه":3,"چهار":4,"پنج":5,"شش":6,"هفت":7,"هشت":8,"نه":9,"ده":10};
