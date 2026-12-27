@@ -53,14 +53,21 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       if (body.action === "interpret_prompt") {
         interpretedInputs.push(body.prompt);
         const source = String(body.prompt || "");
-        const panelLayout = /(?:هفت|seven|7)\s*(?:مرحله|stages?)/i.test(source)
-          ? " FINAL COMPOSITION CONSTRAINT: exactly seven separate, equal-sized chronological panels; four panels across the top row and three panels across the bottom row. No extra panels, no duplicated stages, and no unrelated subjects."
-          : "";
+        const isSevenStage = /(?:هفت|seven|7)\\s*(?:مرحله|stages?)/i.test(source);
+        const panels = isSevenStage ? [
+          ["تخم", "A single butterfly egg attached to a green leaf, close-up natural history scene."],
+          ["لارو", "A tiny butterfly larva hatching from its egg on a leaf, one clear subject."],
+          ["کرم", "A young caterpillar feeding on a fresh green leaf, macro natural history scene."],
+          ["رشد", "A larger mature caterpillar resting on a leaf after growing, one clear subject."],
+          ["شفیره", "A butterfly chrysalis hanging from a twig, close-up natural history scene."],
+          ["خروج", "An adult butterfly emerging from its chrysalis, wings unfolding, one clear subject."],
+          ["پروانه بالغ", "A fully formed adult butterfly resting on a flower with open colorful wings."]
+        ].map(([title, image_prompt]) => ({ title, image_prompt })) : [];
         const imagePrompt = body.prompt === "OVERSIZE"
           ? "x".repeat(1601)
-          : "SEMANTIC_TRANSLATION: " + source + "; accurate visual representation, high detail, coherent scene." + panelLayout;
+          : "SEMANTIC_TRANSLATION: " + source + "; accurate visual representation, high detail, coherent scene.";
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-          ok: true, image_prompt: imagePrompt
+          ok: true, image_prompt: imagePrompt, panels, requested_count: isSevenStage ? 7 : 0
         }) });
       } else if (body.action === "upscale_submit" || body.action === "upscale_status") {
         upscaleRequests += 1;
