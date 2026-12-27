@@ -71,15 +71,18 @@ Deno.serve(async(req:Request)=>{
       if(requestedCount>=2&&requestedCount<=10){
        if(rawPanels.length!==requestedCount)return json({ok:false,error:"PANEL_PLAN_COUNT_MISMATCH",requested_count:requestedCount,received_count:rawPanels.length,message:"مدل نتوانست دقیقاً "+requestedCount+" مرحله متمایز بسازد؛ برای جلوگیری از تصویر با تعداد اشتباه، تولید متوقف شد."},422);
        const seen=new Set<string>();
+       const seenPrompts=new Set<string>();
        for(let index=0;index<rawPanels.length;index++){
         const item=rawPanels[index]||{};
         const title=String(item.title_fa||item.title||"").trim();
         const panelPrompt=String(item.image_prompt||"").trim();
         const key=title.normalize("NFKC").toLowerCase();
-        if(title.length<1||title.length>80||panelPrompt.length<30||panelPrompt.length>500||seen.has(key)){
+        const promptKey=panelPrompt.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+        if(title.length<1||title.length>80||panelPrompt.length<30||panelPrompt.length>500||seen.has(key)||seenPrompts.has(promptKey)){
          return json({ok:false,error:"INVALID_PANEL_PLAN",requested_count:requestedCount,message:"شرح مراحل تصویر ناقص یا تکراری بود؛ هیچ تصویر ناقصی تولید نشد."},422);
         }
         seen.add(key);
+        seenPrompts.add(promptKey);
         panels.push({title,image_prompt:panelPrompt});
        }
       }
