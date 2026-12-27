@@ -46,6 +46,8 @@ const { chromium } = require("playwright");
     const page = await browser.newPage({ viewport: { width: 620, height: 620 }, deviceScaleFactor: 1 });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
+    // Force the fallback CDN so this test proves recovery when jsDelivr is unreachable.
+    await page.route("https://cdn.jsdelivr.net/npm/three@0.180.0/**", route => route.abort("failed"));
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
     await page.goto("http://127.0.0.1:" + server.address().port + "/tests/cora-facecap-harness.html");
     await page.evaluate(() => window.CoraFace.mount(document.querySelector(".portrait-stage")));
