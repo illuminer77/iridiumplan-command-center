@@ -26,7 +26,7 @@ const prompt = "یک دوچرخه قرمز کنار یک در آبی در خیا
             { role: "user", content: prompt }
           ]
         }),
-        signal: AbortSignal.timeout(25000)
+        signal: AbortSignal.timeout(30000)
       });
       if (!response.ok) {
         lastError = model + " returned HTTP " + response.status;
