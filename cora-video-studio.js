@@ -26,7 +26,9 @@ async function generateShotImage(index=n,fromBatch=false){
    catch(directError){if(directError&&directError.code==="IMAGE_STORAGE_FAILED")throw directError;if(status())status().textContent="موتور مستقیم در دسترس نبود؛ بررسی موتور جایگزین رایگان…";}
   }
   if(!imageUrl){
-   const job=await imageCall("submit",{prompt:fullPrompt,width:dims[0],height:dims[1]});
+   if(!window.CoraImagePromptCompiler||typeof window.CoraImagePromptCompiler.compile!=="function")throw Error("مترجم معنایی تصویر در دسترس نیست؛ از ارسال پرامپت خام جلوگیری شد.");
+   const fallbackPrompt=await window.CoraImagePromptCompiler.compile(fullPrompt);
+   const job=await imageCall("submit",{prompt:fallbackPrompt,width:dims[0],height:dims[1]});
    if(job.image?.url){imageUrl=job.image.url;localStorage.setItem("cora.pollinations.last",String(Date.now()));}
    else{
     if(status())status().textContent=job.message||(job.models?.length?"مدل‌های فعال: "+job.models.join("، "):"در صف پردازشگرهای رایگان…");
