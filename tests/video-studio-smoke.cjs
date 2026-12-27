@@ -69,7 +69,7 @@ assert.ok(edge.includes("max_tokens:2048"));
 assert.ok(edge.includes('requestBody.response_format={type:"json_object"}'));
 assert.ok(edge.includes("FINAL COMPOSITION CONSTRAINT"));
 assert.match(edge,/FINAL COMPOSITION CONSTRAINT/);
-assert.match(edge,/four panels across the top row and three across the bottom row/);
+assert.match(edge,/four panels across the top row and three panels across the bottom row/);
 assert.match(edge,/action==="refine_submit"/);
 assert.match(edge,/source_processing:"img2img"/);
 assert.match(edge,/const denoisingStrength=\[0,0\.22,0\.19,0\.16,0\.14,0\.12,0\.10,0\.09\]/);
