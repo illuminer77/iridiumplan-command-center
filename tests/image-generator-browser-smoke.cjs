@@ -162,9 +162,13 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await page.waitForSelector('form[data-form="image"]', { timeout: 15000 });
     const size = await page.locator('form[data-form="image"] select[name="size"]').inputValue();
     assert.equal(size, "1k", "free base generation must be selected by default");
+    await page.locator('form[data-form="image"] select[name="size"]').selectOption("4k");
     await page.locator('form[data-form="image"] textarea[name="prompt"]').fill("cinematic storyboard image, browser smoke test");
     await page.locator('form[data-form="image"] button[type="submit"]').click();
     await page.waitForFunction(() => { const a=document.querySelector("#coraImageResults a.cora-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 30000 }).catch(async error => { const state = await page.evaluate(() => ({ status: document.querySelector("#coraImageStatus")?.innerText, results: document.querySelector("#coraImageResults")?.innerHTML, errors: document.body.innerText.slice(-1200) })); throw new Error(error.message + " | IMAGE_STATE " + JSON.stringify(state) + " | PAGE_ERRORS " + JSON.stringify(pageErrors)); });
+    const mainImageUrl = await page.locator("#coraImageResults a.cora-image-open").getAttribute("href");
+    assert.ok(mainImageUrl.includes("local-upscale-") && mainImageUrl.endsWith(".webp"), "4K option must use local resize rather than an AI upscaler");
+    assert.ok((await page.locator("#coraImageStatus").textContent()).includes("بزرگ‌نمایی محلی"), "main image generator must disclose local interpolation");
     await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
 
     await page.locator("#closeSettings").click();
@@ -216,7 +220,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     assert.equal(asyncJobs, 0, "a nonzero 8-Kudos quote must never create a job");
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
     assert.equal(upscaleRequests, 0, "local resize must not call the unavailable AI upscaler");
-    assert.equal(storageUploads, 3, "two generated images and one local resize must be stored");
+    assert.equal(storageUploads, 4, "main image, main local resize, storyboard image, and storyboard local resize must be stored");
     console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", pollinationsRequests, semanticInterpretations: interpretedInputs.length, successfulPollinationsImages: 2, aiHordeQuoteRefusals: aiHordeSubmissions, hordeJobsCreated: asyncJobs, storyboardCards: 2, localResize: true, storageUploads, originalComparison: true, persistence: true }));
   } finally {
     await browser.close();
