@@ -18,7 +18,7 @@ const endpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/genera
   await fs.mkdir(out, { recursive: true });
   const results = [];
   for (let i = 0; i < stages.length; i++) {
-    if (i > 0) await sleep(70000);
+    if (i > 0) await sleep(31000);
     const [label, prompt] = stages[i];
     let response, raw;
     for (let attempt = 1; attempt <= 3; attempt++) {
