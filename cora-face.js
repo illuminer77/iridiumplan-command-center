@@ -3,7 +3,7 @@
   "use strict";
 
   const THREE_VERSION = "0.180.0";
-  const MODEL_URL = new URL("./assets/cora-female-face.glb", document.baseURI).href;
+  const MODEL_URL = new URL("./assets/cora-female-face.glb?v=20261228-facecap-rig-v1", document.baseURI).href;
   const CDN = "https://cdn.jsdelivr.net/npm/three@" + THREE_VERSION;
   const EMOTIONS = {
     neutral: 0xb8a3ff,
