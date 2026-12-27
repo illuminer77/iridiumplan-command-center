@@ -41,7 +41,7 @@ const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; chars
       return { width: canvas.width, height: canvas.height, frames: Number(canvas.dataset.frames || 0), renderer: canvas.dataset.renderer };
     });
     assert.ok(before.width > 100 && before.height > 100, "WebGL render target must have a useful resolution.");
-    assert.equal(before.renderer, "webgl2-volumetric-face");
+    assert.equal(before.renderer, "threejs-reference-female-particles");
     assert.ok(before.frames > 0, "The WebGL renderer must complete an actual draw call.");
     await page.screenshot({ path: "cora-webgl-preview.png" });
     await page.evaluate(() => {
