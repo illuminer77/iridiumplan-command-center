@@ -1026,21 +1026,23 @@
       if (response.status === 402) {
         const rateLimit = await response.clone().json().catch(function () { return {}; });
         const code = rateLimit && (rateLimit.code || rateLimit.error && rateLimit.error.code);
-        if (code === "FREE_LIMIT" && attempt < 2) {
-          const retryHeader = response.headers.get("retry-after") || "";
-          const parsed = Number(retryHeader);
+        const retryHeader = response.headers.get("retry-after") || "";
+        const parsed = Number(retryHeader);
+        // The image endpoint may return an image-format rate-limit card instead of JSON.
+        const isFreeLimit = code === "FREE_LIMIT" || (Number.isFinite(parsed) && parsed > 0);
+        if (isFreeLimit && attempt < 2) {
           const retrySeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : 45;
           const delaySeconds = Math.max(2, Math.min(45, retrySeconds));
           if (onProgress) onProgress("سهمیه رایگان این IP موقتاً مصرف شده؛ تلاش دوباره پس از " + delaySeconds + " ثانیه.");
           await new Promise(function (resolve) { setTimeout(resolve, delaySeconds * 1000); });
           continue;
         }
-        const failure = new Error(code === "FREE_LIMIT"
+        const failure = new Error(isFreeLimit
           ? "سهمیه رایگان تصویر برای این اتصال فعلاً تمام شده است؛ پس از زمان اعلام‌شده دوباره تلاش کن."
           : "سرویس تصویر درخواست را نپذیرفت (HTTP 402).");
-        failure.code = code || "POLLINATIONS_PAYMENT_REQUIRED";
+        failure.code = code || (isFreeLimit ? "FREE_LIMIT" : "POLLINATIONS_PAYMENT_REQUIRED");
         failure.status = 402;
-        failure.retryAfter = response.headers.get("retry-after") || null;
+        failure.retryAfter = retryHeader || null;
         throw failure;
       }
       if ([429, 502, 503, 504].includes(response.status) && attempt < 2) {
