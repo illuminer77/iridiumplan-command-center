@@ -23,6 +23,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       const [html, app, studio] = await Promise.all([htmlResponse.text(), appResponse.text(), studioResponse.text()]);
       assert.ok(html.includes("app.js?v=20261228-ovh-png-validation-v16"), "Pages must reference the current OVH SDXL app build");
       assert.ok(html.includes("cora-video-studio.js?v=20261228-storage-auth-key-v3"), "Pages must reference the current storyboard build");
+      assert.ok(html.includes("cora-face.js?v=20261228-facecap-rig-v3"), "Pages must load the current 3D particle-face rig");
       assert.ok(html.includes('id="imageGeneratorButton"'), "Live UI must expose Image Generator");
       assert.ok(app.includes("async function prepareImagePlan") && app.includes("async function generatePanelComposite") && app.includes("composePanelBlobs"), "Live app must validate and compose exact-count independent stages");
       assert.ok(app.includes("async function generateOvhSdxlImage") && app.includes("async function generateFreeImage"), "Live app must use a free primary provider with fallback");
@@ -37,7 +38,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       return;
     } catch (error) {
       lastError = error.message;
-      if (/Live index\.html must return HTTP 200|Live app\.js must return HTTP 200|Live CORA Video Studio must return HTTP 200|Pages must reference the current OVH SDXL app build|Pages must reference the current storyboard build/.test(lastError)) {
+      if (/Live index\.html must return HTTP 200|Live app\.js must return HTTP 200|Live CORA Video Studio must return HTTP 200|Pages must reference the current OVH SDXL app build|Pages must reference the current storyboard build|Pages must load the current 3D particle-face rig/.test(lastError)) {
         await sleep(5000);
         continue;
       }
