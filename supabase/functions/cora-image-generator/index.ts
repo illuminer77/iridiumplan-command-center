@@ -32,9 +32,9 @@ Deno.serve(async(req:Request)=>{
   if(action==="interpret_prompt"){
    const source=typeof body.prompt==="string"?body.prompt.trim():"";
    if(!source||source.length>1600)return json({ok:false,error:"INVALID_PROMPT"},400);
-   const normalized=source.normalize("NFKC").replace(/[\\u200c\\u064b-\\u065f]/g," ").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+   const normalized=source.normalize("NFKC").replace(/[\u200c\u064b-\u065f]/g," ").replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
    const numberWords:any={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,"یک":1,"دو":2,"سه":3,"چهار":4,"پنج":5,"شش":6,"هفت":7,"هشت":8,"نه":9,"ده":10};
-   const countMatch=normalized.match(/(?:exactly\\s+)?(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\\s*[-–]?\\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
+   const countMatch=normalized.match(/(?:exactly\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)\s*[-–]?\s*(?:stages?|steps?|panels?|frames?|مرحله(?:ها|ی|ای)?|گام(?:ها|ی|ای)?)/i);
    const requestedCount=countMatch?(Number(countMatch[1])||numberWords[countMatch[1].toLowerCase()]):0;
    const panelInstruction=requestedCount>=2&&requestedCount<=10
     ?" The user requires exactly "+requestedCount+" sequential stages. Return a panels array with exactly "+requestedCount+" objects. Each object must have title_fa, a short Persian stage label, and image_prompt, a concise English prompt for one standalone image of only that stage. Make every stage visually distinct and chronologically correct. Do not describe a collage, grid, or multiple panels inside an individual image_prompt."
@@ -92,7 +92,7 @@ Deno.serve(async(req:Request)=>{
    if(!imagePrompt){
     return json({ok:false,error:"PROMPT_INTERPRETER_UNAVAILABLE",upstream_status:lastUpstreamStatus||null,message:"پردازشگر زبانی رایگان فعلاً پاسخ معتبر نداد؛ برای جلوگیری از تولید تصویر بی‌ربط، درخواست متوقف شد."},503);
    }
-   if(imagePrompt.length>1400||imagePrompt.split(/\\s+/).length>100)return json({ok:false,error:"PROMPT_INTERPRETER_OUTPUT_TOO_LONG",message:"دستور تصویری از ظرفیت موتور تصویر بیشتر است؛ برای جلوگیری از حذف جزئیات، تصویر ساخته نشد."},422);
+   if(imagePrompt.length>1400||imagePrompt.split(/\s+/).length>100)return json({ok:false,error:"PROMPT_INTERPRETER_OUTPUT_TOO_LONG",message:"دستور تصویری از ظرفیت موتور تصویر بیشتر است؛ برای جلوگیری از حذف جزئیات، تصویر ساخته نشد."},422);
    return json({ok:true,image_prompt:imagePrompt,panels,requested_count:requestedCount,interpreter:"Kilo · Nemotron Free",model:interpreterModel,source_length:source.length,cost:0});
   }
   if(action==="submit"){
