@@ -1036,13 +1036,6 @@
         const parsed = Number(retryHeader);
         // The image endpoint may return an image-format rate-limit card instead of JSON.
         const isFreeLimit = code === "FREE_LIMIT" || (Number.isFinite(parsed) && parsed > 0);
-        if (isFreeLimit && attempt < 2) {
-          const retrySeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : 65;
-          const delaySeconds = Math.max(65, Math.min(180, retrySeconds));
-          if (onProgress) onProgress("سهمیه رایگان این IP موقتاً مصرف شده؛ تلاش دوباره پس از " + delaySeconds + " ثانیه.");
-          await new Promise(function (resolve) { setTimeout(resolve, delaySeconds * 1000); });
-          continue;
-        }
         const failure = new Error(isFreeLimit
           ? "سهمیه رایگان تصویر برای این اتصال فعلاً تمام شده است؛ پس از زمان اعلام‌شده دوباره تلاش کن."
           : "سرویس تصویر درخواست را نپذیرفت (HTTP 402).");
@@ -1054,7 +1047,7 @@
         localStorage.setItem("cora.pollinations.lastError", failure.code);
         throw failure;
       }
-      if ([429, 502, 503, 504].includes(response.status) && attempt < 2) {
+      if ([502, 503, 504].includes(response.status) && attempt < 2) {
         const retryHeader = response.headers.get("retry-after") || "";
         const parsed = Number(retryHeader);
         const fallback = response.status === 429 ? 65 : 8;
