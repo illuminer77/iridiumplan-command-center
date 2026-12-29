@@ -212,7 +212,15 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
 
     await page.locator("#closeSettings").click();
     await page.locator('button[aria-label="استودیوی ویدئو"]').click();
-    await page.waitForSelector("#cvs.open", { timeout: 15000 });
+    await page.waitForSelector("#cvs.open", { timeout: 15000 }).catch(async error => {
+      const state = await page.evaluate(() => ({
+        trigger: document.querySelector('button[aria-label="استودیوی ویدئو"]')?.outerHTML || null,
+        studio: document.querySelector("#cvs")?.outerHTML.slice(0, 1200) || null,
+        hidden: document.querySelector("#settingsDrawer")?.hidden,
+        errors: document.body.innerText.slice(-1000)
+      }));
+      throw new Error(error.message + " | VIDEO_STUDIO_OPEN_STATE " + JSON.stringify(state) + " | PAGE_ERRORS " + JSON.stringify(pageErrors));
+    });
     await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
     await page.locator('[data-act="add"]').click();
     await page.locator("#sdesc").fill("A cinematic test shot.");
