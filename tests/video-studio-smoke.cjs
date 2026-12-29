@@ -6,7 +6,7 @@ const app = fs.readFileSync("app.js", "utf8");
 const studio = fs.readFileSync("cora-video-studio.js", "utf8");
 const edge = fs.readFileSync("supabase/functions/cora-image-generator/index.ts", "utf8");
 
-assert.ok(html.includes("app.js?v=20261228-pollinations-cooldown-v17"));
+assert.ok(html.includes("app.js?v=20261229-free-pool-horde-v18"));
 assert.ok(html.includes("cora-video-studio.js?v=20261229-storage-rest-v6"));
 assert.match(html, /id="settingsButton"/);
 assert.match(html, /id="imageGeneratorButton"/);
@@ -18,6 +18,9 @@ assert.match(app, /async function composePanelBlobs/);
 assert.match(app, /async function generateImagePlan/);
 assert.match(app, /async function generateOvhSdxlImage/);
 assert.match(app, /async function generateFreeImage/);
+assert.match(app, /async function generateHordeFreeImage/);
+assert.match(app, /AI Horde · verified zero-kudos GPU/);
+assert.match(app, /AI Horde فقط با تأیید هزینه صفر/);
 assert.ok(app.includes("oai.endpoints.kepler.ai.cloud.ovh.net"));
 assert.ok(app.includes("stable-diffusion-xl-base-v10"));
 assert.match(app, /cora\.ovh\.sdxl\.last/);
