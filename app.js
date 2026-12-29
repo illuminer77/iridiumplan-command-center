@@ -995,6 +995,12 @@
     const scale = Math.min(1, 768 / Math.max(requestedWidth, requestedHeight));
     const outputWidth = Math.max(256, Math.round(requestedWidth * scale / 64) * 64);
     const outputHeight = Math.max(256, Math.round(requestedHeight * scale / 64) * 64);
+    const blockedUntil = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0);
+    if (blockedUntil > Date.now()) {
+      const error = new Error("Pollinations در محدودیت موقت است؛ مسیر رایگان جایگزین فعال می‌شود.");
+      error.code = "POLLINATIONS_COOLDOWN";
+      throw error;
+    }
     const last = Number(localStorage.getItem("cora.pollinations.last") || 0);
     const cooldown = Math.max(0, 66000 - (Date.now() - last));
     if (cooldown > 0) {
@@ -1043,6 +1049,9 @@
         failure.code = code || (isFreeLimit ? "FREE_LIMIT" : "POLLINATIONS_PAYMENT_REQUIRED");
         failure.status = 402;
         failure.retryAfter = retryHeader || null;
+        const delay = isFreeLimit ? 6 * 60 * 1000 : 2 * 60 * 1000;
+        localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
+        localStorage.setItem("cora.pollinations.lastError", failure.code);
         throw failure;
       }
       if ([429, 502, 503, 504].includes(response.status) && attempt < 2) {
@@ -1060,6 +1069,9 @@
         failure.code = "POLLINATIONS_UNAVAILABLE";
         failure.status = response.status;
         failure.retryAfter = response.headers.get("retry-after") || null;
+        const delay = response.status === 429 ? 6 * 60 * 1000 : 90 * 1000;
+        localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
+        localStorage.setItem("cora.pollinations.lastError", failure.code);
         throw failure;
       }
       break;
@@ -1089,6 +1101,8 @@
     const contentType = jpeg ? "image/jpeg" : png ? "image/png" : "image/webp";
     const extension = jpeg ? "jpg" : png ? "png" : "webp";
     localStorage.setItem("cora.pollinations.last", String(Date.now()));
+    localStorage.removeItem("cora.pollinations.blockedUntil");
+    localStorage.removeItem("cora.pollinations.lastError");
     if (options.returnBlob) return { blob, provider: "Pollinations Classic · Sana", width: outputWidth, height: outputHeight };
     const path = "generated/" + session.user.id + "/" + crypto.randomUUID() + "." + extension;
     const storageUrl = SUPABASE_URL + "/storage/v1/object/cora-generated/" +
@@ -1144,6 +1158,12 @@
 
   async function generateOvhSdxlImage(promptText, width, height, onProgress, options) {
     options = options || {};
+    const blockedUntil = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0);
+    if (blockedUntil > Date.now()) {
+      const error = new Error("OVHcloud در مدار استراحت خودکار است؛ مسیر رایگان بعدی امتحان می‌شود.");
+      error.code = "OVH_SDXL_COOLDOWN";
+      throw error;
+    }
     const sessionResult = await sb.auth.getSession();
     const session = sessionResult && sessionResult.data && sessionResult.data.session;
     if (!session || !session.access_token || !session.user || !session.user.id) throw new Error("برای تولید تصویر باید وارد حساب مالک شده باشی.");
@@ -1207,6 +1227,8 @@
       }
       const blob = new Blob([bytes], { type: "image/png" });
       localStorage.setItem(cooldownKey, String(Date.now()));
+      localStorage.removeItem("cora.ovh.sdxl.blockedUntil");
+      localStorage.removeItem("cora.ovh.sdxl.lastError");
       const provider = "OVHcloud SDXL · free anonymous";
       if (options.returnBlob) return { blob, provider, width: 1024, height: 1024 };
       const url = await uploadGeneratedImageBlob(blob, onProgress, "image/png", "png");
@@ -1222,8 +1244,24 @@
       return await generateOvhSdxlImage(promptText, width, height, onProgress, options);
     } catch (ovhError) {
       if (ovhError && ovhError.code === "IMAGE_STORAGE_FAILED") throw ovhError;
-      if (onProgress) onProgress("OVH SDXL موقتاً در دسترس نیست؛ استفاده از مسیر رایگان جایگزین Pollinations Classic…");
-      return generatePollinationsImage(promptText, width, height, onProgress, options);
+      if (!ovhError || ovhError.code !== "OVH_SDXL_COOLDOWN") {
+        const status = Number(ovhError && ovhError.status || 0);
+        const delay = status === 429 ? 6 * 60 * 1000 : status >= 500 ? 2 * 60 * 1000 : 90 * 1000;
+        localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
+        localStorage.setItem("cora.ovh.sdxl.lastError", String(ovhError && (ovhError.code || ovhError.message) || "provider unavailable").slice(0, 160));
+      }
+      if (onProgress) onProgress("OVHcloud به‌طور موقت از مدار خارج شد؛ مسیر رایگان بعدی: Pollinations Classic…");
+      try {
+        return await generatePollinationsImage(promptText, width, height, onProgress, options);
+      } catch (pollinationsError) {
+        if (pollinationsError && pollinationsError.code === "IMAGE_STORAGE_FAILED") throw pollinationsError;
+        const status = Number(pollinationsError && pollinationsError.status || 0);
+        const delay = status === 402 || status === 429 ? 6 * 60 * 1000 : status >= 500 ? 90 * 1000 : 60 * 1000;
+        localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
+        localStorage.setItem("cora.pollinations.lastError", String(pollinationsError && (pollinationsError.code || pollinationsError.message) || "provider unavailable").slice(0, 160));
+        if (onProgress) onProgress("دو موتور مستقیم موقتاً خارج از مدارند؛ مسیر سوم فقط با تأیید هزینه صفر AI Horde بررسی می‌شود…");
+        throw pollinationsError;
+      }
     }
   }
 
@@ -1365,7 +1403,17 @@
       const plan = await prepareImagePlan(promptText);
       return generateImagePlan(plan, width, height, onProgress);
     },
-    composePanels: composePanelBlobs
+    composePanels: composePanelBlobs,
+    getProviderStatus: function () {
+      const now = Date.now();
+      const ovhUntil = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0);
+      const pollinationsUntil = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0);
+      return {
+        ovh: { available: ovhUntil <= now, retryAt: ovhUntil || null, lastError: localStorage.getItem("cora.ovh.sdxl.lastError") || null },
+        pollinations: { available: pollinationsUntil <= now, retryAt: pollinationsUntil || null, lastError: localStorage.getItem("cora.pollinations.lastError") || null },
+        finalFallback: "AI Horde · zero-kudos quote required before submission"
+      };
+    }
   };
   window.CoraImagePromptCompiler = {
     compile: prepareImagePrompt,
