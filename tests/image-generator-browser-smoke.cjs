@@ -265,7 +265,9 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       const storedImages = cards.flatMap(card => Array.from(card.querySelectorAll("img"))).every(image =>
         image.src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/")
       );
+      const batchButton = document.querySelector('[data-act="generate-all"]');
       return cards.length === 2 && validImages.every(Boolean) && storedImages &&
+        !!batchButton && !batchButton.disabled &&
         /اعتبار|هزینه|رایگان|موتور|در دسترس|ناموفق|سهمیه|آماده|تکمیل|تصویر/.test(status);
     }, { timeout: 120000 }).catch(async error => {
       const state = await page.evaluate(() => ({
