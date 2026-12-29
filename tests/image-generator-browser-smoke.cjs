@@ -221,7 +221,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       }));
       throw new Error(error.message + " | VIDEO_STUDIO_OPEN_STATE " + JSON.stringify(state) + " | PAGE_ERRORS " + JSON.stringify(pageErrors));
     });
-    await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"); localStorage.removeItem("cora.pollinations.blockedUntil"); localStorage.removeItem("cora.ovh.sdxl.blockedUntil");
+    await page.evaluate(() => { localStorage.setItem("cora.pollinations.last", "0"); localStorage.removeItem("cora.pollinations.blockedUntil"); localStorage.removeItem("cora.ovh.sdxl.blockedUntil"); });
     await page.locator('[data-act="add"]').click();
     await page.locator("#sdesc").fill("A cinematic test shot.");
     await page.locator("#sprompt").fill("A cinematic test shot, realistic lighting.");
