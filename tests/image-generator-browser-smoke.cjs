@@ -286,7 +286,22 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       return cards.length === 2 && imgs.length >= 1 &&
         imgs.every(img => img.complete && img.naturalWidth > 0 &&
           img.src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/"));
-    }, { timeout: 15000 });
+    }, { timeout: 15000 }).catch(async error => {
+      const state = await page.evaluate(() => {
+        let saved = null;
+        try { saved = JSON.parse(localStorage.getItem("cora-video-studio-v1") || "null"); } catch (e) { saved = { parseError: String(e) }; }
+        return {
+          status: document.querySelector("#vstatus")?.textContent,
+          cards: Array.from(document.querySelectorAll("#cvs .vshot")).map(card => ({
+            text: card.textContent?.slice(0, 180),
+            images: Array.from(card.querySelectorAll("img")).map(img => ({src: img.src, complete: img.complete, naturalWidth: img.naturalWidth}))
+          })),
+          savedShots: saved?.shots?.map(shot => ({title: shot.title, image: shot.image, originalImage: shot.originalImage})),
+          storageKeys: Object.keys(localStorage).filter(key => key.includes("video-studio"))
+        };
+      });
+      throw new Error(error.message + " | RELOAD_PERSISTENCE_STATE " + JSON.stringify(state));
+    });
 
     assert.ok(interpretedInputs.length >= 7, "main image and every storyboard image must pass through the semantic interpreter");
     for (const requiredPrompt of ["cinematic storyboard image, browser smoke test", "A cinematic test shot, realistic lighting.", "Second cinematic shot, same visual continuity."]) assert.ok(interpretedInputs.some(input => input.startsWith(requiredPrompt)), "semantic interpreter missed a generated image prompt: " + requiredPrompt);
