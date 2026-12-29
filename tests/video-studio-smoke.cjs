@@ -7,7 +7,7 @@ const studio = fs.readFileSync("cora-video-studio.js", "utf8");
 const edge = fs.readFileSync("supabase/functions/cora-image-generator/index.ts", "utf8");
 
 assert.ok(html.includes("app.js?v=20261229-free-pool-horde-v18"));
-assert.ok(html.includes("cora-video-studio.js?v=20261229-storage-rest-v6"));
+assert.ok(html.includes("cora-video-studio.js?v=20261229-storage-rest-v7"));
 assert.match(html, /id="settingsButton"/);
 assert.match(html, /id="imageGeneratorButton"/);
 
@@ -55,6 +55,7 @@ assert.match(studio, /if\(fromBatch\)throw e/);
 assert.match(studio, /let batchError=null/);
 assert.match(studio, /window\.CoraImageEngine\.generate/);
 assert.match(studio, /PANEL_SEQUENCE_FAILED/);
+assert.match(studio, /FREE_IMAGE_POOL_EXHAUSTED/);
 assert.doesNotMatch(studio, /imageCall\("(?:upscale_submit|upscale_status)"/);
 
 assert.match(edge, /action==="interpret_prompt"/);
