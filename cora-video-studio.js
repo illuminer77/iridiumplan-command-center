@@ -23,7 +23,7 @@ async function generateShotImage(index=n,fromBatch=false){
   let imageUrl=null;
   if(window.CoraImageEngine&&typeof window.CoraImageEngine.generate==="function"){
    try{const generated=await window.CoraImageEngine.generate(fullPrompt,dims[0],dims[1],message=>{if(status())status().textContent=message});imageUrl=generated.url;}
-   catch(directError){if(directError&&(directError.code==="IMAGE_STORAGE_FAILED"||directError.code==="PANEL_SEQUENCE_FAILED"))throw directError;if(status())status().textContent="موتور مستقیم در دسترس نبود؛ بررسی موتور جایگزین رایگان…";}
+   catch(directError){if(directError&&(directError.code==="IMAGE_STORAGE_FAILED"||directError.code==="PANEL_SEQUENCE_FAILED"||directError.code==="FREE_IMAGE_POOL_EXHAUSTED"))throw directError;if(status())status().textContent="موتور مستقیم در دسترس نبود؛ بررسی موتور جایگزین رایگان…";}
   }
   if(!imageUrl){
    if(!window.CoraImagePromptCompiler||typeof window.CoraImagePromptCompiler.compile!=="function")throw Error("مترجم معنایی تصویر در دسترس نیست؛ از ارسال پرامپت خام جلوگیری شد.");
