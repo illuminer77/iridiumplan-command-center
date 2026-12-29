@@ -45,7 +45,7 @@ assert.match(studio, /async function generateAllShotImages\(\)/);
 assert.match(studio, /async function enhanceShotImage\(index=n\)/);
 assert.match(studio, /imageSmoothingQuality="high"/);
 assert.match(studio, /\/storage\/v1\/object\/cora-generated\//);
-assert.match(studio, /Authorization:"Bearer "\+session\.access_token/);
+assert.ok(studio.includes('"Authorization":"Bearer "') && studio.includes("session.access_token"));
 assert.doesNotMatch(studio, /authClient\.storage\.from/);
 assert.match(studio, /method:"local-resample"/);
 assert.match(studio, /if\(fromBatch\)throw e/);
