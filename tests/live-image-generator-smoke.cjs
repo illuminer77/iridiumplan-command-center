@@ -21,7 +21,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       assert.equal(appResponse.status, 200, "Live app.js must return HTTP 200");
       assert.equal(studioResponse.status, 200, "Live CORA Video Studio must return HTTP 200");
       const [html, app, studio] = await Promise.all([htmlResponse.text(), appResponse.text(), studioResponse.text()]);
-      assert.ok(html.includes("app.js?v=20261229-free-pool-horde-v19"), "Pages must reference the current OVH SDXL app build");
+      assert.ok(html.includes("app.js?v=20261229-free-pool-horde-v20"), "Pages must reference the current OVH SDXL app build");
       assert.ok(html.includes("cora-video-studio.js?v=20261229-storage-rest-v7"), "Pages must reference the current storyboard build");
       assert.ok(html.includes("cora-face.js?v=20261228-facecap-rig-v3"), "Pages must load the current 3D particle-face rig");
       assert.ok(html.includes('id="imageGeneratorButton"'), "Live UI must expose Image Generator");
