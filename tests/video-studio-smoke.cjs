@@ -7,7 +7,7 @@ const studio = fs.readFileSync("cora-video-studio.js", "utf8");
 const edge = fs.readFileSync("supabase/functions/cora-image-generator/index.ts", "utf8");
 
 assert.ok(html.includes("app.js?v=20261228-pollinations-cooldown-v17"));
-assert.ok(html.includes("cora-video-studio.js?v=20261228-storage-auth-key-v4"));
+assert.ok(html.includes("cora-video-studio.js?v=20261229-storage-rest-v5"));
 assert.match(html, /id="settingsButton"/);
 assert.match(html, /id="imageGeneratorButton"/);
 
@@ -44,7 +44,9 @@ assert.match(studio, /MediaRecorder/);
 assert.match(studio, /async function generateAllShotImages\(\)/);
 assert.match(studio, /async function enhanceShotImage\(index=n\)/);
 assert.match(studio, /imageSmoothingQuality="high"/);
-assert.match(studio, /storage\.upload\(storagePath,blob/);
+assert.match(studio, /\/storage\/v1\/object\/cora-generated\//);
+assert.match(studio, /Authorization:"Bearer "\+session\.access_token/);
+assert.doesNotMatch(studio, /authClient\.storage\.from/);
 assert.match(studio, /method:"local-resample"/);
 assert.match(studio, /if\(fromBatch\)throw e/);
 assert.match(studio, /let batchError=null/);
