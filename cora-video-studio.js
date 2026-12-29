@@ -69,12 +69,14 @@ async function enhanceShotImage(index=n){
   if(!session?.user?.id)throw new Error("نشست ورود معتبر نیست؛ برای ذخیره تصویر دوباره وارد شو.");
   const randomId=window.crypto&&typeof window.crypto.randomUUID==="function"?window.crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
   const storagePath="cora-video-studio/"+session.user.id+"/enhanced-"+randomId+".webp";
-  const storage=authClient.storage.from("cora-generated");
-  const uploaded=await storage.upload(storagePath,blob,{contentType:"image/webp",cacheControl:"31536000",upsert:false});
-  if(uploaded.error)throw new Error("ذخیره تصویر در فضای پروژه ناموفق بود: "+uploaded.error.message);
-  const publicResult=storage.getPublicUrl(storagePath);
-  const result=publicResult&&publicResult.data&&publicResult.data.publicUrl;
-  if(!result)throw new Error("نشانی عمومی تصویر ذخیره‌شده دریافت نشد.");
+  const encodedPath=storagePath.split("/").map(encodeURIComponent).join("/");
+  const storageResponse=await fetch("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/cora-generated/"+encodedPath,{
+   method:"POST",
+   headers:{"apikey":K,"Authorization":"Bearer "+session.access_token,"Content-Type":"image/webp","x-upsert":"false"},
+   body:blob,cache:"no-store",signal:AbortSignal.timeout(30000)
+  });
+  if(!storageResponse.ok){const detail=await storageResponse.text().catch(()=> "");throw new Error("ذخیره تصویر در فضای پروژه ناموفق بود (HTTP "+storageResponse.status+"): "+detail.slice(0,180))}
+  const result="https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/"+encodedPath;
   shot.originalImage=originalImage;shot.image=result;shot.enhancement={method:"local-resample",scale:Number(scale.toFixed(2)),width,height};
   n=index;saveLocal();draw();
   if(status())status().textContent="بزرگ‌نمایی محلی انجام شد: "+sourceWidth+"×"+sourceHeight+" ← "+width+"×"+height+". تصویر اولیه حفظ شد؛ این روش درون‌یابی پیکسلی است و جزئیات واقعی جدید تولید نمی‌کند.";
