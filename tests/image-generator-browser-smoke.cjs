@@ -248,6 +248,10 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await page.waitForFunction(() => document.querySelector("#cvs .vprev a.v-image-open")?.href.includes("enhanced-") && document.querySelector("#cvs .vprev a.v-image-open")?.href.endsWith(".webp"), { timeout: 10000 });
 
     await page.locator('[data-act="add"]').click();
+    await page.waitForFunction(() => {
+      const saved = JSON.parse(localStorage.getItem("cora-video-studio-v1") || "null");
+      return Array.isArray(saved?.shots) && saved.shots.length === 2;
+    }, { timeout: 5000 });
     await page.locator("#sdesc").fill("Second storyboard shot.");
     await page.locator("#sprompt").fill("Second cinematic shot, same visual continuity.");
     await page.locator('[data-act="generate-all"]').click();
