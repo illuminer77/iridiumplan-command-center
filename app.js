@@ -1674,7 +1674,7 @@
           });
           result = { image: { url: generated.url, provider: generated.provider } };
         } catch (directError) {
-          if (directError && (directError.code === "IMAGE_STORAGE_FAILED" || directError.code === "PANEL_SEQUENCE_FAILED" || plan.panels.length)) throw directError;
+          if (directError && (directError.code === "IMAGE_STORAGE_FAILED" || directError.code === "PANEL_SEQUENCE_FAILED" || directError.code === "FREE_IMAGE_POOL_EXHAUSTED" || plan.panels.length)) throw directError;
           result = await imageApi("submit", { prompt: promptText, width: requestedWidth, height: requestedHeight, upscale: false });
         }
         if (result.image && result.image.url) {
