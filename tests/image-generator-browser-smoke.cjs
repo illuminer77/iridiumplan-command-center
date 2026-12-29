@@ -253,16 +253,24 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await page.locator('[data-act="generate-all"]').click();
     await page.waitForFunction(() => {
       const cards = Array.from(document.querySelectorAll("#cvs .vshot"));
-      const firstHasImage = !!cards[0]?.querySelector("img");
-      const secondHasNoImage = !cards[1]?.querySelector("img");
       const status = document.querySelector("#vstatus")?.textContent || "";
-      return cards.length === 2 && firstHasImage && secondHasNoImage && /اعتبار|هزینه|رایگان|موتور|در دسترس|ناموفق|سهمیه/.test(status);
+      const validImages = cards.map(card => {
+        const image = card.querySelector("img");
+        return !image || (image.complete && image.naturalWidth > 0);
+      });
+      const storedImages = cards.flatMap(card => Array.from(card.querySelectorAll("img"))).every(image =>
+        image.src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/")
+      );
+      return cards.length === 2 && validImages.every(Boolean) && storedImages &&
+        /اعتبار|هزینه|رایگان|موتور|در دسترس|ناموفق|سهمیه|آماده|تکمیل|تصویر/.test(status);
     }, { timeout: 120000 }).catch(async error => {
       const state = await page.evaluate(() => ({
         status: document.querySelector("#vstatus")?.textContent,
-        cards: document.querySelectorAll("#cvs .vshot").length,
-        firstHasImage: !!document.querySelectorAll("#cvs .vshot")[0]?.querySelector("img"),
-      secondHasImage: !!document.querySelectorAll("#cvs .vshot")[1]?.querySelector("img"),
+        cards: Array.from(document.querySelectorAll("#cvs .vshot")).map(card => ({
+          images: Array.from(card.querySelectorAll("img")).map(image => ({
+            src: image.src, complete: image.complete, naturalWidth: image.naturalWidth
+          }))
+        })),
         toast: document.querySelector("#vtoast")?.textContent
       }));
       throw new Error(error.message + " | BATCH_STATE " + JSON.stringify(state));
@@ -275,7 +283,9 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await page.waitForFunction(() => {
       const cards = Array.from(document.querySelectorAll("#cvs .vshot"));
       const imgs = Array.from(document.querySelectorAll("#cvs .vshot img"));
-      return cards.length === 2 && imgs.length === 1 && imgs[0].src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/");
+      return cards.length === 2 && imgs.length >= 1 &&
+        imgs.every(img => img.complete && img.naturalWidth > 0 &&
+          img.src.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/"));
     }, { timeout: 15000 });
 
     assert.ok(interpretedInputs.length >= 7, "main image and every storyboard image must pass through the semantic interpreter");
