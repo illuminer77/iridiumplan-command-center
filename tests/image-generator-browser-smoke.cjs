@@ -20,7 +20,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     page.on("pageerror", error => pageErrors.push(error.message));
 
     await page.addInitScript(() => {
-      localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0");
+      localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0"); localStorage.removeItem("cora.pollinations.blockedUntil"); localStorage.removeItem("cora.ovh.sdxl.blockedUntil"); localStorage.setItem("cora.ovh.sdxl.last", "0");
       localStorage.setItem("sb-qvxlodifxnxzapyzmijh-auth-token", JSON.stringify({
         currentSession: {
           access_token: "browser-smoke-owner-token",
@@ -208,7 +208,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     const mainImageUrl = await page.locator("#coraImageResults a.cora-image-open").getAttribute("href");
     assert.ok(mainImageUrl.includes("local-upscale-") && mainImageUrl.endsWith(".webp"), "4K option must use local resize rather than an AI upscaler; url=" + mainImageUrl + "; status=" + await page.locator("#coraImageStatus").textContent());
     assert.ok((await page.locator("#coraImageStatus").textContent()).includes("بزرگ‌نمایی محلی"), "main image generator must disclose local interpolation");
-    await page.evaluate(() => { localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0"); });
+    await page.evaluate(() => { localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0"); localStorage.removeItem("cora.pollinations.blockedUntil"); localStorage.removeItem("cora.ovh.sdxl.blockedUntil"); });
 
     await page.locator("#closeSettings").click();
     await page.locator('button[aria-label="استودیوی ویدئو"]').click();
@@ -221,13 +221,13 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       }));
       throw new Error(error.message + " | VIDEO_STUDIO_OPEN_STATE " + JSON.stringify(state) + " | PAGE_ERRORS " + JSON.stringify(pageErrors));
     });
-    await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"));
+    await page.evaluate(() => localStorage.setItem("cora.pollinations.last", "0"); localStorage.removeItem("cora.pollinations.blockedUntil"); localStorage.removeItem("cora.ovh.sdxl.blockedUntil");
     await page.locator('[data-act="add"]').click();
     await page.locator("#sdesc").fill("A cinematic test shot.");
     await page.locator("#sprompt").fill("A cinematic test shot, realistic lighting.");
     await page.locator('[data-act="generate-image"]').click();
     await page.waitForFunction(() => { const a=document.querySelector("#cvs .vprev a.v-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 120000 });
-    await page.evaluate(() => { localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0"); });
+    await page.evaluate(() => { localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0"); localStorage.removeItem("cora.pollinations.blockedUntil"); localStorage.removeItem("cora.ovh.sdxl.blockedUntil"); });
     const sourceImage = await page.locator("#cvs .vprev a.v-image-open").getAttribute("href");
     await page.locator('[data-act="enhance-image"]').click();
     await page.waitForFunction(source => {
