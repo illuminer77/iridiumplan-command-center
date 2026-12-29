@@ -1239,6 +1239,42 @@
     throw error;
   }
 
+  async function generateHordeFreeImage(promptText, width, height, onProgress, options) {
+    options = options || {};
+    const align = value => Math.max(512, Math.min(3072, Math.floor((Number(value) || 768) / 64) * 64));
+    const requestedWidth = align(width), requestedHeight = align(height);
+    if (onProgress) onProgress("دو موتور مستقیم در دسترس نیستند؛ ابتدا سهمیه صفر AI Horde بررسی می‌شود…");
+    // The Edge Function performs a dry-run quote and submits only when kudos === 0.
+    const submitted = await imageApi("submit", {
+      prompt: String(promptText || "").trim().slice(0, 1800),
+      width: requestedWidth,
+      height: requestedHeight
+    });
+    if (!submitted || !submitted.id) throw new Error("AI Horde درخواست رایگان قابل پیگیری برنگرداند.");
+    const started = Date.now();
+    while (Date.now() - started < 180000) {
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      const check = await imageApi("check", { id: submitted.id });
+      if (check.faulted) throw new Error("پردازشگر رایگان AI Horde درخواست تصویر را متوقف کرد.");
+      if (check.done || Number(check.finished || 0) > 0) {
+        const result = await imageApi("status", { id: submitted.id });
+        const image = Array.isArray(result.images) ? result.images.find(item => item && typeof item.url === "string" && item.url.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/")) : null;
+        if (!image) throw new Error("AI Horde کار را تمام کرد اما تصویر ذخیره‌شدهٔ معتبر برنگرداند.");
+        if (options.returnBlob) {
+          const response = await fetch(image.url, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+          if (!response.ok) throw new Error("دریافت تصویر ذخیره‌شده از فضای پروژه ناموفق بود.");
+          const blob = await response.blob();
+          if (blob.size < 1000 || blob.size > 12 * 1024 * 1024) throw new Error("فایل تصویر AI Horde ناقص یا بیش از حد بزرگ است.");
+          await rejectBlackImage(blob);
+          return { blob, provider: "AI Horde · verified zero-kudos GPU", width: requestedWidth, height: requestedHeight };
+        }
+        return { url: image.url, provider: "AI Horde · verified zero-kudos GPU", width: requestedWidth, height: requestedHeight };
+      }
+      if (onProgress) onProgress("در صف GPU رایگان AI Horde… " + (check.wait_time != null ? check.wait_time + " ثانیه" : ""));
+    }
+    throw new Error("صف GPU رایگان AI Horde بیش از سه دقیقه طول کشید؛ درخواست بدون مصرف اعتبار متوقف شد.");
+  }
+
   async function generateFreeImage(promptText, width, height, onProgress, options) {
     try {
       return await generateOvhSdxlImage(promptText, width, height, onProgress, options);
@@ -1259,8 +1295,17 @@
         const delay = status === 402 || status === 429 ? 6 * 60 * 1000 : status >= 500 ? 90 * 1000 : 60 * 1000;
         localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
         localStorage.setItem("cora.pollinations.lastError", String(pollinationsError && (pollinationsError.code || pollinationsError.message) || "provider unavailable").slice(0, 160));
-        if (onProgress) onProgress("دو موتور مستقیم موقتاً خارج از مدارند؛ مسیر سوم فقط با تأیید هزینه صفر AI Horde بررسی می‌شود…");
-        throw pollinationsError;
+        if (onProgress) onProgress("دو موتور مستقیم موقتاً خارج از مدارند؛ بررسی نهایی AI Horde فقط با تأیید هزینه صفر…");
+        try {
+          return await generateHordeFreeImage(promptText, width, height, onProgress, options);
+        } catch (hordeError) {
+          const failure = new Error("هیچ موتور رایگان فعلاً تصویر تحویل نداد. OVH: " +
+            String(ovhError && (ovhError.message || ovhError) || "unavailable").slice(0, 100) +
+            "؛ Pollinations: " + String(pollinationsError && (pollinationsError.message || pollinationsError) || "unavailable").slice(0, 100) +
+            "؛ AI Horde: " + String(hordeError && (hordeError.message || hordeError) || "unavailable").slice(0, 140));
+          failure.code = "FREE_IMAGE_POOL_EXHAUSTED";
+          throw failure;
+        }
       }
     }
   }
