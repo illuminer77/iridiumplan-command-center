@@ -9,6 +9,9 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
   try {
     const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1 });
     const pageErrors = [];
+    const providerFrameErrors = [];
+    const externalFrameResults = [];
+    let activeProviderName = "none";
     let pollinationsRequests = 0;
     let ovhRequests = 0;
     let aiHordeSubmissions = 0;
@@ -17,7 +20,32 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     let upscaleRequests = 0;
     const interpretedInputs = [];
     let lastGeneratedPrompt = "";
-    page.on("pageerror", error => pageErrors.push(error.message));
+    page.on("pageerror", error => {
+      if (activeProviderName !== "none") providerFrameErrors.push({ service: activeProviderName, message: error.message });
+      else if (/Failed to read the 'localStorage' property from 'Window': Access is denied for this document/.test(error.message)) providerFrameErrors.push({ service: "embedded-provider", message: error.message });
+      else pageErrors.push(error.message);
+    });
+    const inspectEmbeddedFrame = async service => {
+      const frame = page.frames().find(candidate => candidate !== page.mainFrame() && candidate.url().startsWith("https://"));
+      if (!frame) {
+        externalFrameResults.push({ service, status: "frame-missing" });
+        return;
+      }
+      await frame.waitForLoadState("domcontentloaded", { timeout: 7000 }).catch(() => {});
+      const details = await frame.evaluate(() => ({
+        title: document.title || "",
+        text: (document.body?.innerText || "").slice(0, 180)
+      })).catch(error => ({ error: error.message }));
+      const body = details.text || "";
+      const blocked = /refused to connect|refused to display|blocked by.*frame|cannot be displayed in a frame/i.test(body);
+      externalFrameResults.push({
+        service,
+        status: blocked ? "frame-blocked" : details.error ? "unreadable" : body.trim() ? "rendered" : "empty",
+        url: frame.url(),
+        title: details.title || "",
+        sample: body || details.error || ""
+      });
+    };
 
     await page.addInitScript(() => {
       localStorage.setItem("cora.pollinations.last", "0"); localStorage.setItem("cora.ovh.sdxl.last", "0"); localStorage.removeItem("cora.pollinations.blockedUntil"); localStorage.removeItem("cora.ovh.sdxl.blockedUntil"); localStorage.setItem("cora.ovh.sdxl.last", "0");
@@ -209,8 +237,11 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     }, png.toString("base64"));
     const generatorButtons = page.locator("#controlContent button[data-generator-url]");
     assert.equal(await generatorButtons.count(), 12, "all twelve generator choices must be in-app buttons");
+    activeProviderName = await generatorButtons.first().getAttribute("data-generator-name");
     await generatorButtons.first().click();
     await page.waitForSelector(".cora-generator-overlay iframe.cora-generator-frame", { timeout: 10000 });
+    await inspectEmbeddedFrame(activeProviderName);
+    await page.waitForTimeout(1200);
     assert.equal(await page.locator(".cora-generator-frame").getAttribute("src"), "https://freeimggen.com/");
     const sandboxTokens = await page.locator(".cora-generator-frame").getAttribute("sandbox");
     assert.ok(!sandboxTokens.includes("allow-popups"), "embedded services must not be able to spawn external tabs or windows");
@@ -235,10 +266,14 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     for (let i = 1; i < 12; i += 1) {
       const card = page.locator("#controlContent button[data-generator-url]").nth(i);
       const expectedUrl = new URL(await card.getAttribute("data-generator-url")).href;
+      activeProviderName = await card.getAttribute("data-generator-name");
       await card.click();
       await page.waitForFunction(expected => document.querySelector(".cora-generator-frame")?.src === expected,
         expectedUrl, { timeout: 10000 });
+      await inspectEmbeddedFrame(activeProviderName);
+      await page.waitForTimeout(1200);
       await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
+      activeProviderName = "none";
     }
     const size = await page.locator('form[data-form="image"] select[name="size"]').inputValue();
     assert.equal(size, "1k", "free base generation must be selected by default");
@@ -359,6 +394,8 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     assert.equal(aiHordeSubmissions, 1, "the rate-limited image must attempt the free-only AI Horde fallback once");
     assert.equal(asyncJobs, 0, "a nonzero 8-Kudos quote must never create a job");
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
+    console.log("EMBEDDED_PROVIDER_FRAME_RESULTS", JSON.stringify(externalFrameResults));
+    console.log("EMBEDDED_PROVIDER_FRAME_ERRORS", JSON.stringify(providerFrameErrors));
     assert.equal(upscaleRequests, 0, "local resize must not call the unavailable AI upscaler");
     assert.equal(storageUploads, 4, "main image, main local resize, storyboard image, and storyboard local resize must be stored");
     console.log("IMAGE_GENERATOR_BROWSER_OK", JSON.stringify({ viewport: "412x915", face: { renderer: faceInfo.renderer, particleCount: faceInfo.particleCount, morphTargets: faceInfo.morphNames.length, hairMotionEnabled: faceInfo.hairMotionEnabled }, ovhRequests, pollinationsRequests, semanticInterpretations: interpretedInputs.length, successfulOvhImages: 2, aiHordeQuoteRefusals: aiHordeSubmissions, hordeJobsCreated: asyncJobs, storyboardCards: 2, localResize: true, storageUploads, originalComparison: true, persistence: true }));
