@@ -12,7 +12,7 @@ assert.match(app, /openImageGeneratorFrame/);
 assert.match(app, /data-generator-url/);
 assert.match(app, /pasteImageFromClipboard/);
 assert.match(app, /importImageFile/);
-assert.match(app, /navigator\\.clipboard\\.read/);
+assert.match(app, /navigator\.clipboard\.read/);
 assert.match(app, /cora-generator-overlay/);
 assert.doesNotMatch(app, /cora-external-generator' href=.*target='_blank'/);
 for (const url of ["https:\/\/freeimggen.com", "https:\/\/www.genspark.ai\/agents\?type=image_generation_agent", "https:\/\/www.imastudio.com\/ai-image-generator", "https:\/\/image-generator.com\/", "https:\/\/upsampler.com\/free-image-generator-no-signup", "https:\/\/freeaiimage.net", "https:\/\/labs.google\/fx\/tools\/image-fx", "https:\/\/creator.nightcafe.studio", "https:\/\/www.bing.com\/images\/create\/ai-image-generator", "https:\/\/www.craiyon.com\/en", "https:\/\/playgroundai.com", "https:\/\/www.magnific.com\/ai\/image-generator"]) assert.ok(app.includes(url), `missing external image generator ${url}`);
