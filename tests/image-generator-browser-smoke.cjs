@@ -214,6 +214,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     const sandboxTokens = await page.locator(".cora-generator-frame").getAttribute("sandbox");
     assert.ok(!sandboxTokens.includes("allow-popups"), "embedded services must not be able to spawn external tabs or windows");
     await page.locator(".cora-generator-actions button").filter({ hasText: "چسباندن تصویر" }).click();
+    await page.locator("#controlContent img[data-cora-image-id]").scrollIntoViewIfNeeded();
     await page.waitForFunction(() => {
       const image = document.querySelector("#controlContent img[data-cora-image-id]");
       const link = image?.closest("a.cora-image-open");
