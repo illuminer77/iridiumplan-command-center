@@ -863,6 +863,38 @@
     }).join("") + "</div>";
   }
 
+  function apiCatalogCard(item, stateLabel, category) {
+    return "<article class='api-directory-row'><div class='api-directory-main'><div class='api-directory-heading'><strong>" + escapeText(item.name) + "</strong><span class='api-category'>" + escapeText(category || item.group || "") + "</span></div><p>" + escapeText(item.use || "") + "</p><small>" + escapeText(stateLabel || "پیشنهادی · اتصال ثبت نشده") + (item.priority ? " · اولویت " + escapeText(item.priority) : "") + "</small><div class='api-directory-links'><a href='" + escapeText(item.url) + "' target='_blank' rel='noopener noreferrer'>وب‌سایت</a><a href='" + escapeText(item.docs) + "' target='_blank' rel='noopener noreferrer'>مستندات API</a></div></div></article>";
+  }
+
+  function renderApiCatalog() {
+    const providers = Array.isArray(controlData.model_providers) ? controlData.model_providers : [];
+    const connectors = Array.isArray(controlData.api_connectors) ? controlData.api_connectors : [];
+    const integrations = Array.isArray(controlData.integrations) ? controlData.integrations : [];
+    const verified = [
+      {name:"Supabase",use:"دیتابیس، احراز هویت و Edge Functions",url:"https://supabase.com/",docs:"https://supabase.com/docs",status:"هسته پروژه فعال"},
+      {name:"Pollinations",use:"تولید تصویر؛ تست قبلی پاسخ تصویر HTTP 200 داده است",url:"https://pollinations.ai/",docs:"https://github.com/pollinations/pollinations",status:"تست خروجی معتبر ثبت شده"}
+    ];
+    const existing = providers.map(function(p) {
+      return {name:p.display_name, use:"مدل زبانی · " + (p.base_url || ""), url:p.base_url || "https://", docs:p.base_url || "https://", status:(p.enabled ? "فعال در تنظیمات" : "غیرفعال") + " · " + (p.has_api_key ? "مرجع کلید موجود" : "کلید تأیید نشده") + " · " + (p.status || "unknown")};
+    }).concat(connectors.map(function(c) {
+      return {name:c.display_name,use:"اتصال API عمومی · " + (c.base_url || ""),url:c.base_url || "https://",docs:c.base_url || "https://",status:(c.enabled ? "فعال در تنظیمات" : "غیرفعال") + " · " + (c.has_secret ? "مرجع Secret موجود" : "بدون Secret") + " · " + (c.status || "unknown")};
+    })).concat(integrations.map(function(i) {
+      return {name:i.display_name,use:"یکپارچه‌سازی پروژه",url:"",docs:"",status:i.status || "unknown"};
+    }));
+    const catalog = Array.isArray(window.IRIDIUM_API_CATALOG) ? window.IRIDIUM_API_CATALOG : [];
+    const groups = {ai:"هوش مصنوعی",research:"جست‌وجو و تحقیق",media:"تصویر و ویدئو",voice:"صدا",markets:"بازارهای مالی",infra:"زیرساخت"};
+    let out = "<div class='api-directory-intro'><strong>نقشه اکوسیستم API</strong><p>وضعیت‌ها بر اساس تنظیمات پروژه تفکیک شده‌اند. «ثبت‌شده» به معنی اتصال موفق نیست؛ فقط تست واقعی می‌تواند آن را تأیید کند.</p></div>";
+    out += controlCard("۱ · سرویس‌هایی که خروجی معتبرشان تست شده", "<div class='api-directory-list'>" + verified.map(function(x){return apiCatalogCard(x,x.status,"تست‌شده");}).join("") + "</div>");
+    out += controlCard("۲ · سرویس‌های موجود در پروژه، نیازمند تکمیل یا تست", existing.length ? "<div class='api-directory-list'>" + existing.map(function(x){return apiCatalogCard(x,x.status,"ثبت‌شده");}).join("") + "</div>" : emptyControl("اتصال ثبت‌شده‌ای پیدا نشد."));
+    out += controlCard("۳ · سرویس‌های پیشنهادی برای توسعه", Object.keys(groups).map(function(group) {
+      const rows = catalog.filter(function(x){return x.group===group;});
+      return "<section class='api-directory-group'><h4>" + groups[group] + "</h4><div class='api-directory-list'>" + rows.map(function(x){return apiCatalogCard(x,"هنوز در پروژه ثبت نشده",groups[group]);}).join("") + "</div></section>";
+    }).join(""));
+    out += "<p class='control-note'>برای افزودن سرویس جدید، از زبانه «اتصال‌ها» یا «مدل‌ها» استفاده کن. کلیدها فقط در Vault سمت سرور نگهداری شوند. هزینه، محدودیت کشور، مجوز و سقف مصرف هر سرویس باید پیش از فعال‌سازی بررسی شود.</p>";
+    return out;
+  }
+
   function renderControl() {
     const tabs = document.querySelectorAll("[data-tab]");
     tabs.forEach(function (tab) { tab.classList.toggle("active", tab.dataset.tab === activeControlTab); });
@@ -906,6 +938,8 @@
       content += controlCard("ساخت وظیفه", taskForm());
     } else if (activeControlTab === "images") {
       content += renderImageGenerator();
+    } else if (activeControlTab === "api-catalog") {
+      content += renderApiCatalog();
     } else if (activeControlTab === "connectors") {
       content += controlCard("اتصال‌های API", connectorRows());
       content += controlCard("ثبت API عمومی", "<form class='control-form' data-form='connector'>" +
