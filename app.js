@@ -1214,11 +1214,15 @@
     if (!safePrompt || safePrompt.length > 1550) throw new Error("دستور تصویری باید بین ۱ تا ۱۵۵۰ نویسه باشد؛ برای جلوگیری از حذف جزئیات، درخواست ناقص ارسال نشد.");
     const requestedWidth = Math.max(256, Number(width) || 768);
     const requestedHeight = Math.max(256, Number(height) || 768);
-    const scale = Math.min(1, 1024 / Math.max(requestedWidth, requestedHeight));
+    const scale = Math.min(1, 768 / Math.max(requestedWidth, requestedHeight));
     const outputWidth = Math.max(256, Math.round(requestedWidth * scale / 64) * 64);
     const outputHeight = Math.max(256, Math.round(requestedHeight * scale / 64) * 64);
+    const lastSuccess = Number(localStorage.getItem("cora.pollinations.last") || 0);
     const blockedUntil = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0);
-    if (blockedUntil > Date.now()) {
+    if (lastSuccess && Date.now() - lastSuccess < 45000) {
+      localStorage.setItem("cora.pollinations.blockedUntil", String(lastSuccess + 45000));
+    }
+    if (blockedUntil > Date.now() || (lastSuccess && Date.now() - lastSuccess < 45000)) {
       const error = new Error("Pollinations در محدودیت موقت است؛ مسیر رایگان جایگزین فعال می‌شود.");
       error.code = "POLLINATIONS_COOLDOWN";
       throw error;
@@ -1227,7 +1231,6 @@
     const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(safePrompt));
     url.searchParams.set("width", String(outputWidth));
     url.searchParams.set("height", String(outputHeight));
-    url.searchParams.set("model", "flux");
     url.searchParams.set("nologo", "true");
     url.searchParams.set("seed", String(Math.floor(Math.random() * 1000000000)));
     let response;
@@ -1270,7 +1273,7 @@
       failure.code = "POLLINATIONS_UNAVAILABLE";
       failure.status = response.status;
       failure.retryAfter = response.headers.get("retry-after") || null;
-      const delay = response.status >= 500 ? 15000 : 60000;
+      const delay = response.status >= 500 ? 45000 : 60000;
       localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
       localStorage.setItem("cora.pollinations.lastError", failure.code);
       throw failure;
@@ -1415,7 +1418,7 @@
     options = options || {};
     const align = value => Math.max(512, Math.min(3072, Math.floor((Number(value) || 768) / 64) * 64));
     const requestedWidth = align(width), requestedHeight = align(height);
-    if (onProgress) onProgress("دو موتور مستقیم در دسترس نیستند؛ ابتدا سهمیه صفر AI Horde بررسی می‌شود…");
+    if (onProgress) onProgress("دو موتور مستقیم در دسترس نیستند؛ مسیر ناشناس و رایگان AI Horde بررسی می‌شود…");
     // The Edge Function performs a dry-run quote and submits only when kudos === 0.
     const submitted = await imageApi("submit", {
       prompt: String(promptText || "").trim().slice(0, 1800),
@@ -1438,9 +1441,9 @@
           const blob = await response.blob();
           if (blob.size < 1000 || blob.size > 12 * 1024 * 1024) throw new Error("فایل تصویر AI Horde ناقص یا بیش از حد بزرگ است.");
           await rejectBlackImage(blob);
-          return { blob, provider: "AI Horde · verified zero-kudos GPU", width: requestedWidth, height: requestedHeight };
+          return { blob, provider: "AI Horde · anonymous free GPU", width: requestedWidth, height: requestedHeight };
         }
-        return { url: image.url, provider: "AI Horde · verified zero-kudos GPU", width: requestedWidth, height: requestedHeight };
+        return { url: image.url, provider: "AI Horde · anonymous free GPU", width: requestedWidth, height: requestedHeight };
       }
       if (onProgress) onProgress("در صف GPU رایگان AI Horde… " + (check.wait_time != null ? check.wait_time + " ثانیه" : ""));
     }
@@ -1469,7 +1472,8 @@
     const engine = String(options.engine || "auto");
     const now = Date.now();
     const ovhBlocked = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0) > now;
-    const pollinationsBlocked = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0) > now;
+    const pollinationsLast = Number(localStorage.getItem("cora.pollinations.last") || 0);
+    const pollinationsBlocked = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0) > now || (pollinationsLast > 0 && now - pollinationsLast < 45000);
     if (engine === "horde") return await generateHordeFreeImage(promptText, width, height, onProgress, options);
     if (engine === "bytez") return await generateBytezImage(promptText, width, height, onProgress, options);
     const candidates = [];
