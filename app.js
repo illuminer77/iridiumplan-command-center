@@ -1574,6 +1574,7 @@
           })
       });
     }
+    // Bytez uses the existing server-side Vault key and is attempted automatically after Pollinations; failed or exhausted credits fall through safely.
     if (engine === "auto") {
       candidates.push({
         name: "Bytez · Dreamlike Photoreal",
