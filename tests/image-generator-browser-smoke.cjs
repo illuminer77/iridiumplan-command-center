@@ -230,7 +230,8 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     assert.equal(importedImage.linkTarget, "", "image preview must not open a new browser tab");
     assert.ok(importedImage.history.idbKey, "imported image metadata must persist in the app gallery");
     await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
-    await page.locator("#controlContent details.cora-image-advanced summary").click();
+    const advancedPanel = page.locator("#controlContent details.cora-image-advanced");
+    if (!(await advancedPanel.evaluate(element => element.open))) await advancedPanel.locator("summary").click();
     for (let i = 1; i < 12; i += 1) {
       const card = page.locator("#controlContent button[data-generator-url]").nth(i);
       const expectedUrl = new URL(await card.getAttribute("data-generator-url")).href;
