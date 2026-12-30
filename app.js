@@ -1424,7 +1424,7 @@
     });
     if (!submitted || !submitted.id) throw new Error("AI Horde درخواست رایگان قابل پیگیری برنگرداند.");
     const started = Date.now();
-    while (Date.now() - started < 180000) {
+    while (Date.now() - started < 90000) {
       await new Promise(resolve => setTimeout(resolve, 4000));
       const check = await imageApi("check", { id: submitted.id });
       if (check.faulted) throw new Error("پردازشگر رایگان AI Horde درخواست تصویر را متوقف کرد.");
@@ -1444,7 +1444,7 @@
       }
       if (onProgress) onProgress("در صف GPU رایگان AI Horde… " + (check.wait_time != null ? check.wait_time + " ثانیه" : ""));
     }
-    throw new Error("صف GPU رایگان AI Horde بیش از سه دقیقه طول کشید؛ درخواست بدون مصرف اعتبار متوقف شد.");
+    throw new Error("صف GPU رایگان AI Horde بیش از ۹۰ ثانیه طول کشید؛ درخواست بدون مصرف اعتبار متوقف شد.");
   }
 
   async function generateFreeImage(promptText, width, height, onProgress, options) {
