@@ -1075,7 +1075,20 @@
     history.unshift({ idbKey: key, prompt: source + " · " + file.name, provider: "واردشده به Iridiumplan", resolution: image.naturalWidth + "×" + image.naturalHeight, created_at: new Date().toISOString() });
     try { localStorage.setItem("cora.image.history", JSON.stringify(history.slice(0, 8))); }
     catch (_) { throw new Error("فضای فهرست گالری کافی نیست؛ چند تصویر قدیمی را حذف کن."); }
-    if (activeControlTab === "images") renderControl();
+    const imageRoot = $("controlContent");
+    const imageForm = imageRoot && imageRoot.querySelector("form[data-form='image']");
+    const savedImageForm = imageForm ? Object.fromEntries(new FormData(imageForm).entries()) : null;
+    if (imageGeneratorDialog) activeControlTab = "images";
+    if (activeControlTab === "images") {
+      renderControl();
+      const restoredForm = imageRoot && imageRoot.querySelector("form[data-form='image']");
+      if (restoredForm && savedImageForm) {
+        for (const [fieldName, fieldValue] of Object.entries(savedImageForm)) {
+          const field = restoredForm.elements.namedItem(fieldName);
+          if (field) field.value = fieldValue;
+        }
+      }
+    }
     const hint = imageGeneratorDialog && imageGeneratorDialog.querySelector(".cora-generator-hint");
     if (hint) hint.textContent = "تصویر با موفقیت به گالری Iridiumplan اضافه شد.";
   }
