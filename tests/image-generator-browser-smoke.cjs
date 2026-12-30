@@ -282,6 +282,20 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
       activeProviderName = "none";
     }
+    for (const alternate of [
+      { name: "Genspark Image Agent", url: "https://www.genspark.ai/" },
+      { name: "NightCafe", url: "https://nightcafe.studio/" },
+      { name: "Craiyon", url: "https://www.craiyon.com/" }
+    ]) {
+      const card = page.locator("#controlContent button[data-generator-url]").filter({ hasText: alternate.name });
+      activeProviderName = alternate.name + " homepage";
+      await card.click();
+      await page.locator(".cora-generator-frame").evaluate((frame, url) => { frame.src = url; }, alternate.url);
+      await inspectEmbeddedFrame(activeProviderName);
+      await page.waitForTimeout(1200);
+      await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
+      activeProviderName = "none";
+    }
     console.log("EMBEDDED_PROVIDER_FRAME_RESULTS", JSON.stringify(externalFrameResults));
     console.log("EMBEDDED_PROVIDER_FRAME_ERRORS", JSON.stringify(providerFrameErrors));
     const size = await page.locator('form[data-form="image"] select[name="size"]').inputValue();
