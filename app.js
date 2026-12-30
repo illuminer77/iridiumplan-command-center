@@ -678,7 +678,21 @@
     renderControl();
   });
   $("controlContent").addEventListener("submit", submitControlForm);
-  $("controlContent").addEventListener("click", clickControlAction);
+  $("controlContent").addEventListener("click", function (event) {
+    const generator = event.target.closest("button[data-generator-url]");
+    if (generator) {
+      event.preventDefault();
+      openImageGeneratorFrame(generator.dataset.generatorUrl, generator.dataset.generatorName);
+      return;
+    }
+    const imageLink = event.target.closest("a.cora-image-open");
+    if (imageLink) {
+      event.preventDefault();
+      openImagePreview(imageLink.href, imageLink.querySelector("img")?.alt || "تصویر تولیدشده");
+      return;
+    }
+    clickControlAction(event);
+  });
   $("controlContent").addEventListener("change", function (event) {
     if (event.target.matches("[data-voice-toggle]")) setVoiceEnabled(event.target.checked);
   });
@@ -907,6 +921,124 @@
   }
 
 
+
+  let imageGeneratorDialog = null;
+
+  function closeImageGeneratorFrame() {
+    if (imageGeneratorDialog) imageGeneratorDialog.remove();
+    imageGeneratorDialog = null;
+  }
+
+  function openImagePreview(url, title) {
+    openImageGeneratorFrame(url, title || "تصویر", true);
+  }
+
+  function openImageGeneratorFrame(url, name, imageOnly) {
+    let parsed;
+    try { parsed = new URL(url); } catch (_) { return; }
+    if (parsed.protocol !== "https:" && !(imageOnly && parsed.protocol === "data:" && /^data:image\\//i.test(url))) return;
+    closeImageGeneratorFrame();
+    const shell = document.createElement("section");
+    shell.className = "cora-generator-overlay";
+    shell.setAttribute("role", "dialog");
+    shell.setAttribute("aria-modal", "true");
+    shell.setAttribute("aria-label", name || "محیط تولید تصویر");
+    const toolbar = document.createElement("header");
+    toolbar.className = "cora-generator-toolbar";
+    const heading = document.createElement("strong");
+    heading.textContent = name || "محیط تولید تصویر";
+    const actions = document.createElement("div");
+    actions.className = "cora-generator-actions";
+    const paste = document.createElement("button");
+    paste.type = "button"; paste.textContent = "چسباندن تصویر";
+    paste.addEventListener("click", pasteImageFromClipboard);
+    const upload = document.createElement("button");
+    upload.type = "button"; upload.textContent = "انتخاب فایل تصویر";
+    const picker = document.createElement("input");
+    picker.type = "file"; picker.accept = "image/*"; picker.hidden = true;
+    upload.addEventListener("click", () => picker.click());
+    const close = document.createElement("button");
+    close.type = "button"; close.textContent = "بستن"; close.addEventListener("click", closeImageGeneratorFrame);
+    actions.append(paste, upload, close);
+    toolbar.append(heading, actions);
+    const hint = document.createElement("p");
+    hint.className = "cora-generator-hint";
+    hint.textContent = imageOnly ? "پیش‌نمایش تصویر؛ برای افزودن تصویر از دکمه‌های بالا استفاده کن." : "خروجی را در سرویس کپی کن، سپس «چسباندن تصویر» را بزن. اگر سرویس قاب داخلی را مسدود کرد، فایل تصویر را انتخاب کن.";
+    const frame = document.createElement("iframe");
+    frame.className = "cora-generator-frame";
+    frame.title = name || "سرویس تولید تصویر";
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.allow = "clipboard-read; clipboard-write; fullscreen";
+    frame.setAttribute("sandbox", "allow-forms allow-scripts allow-same-origin allow-downloads allow-modals allow-popups-to-escape-sandbox");
+    frame.src = parsed.href;
+    picker.addEventListener("change", async () => {
+      const file = picker.files && picker.files[0];
+      if (file) {
+        try { await importImageFile(file, name || "تصویر واردشده"); }
+        catch (error) { hint.textContent = error.message; }
+      }
+      picker.value = "";
+    });
+    shell.append(toolbar, hint, frame, picker);
+    shell.addEventListener("keydown", event => { if (event.key === "Escape") closeImageGeneratorFrame(); });
+    document.body.appendChild(shell);
+    imageGeneratorDialog = shell;
+    close.focus();
+  }
+
+  async function pasteImageFromClipboard() {
+    try {
+      if (!navigator.clipboard || typeof navigator.clipboard.read !== "function") {
+        throw new Error("خواندن تصویر از کلیپ‌بورد در این مرورگر پشتیبانی نمی‌شود؛ از انتخاب فایل استفاده کن.");
+      }
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const type = item.types.find(type => type.startsWith("image/"));
+        if (type) {
+          const blob = await item.getType(type);
+          await importImageFile(new File([blob], "cora-pasted-image." + (type.split("/")[1] || "png"), { type }), "تصویر کپی‌شده");
+          return;
+        }
+      }
+      throw new Error("در کلیپ‌بورد تصویر پیدا نشد. ابتدا خود تصویر را در سرویس Copy کن.");
+    } catch (error) {
+      const hint = imageGeneratorDialog && imageGeneratorDialog.querySelector(".cora-generator-hint");
+      if (hint) hint.textContent = error.message || "خواندن کلیپ‌بورد ناموفق بود.";
+    }
+  }
+
+  async function importImageFile(file, source) {
+    if (!file || !/^image\\/(png|jpeg|webp|gif|avif)$/i.test(file.type)) throw new Error("فقط فایل تصویر معتبر پشتیبانی می‌شود.");
+    if (file.size > 15 * 1024 * 1024) throw new Error("حجم تصویر نباید بیشتر از ۱۵ مگابایت باشد.");
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("خواندن فایل تصویر ناموفق بود."));
+      reader.readAsDataURL(file);
+    });
+    const image = new Image();
+    image.src = dataUrl;
+    await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error("فایل تصویر قابل بازشدن نیست.")); });
+    const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
+    history.unshift({ url: dataUrl, prompt: source + " · " + file.name, provider: "واردشده به Iridiumplan", resolution: image.naturalWidth + "×" + image.naturalHeight, created_at: new Date().toISOString() });
+    try { localStorage.setItem("cora.image.history", JSON.stringify(history.slice(0, 8))); }
+    catch (_) { throw new Error("فضای ذخیره‌سازی مرورگر کافی نیست؛ فایل کوچک‌تری انتخاب کن."); }
+    if (activeControlTab === "images") renderControl();
+    const hint = imageGeneratorDialog && imageGeneratorDialog.querySelector(".cora-generator-hint");
+    if (hint) hint.textContent = "تصویر با موفقیت به گالری Iridiumplan اضافه شد.";
+  }
+
+  document.addEventListener("paste", function (event) {
+    if (!imageGeneratorDialog || !event.clipboardData) return;
+    const file = Array.from(event.clipboardData.items || []).map(item => item.getAsFile && item.getAsFile()).find(file => file && file.type.startsWith("image/"));
+    if (!file) return;
+    event.preventDefault();
+    importImageFile(file, "تصویر کپی‌شده").catch(error => {
+      const hint = imageGeneratorDialog && imageGeneratorDialog.querySelector(".cora-generator-hint");
+      if (hint) hint.textContent = error.message;
+    });
+  });
+
   function renderImageGenerator() {
     const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
     const cards = history.slice(0, 8).map(function (item) {
@@ -927,11 +1059,11 @@
       ["Magnific","https://www.magnific.com/ai/image-generator","وب‌اپ/API اعتباری؛ پولی"]
     ];
     const externalCards = externalGenerators.map(function (item) {
-      return "<a class='cora-external-generator' href='" + item[1] + "' target='_blank' rel='noopener noreferrer'><strong>" + item[0] + "</strong><small>" + item[2] + "</small></a>";
+      return "<button class='cora-external-generator' type='button' data-generator-url='" + escapeText(item[1]) + "' data-generator-name='" + escapeText(item[0]) + "'><strong>" + escapeText(item[0]) + "</strong><small>" + escapeText(item[2]) + "</small></button>";
     }).join("");
     return controlCard("CORA Image Generator · Free Image Engine",
-      "<p>موتورهای API داخل برنامه از مسیر خودکار استفاده می‌کنند. سرویس‌های وب زیر نیز به‌صورت دستی و با بازکردن صفحهٔ رسمی قابل استفاده‌اند؛ چون API عمومیِ مجاز برای همهٔ آن‌ها وجود ندارد، برنامه از حساب کاربری شما scraping یا اتوماسیون ممنوع انجام نمی‌دهد.</p>" +
-      "<section class='cora-external-generators' aria-label='سرویس‌های بیرونی تولید تصویر'><h4>سرویس‌های بیرونی تولید تصویر</h4><div class='cora-external-generator-grid'>" + externalCards + "</div></section>" +
+      "<p>سرویس را همین‌جا داخل Iridiumplan باز کن. اگر خود سرویس نمایش در قاب داخلی را مسدود کرده باشد، تصویر خروجی را از کلیپ‌بورد یا فایل دستگاه وارد کن؛ ورود و تولید تصویر همچنان در خود سرویس انجام می‌شود.</p>" +
+      "<section class='cora-external-generators' aria-label='سرویس‌های تولید تصویر'><h4>محیط‌های تولید تصویر داخل برنامه</h4><div class='cora-external-generator-grid'>" + externalCards + "</div></section>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
       "<p class='control-note'>متن برای فهم معنا به Kilo و تصویر به OVHcloud SDXL یا مسیر جایگزین Pollinations ارسال می‌شود؛ اطلاعات شخصی یا محرمانه وارد نکن. هیچ مسیر پولی یا اعتباری فعال نمی‌شود.</p>" +
