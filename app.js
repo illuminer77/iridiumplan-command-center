@@ -1605,9 +1605,9 @@
         const panel = plan.panels[index];
         const prompt = plan.imagePrompt + ". Single standalone image for stage " + (index + 1) + " of " + count + ": " + panel.image_prompt +
           ". Show only this one stage. No collage, grid, multiple frames, text, numbers, border, or other stages. Keep a consistent visual style.";
-        const detail = "در حال تولید تصویر مستقل مرحله " + (index + 1) + " از " + count + " · " + panel.title + "؛ محدودیت رایگان سرویس ممکن است حدود ۶۶ ثانیه بین تصاویر فاصله ایجاد کند.";
+        const detail = "در حال تولید تصویر مستقل مرحله " + (index + 1) + " از " + count + " · " + panel.title + "؛ موتور انتخاب‌شده در هر درخواست به‌صورت خودکار یا دستی اجرا می‌شود.";
         if (onProgress) onProgress(detail);
-        if (typeof imageProgress === "function") imageProgress("ساخت تصویر چندمرحله‌ای", 24 + Math.round(index / count * 62), detail, (count - index) * 66);
+        if (typeof imageProgress === "function") imageProgress("ساخت تصویر چندمرحله‌ای", 24 + Math.round(index / count * 62), detail, 0);
         const generated = await generateFreeImage(prompt, 1024, 1024, onProgress, { returnBlob: true, engine: engine || "auto" });
         blobs.push(generated.blob);
         providerCounts[generated.provider] = (providerCounts[generated.provider] || 0) + 1;
