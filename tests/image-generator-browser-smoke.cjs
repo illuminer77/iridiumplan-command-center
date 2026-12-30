@@ -26,22 +26,25 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       else pageErrors.push(error.message);
     });
     const inspectEmbeddedFrame = async service => {
-      const frame = page.frames().find(candidate => candidate !== page.mainFrame() && candidate.url().startsWith("https://"));
+      const iframe = page.locator(".cora-generator-frame");
+      const frame = await iframe.contentFrame();
       if (!frame) {
         externalFrameResults.push({ service, status: "frame-missing" });
         return;
       }
+      await frame.waitForURL(/^(https:\/\/|chrome-error:\/\/)/, { timeout: 7000 }).catch(() => {});
       await frame.waitForLoadState("domcontentloaded", { timeout: 7000 }).catch(() => {});
+      const frameUrl = frame.url();
       const details = await frame.evaluate(() => ({
         title: document.title || "",
         text: (document.body?.innerText || "").slice(0, 180)
       })).catch(error => ({ error: error.message }));
       const body = details.text || "";
-      const blocked = /refused to connect|refused to display|blocked by.*frame|cannot be displayed in a frame/i.test(body);
+      const blocked = frameUrl.startsWith("chrome-error:") || /refused to connect|refused to display|blocked by.*frame|cannot be displayed in a frame/i.test(body);
       externalFrameResults.push({
         service,
         status: blocked ? "frame-blocked" : details.error ? "unreadable" : body.trim() ? "rendered" : "empty",
-        url: frame.url(),
+        url: frameUrl,
         title: details.title || "",
         sample: body || details.error || ""
       });
@@ -392,7 +395,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     for (const requiredPrompt of ["cinematic storyboard image, browser smoke test", "A cinematic test shot, realistic lighting.", "Second cinematic shot, same visual continuity."]) assert.ok(interpretedInputs.some(input => input.includes(requiredPrompt)), "semantic interpreter missed a generated image prompt: " + requiredPrompt);
     assert.ok(lastGeneratedPrompt.trim().startsWith("SEMANTIC_TRANSLATION:"), "the AI Horde fallback must receive the interpreted semantic prompt; submissions=" + aiHordeSubmissions + ", OVH=" + ovhRequests + ", Pollinations=" + pollinationsRequests + ", prompts=" + JSON.stringify(interpretedInputs) + ", received=" + lastGeneratedPrompt.slice(0,240));
     assert.equal(ovhRequests, 3, "OVH SDXL must serve the main and first storyboard images before the simulated outage");
-    assert.equal(pollinationsRequests, 1, "the OVH outage must fall back to Pollinations Classic once, then immediately fail over on FREE_LIMIT");
+    assert.equal(pollinationsRequests, 3, "automatic parallel free-provider attempts should be observed for all three requested images");
     assert.equal(aiHordeSubmissions, 1, "the rate-limited image must attempt the free-only AI Horde fallback once");
     assert.equal(asyncJobs, 0, "a nonzero 8-Kudos quote must never create a job");
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
