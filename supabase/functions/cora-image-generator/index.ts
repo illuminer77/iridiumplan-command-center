@@ -7,6 +7,8 @@ Deno.serve(async(req:Request)=>{
  const authorization=req.headers.get("Authorization");if(!authorization?.startsWith("Bearer "))return json({error:"AUTH_REQUIRED"},401);
  const url=Deno.env.get("SUPABASE_URL");const key=Deno.env.get("SUPABASE_ANON_KEY")??Deno.env.get("SUPABASE_PUBLISHABLE_KEY");if(!url||!key)return json({error:"SERVER_CONFIG_MISSING"},500);
  const sb=createClient(url,key,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
+ const serviceRoleKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ const secretClient=serviceRoleKey?createClient(url,serviceRoleKey,{auth:{persistSession:false,autoRefreshToken:false}}):null;
  let authData:any;
  try{
   const result=await sb.auth.getUser(authorization.slice(7).trim());
@@ -72,19 +74,46 @@ Deno.serve(async(req:Request)=>{
    let panels:any[]=[];
    let interpreterModel="";
    let lastUpstreamStatus=0;
-   const interpreterModels=["nvidia/nemotron-3.5-super-vl:free"];
+   const interpreterModels=["configured-google-gemini","nvidia/nemotron-3.5-super-vl:free"];
    for(const model of interpreterModels){
     try{
-     const requestBody:any={model,temperature:0.1,max_tokens:2048,reasoning:{effort:"none"},messages:[{role:"system",content:instruction},{role:"user",content:source}]};
-     if(model.includes("super-vl"))requestBody.response_format={type:"json_object"};
-     const response=await fetch("https://api.kilo.ai/api/gateway/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(requestBody),signal:AbortSignal.timeout(30000)});
+     let response:Response;
+     let providerLabel=model;
+     if(model==="configured-google-gemini"){
+      const providerResult=await sb.from("model_providers").select("base_url,api_key_secret_name,is_enabled,status,config").eq("provider_code","google_gemini").maybeSingle();
+      const provider=providerResult.data;
+      if(providerResult.error||!provider||provider.is_enabled!==true||provider.status!=="ready")continue;
+      const secretName=String(provider.api_key_secret_name||"");
+      let geminiKey=secretName&&!secretName.startsWith("vault:")?(Deno.env.get(secretName)||""):"";
+      if(secretName.startsWith("vault:")&&secretClient){
+       const secretResult=await secretClient.rpc("iridium_read_provider_secret",{p_provider_code:"google_gemini"});
+       if(!secretResult.error&&typeof secretResult.data==="string")geminiKey=secretResult.data;
+      }
+      if(!geminiKey)continue;
+      const cfg=provider.config&&typeof provider.config==="object"?provider.config:{};
+      const geminiModel=typeof cfg.default_model==="string"&&cfg.default_model.trim()?cfg.default_model.trim():"gemini-2.5-flash";
+      const baseText=String(provider.base_url||"https://generativelanguage.googleapis.com/v1beta").replace(/\/+$/,"");
+      const endpoint=new URL(baseText+"/models/"+encodeURIComponent(geminiModel)+":generateContent");
+      if(endpoint.protocol!=="https:")continue;
+      response=await fetch(endpoint.href,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({
+       systemInstruction:{parts:[{text:instruction}]},
+       contents:[{role:"user",parts:[{text:source}]}],
+       generationConfig:{temperature:0.1,maxOutputTokens:2048,responseMimeType:"application/json"}
+      }),signal:AbortSignal.timeout(30000)});
+      providerLabel="Google Gemini · "+geminiModel;
+     }else{
+      const requestBody:any={model,temperature:0.1,max_tokens:2048,reasoning:{effort:"none"},messages:[{role:"system",content:instruction},{role:"user",content:source}],response_format:{type:"json_object"}};
+      response=await fetch("https://ai-gateway.kilo.ai/api/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(requestBody),signal:AbortSignal.timeout(30000)});
+     }
      if(!response.ok){lastUpstreamStatus=response.status;continue;}
      const data=await response.json().catch(()=>null);
      const message=data?.choices?.[0]?.message||{};
-     const rawContent=message.content;
+     const rawContent=model==="configured-google-gemini"
+      ? (data?.candidates?.[0]?.content?.parts||[]).filter((part:any)=>typeof part?.text==="string"&&part.thought!==true).map((part:any)=>part.text).join("\\n")
+      : message.content;
      const content=(typeof rawContent==="string"?rawContent:Array.isArray(rawContent)?rawContent.map((part:any)=>typeof part==="string"?part:part?.text||"").join("\\n"):String(rawContent||"")).trim();
      if(message.refusal||/متأسفانه|متاسفانه|نمی‌توانم|نمی‌تونم|cannot help|can't help|not allowed|explicit sexual/i.test(content)){
-      return json({ok:false,error:"PROMPT_REFUSED",message:"پردازشگر زبانی رایگان این نوع درخواست را نمی‌پذیرد؛ هیچ تصویری ساخته نشد."},422);
+      return json({ok:false,error:"PROMPT_REFUSED",message:"پردازشگر زبانی درخواست را نپذیرفت؛ هیچ تصویری ساخته نشد."},422);
      }
      let parsed:any=null;
      try{parsed=JSON.parse(content);}catch{
@@ -94,7 +123,7 @@ Deno.serve(async(req:Request)=>{
      const candidate=typeof parsed?.image_prompt==="string"?parsed.image_prompt.trim():"";
      if(candidate.length>=40&&candidate.length<=1400){
       imagePrompt=candidate;
-      interpreterModel=model;
+      interpreterModel=providerLabel;
       const rawPanels=Array.isArray(parsed?.panels)?parsed.panels:[];
       if(requestedCount>=2&&requestedCount<=10){
        if(rawPanels.length!==requestedCount)return json({ok:false,error:"PANEL_PLAN_COUNT_MISMATCH",requested_count:requestedCount,received_count:rawPanels.length,message:"مدل نتوانست دقیقاً "+requestedCount+" مرحله متمایز بسازد؛ برای جلوگیری از تصویر با تعداد اشتباه، تولید متوقف شد."},422);
@@ -119,7 +148,7 @@ Deno.serve(async(req:Request)=>{
       break;
      }
     }catch(error){
-     console.warn("[cora-image-generator] free prompt model unavailable",model,String(error).slice(0,160));
+     console.warn("[cora-image-generator] prompt interpreter unavailable",model,String(error).slice(0,160));
     }
    }
    if(!imagePrompt){
