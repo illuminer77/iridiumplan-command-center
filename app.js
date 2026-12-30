@@ -936,7 +936,7 @@
   function openImageGeneratorFrame(url, name, imageOnly) {
     let parsed;
     try { parsed = new URL(url); } catch (_) { return; }
-    if (parsed.protocol !== "https:" && !(imageOnly && parsed.protocol === "data:" && /^data:image\\//i.test(url))) return;
+    if (parsed.protocol !== "https:" && !(imageOnly && parsed.protocol === "data:" && /^data:image\//i.test(url))) return;
     closeImageGeneratorFrame();
     const shell = document.createElement("section");
     shell.className = "cora-generator-overlay";
@@ -1008,7 +1008,7 @@
   }
 
   async function importImageFile(file, source) {
-    if (!file || !/^image\\/(png|jpeg|webp|gif|avif)$/i.test(file.type)) throw new Error("فقط فایل تصویر معتبر پشتیبانی می‌شود.");
+    if (!file || !/^image\/(png|jpeg|webp|gif|avif)$/i.test(file.type)) throw new Error("فقط فایل تصویر معتبر پشتیبانی می‌شود.");
     if (file.size > 15 * 1024 * 1024) throw new Error("حجم تصویر نباید بیشتر از ۱۵ مگابایت باشد.");
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader();
