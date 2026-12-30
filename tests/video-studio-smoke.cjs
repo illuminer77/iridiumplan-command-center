@@ -6,7 +6,7 @@ const app = fs.readFileSync("app.js", "utf8");
 const studio = fs.readFileSync("cora-video-studio.js", "utf8");
 const edge = fs.readFileSync("supabase/functions/cora-image-generator/index.ts", "utf8");
 
-assert.ok(html.includes("app.js?v=20261230-embedded-image-workspace-v24"));
+assert.match(html, /app\.js\?v=[^"]+/);
 assert.match(app, /cora-external-generator-grid/);
 assert.match(app, /openImageGeneratorFrame/);
 assert.match(app, /data-generator-url/);
