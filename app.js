@@ -1117,7 +1117,8 @@
     return controlCard("CORA Image Generator · Free Image Engine",
       "<p>سرویس را همین‌جا داخل Iridiumplan باز کن. اگر خود سرویس نمایش در قاب داخلی را مسدود کرده باشد، تصویر خروجی را از کلیپ‌بورد یا فایل دستگاه وارد کن؛ ورود و تولید تصویر همچنان در خود سرویس انجام می‌شود.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
-      controlArea("دستور تصویر", "prompt", "فقط چیزی را که می‌خواهی ببینی بنویس…", true) +
+      controlArea("Command · فرمان به CORA", "command", "مثلاً: یک تصویر مستقل بساز؛ سبک، زاویه و جزئیات را خودت دقیق انتخاب کن…", false) +
+      controlArea("Prompt · موضوع و جزئیات تصویر", "prompt", "موضوع، محیط، شخصیت‌ها، نور، رنگ و جزئیات موردنظر را بنویس…", true) +
       controlSelect("تعداد خروجی", "count", [{value:"1",label:"۱ تصویر"},{value:"2",label:"۲ تصویر"},{value:"4",label:"۴ تصویر"}], false, "1") +
       controlSelect("اندازه خروجی", "size", [{value:"1k",label:"استاندارد"},{value:"4k",label:"بزرگ‌نمایی محلی تا 4K"}], false, "1k") +
       "<p class='control-note'>در حالت خودکار، موتورهای رایگان هم‌زمان بررسی می‌شوند و اولین خروجی معتبر انتخاب می‌شود.</p>" +
@@ -1881,8 +1882,10 @@
       if (type === "image") {
         if (imageGenerationBusy) throw new Error("درخواست تصویر قبلی هنوز در حال اجراست.");
         imageGenerationBusy = true;
-        const originalPrompt = String(data.prompt || "").trim();
-        if (!originalPrompt) throw new Error("توصیف تصویر را وارد کن.");
+        const commandText = String(data.command || "").trim();
+        const promptDescription = String(data.prompt || "").trim();
+        if (!promptDescription) throw new Error("موضوع تصویر را در بخش Prompt وارد کن.");
+        const originalPrompt = [commandText ? "COMMAND:\\n" + commandText : "", "IMAGE PROMPT:\\n" + promptDescription].filter(Boolean).join("\\n\\n");
         imageProgress("فهم معنای درخواست", 8, "مدل زبانی سوژه، کنش، تعداد، محیط و ترکیب‌بندی را از متن استخراج می‌کند.", 0, true);
         const plan = await prepareImagePlan(originalPrompt);
         const promptText = plan.imagePrompt;
