@@ -1184,7 +1184,7 @@
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان جایگزین است. موتورهای مستقیم Pollinations و OVH، سپس AI Horde ناشناس امتحان می‌شوند؛ اگر همه شکست بخورند، مرورگر ابری Browserless سایت‌های تصویرساز مجاز را باز می‌کند، پرامپت را وارد می‌کند و خروجی را به گالری CORA می‌آورد. برای فعال‌سازی این مرحله، اتصال Browserless را در تنظیمات ← اتصال‌ها با کد browserless و کلید API ثبت کن. بعضی سایت‌ها ورود کاربر، CAPTCHA یا اعتبار پولی می‌خواهند و در آن موارد خودکارسازی متوقف می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند.</p>"
+      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان جایگزین است. موتورهای مستقیم Pollinations، سپس Bytez با اعتبار رایگان حساب، بعد OVH و AI Horde ناشناس امتحان می‌شوند؛ اگر همه شکست بخورند، مرورگر ابری Browserless سایت‌های تصویرساز مجاز را باز می‌کند، پرامپت را وارد می‌کند و خروجی را به گالری CORA می‌آورد. برای فعال‌سازی این مرحله، اتصال Browserless را در تنظیمات ← اتصال‌ها با کد browserless و کلید API ثبت کن. بعضی سایت‌ها ورود کاربر، CAPTCHA یا اعتبار پولی می‌خواهند و در آن موارد خودکارسازی متوقف می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند.</p>"
     );
   }
 
