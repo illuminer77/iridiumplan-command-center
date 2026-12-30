@@ -38,7 +38,7 @@ assert.doesNotMatch(app, /isFreeLimit && attempt < 2/);
 assert.doesNotMatch(app, /\[429, 502, 503, 504\]\.includes\(response\.status\) && attempt < 2/);
 assert.match(app, /failure\.retryAfter = retryHeader \|\| null/);
 assert.match(app, /AI Horde · verified zero-kudos GPU/);
-assert.match(app, /AI Horde فقط با تأیید هزینه صفر/);
+assert.match(app, /AI Horde فقط در صورت تأیید هزینه صفر/);
 assert.ok(app.includes("oai.endpoints.kepler.ai.cloud.ovh.net"));
 assert.ok(app.includes("stable-diffusion-xl-base-v10"));
 assert.match(app, /cora\.ovh\.sdxl\.last/);
