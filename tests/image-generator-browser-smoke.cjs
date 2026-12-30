@@ -26,8 +26,12 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       else pageErrors.push(error.message);
     });
     const inspectEmbeddedFrame = async service => {
-      const iframe = page.locator(".cora-generator-frame");
-      const frame = await iframe.contentFrame();
+      let frame = null;
+      for (let attempt = 0; attempt < 14; attempt += 1) {
+        frame = page.frames().filter(candidate => candidate !== page.mainFrame()).slice(-1)[0] || null;
+        if (frame && frame.url() !== "about:blank") break;
+        await page.waitForTimeout(500);
+      }
       if (!frame) {
         externalFrameResults.push({ service, status: "frame-missing" });
         return;
