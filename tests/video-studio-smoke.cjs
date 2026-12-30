@@ -71,7 +71,9 @@ assert.match(app, /Pollinations Classic · Sana/);
 assert.doesNotMatch(app, /imageApi\("(?:refine_submit|upscale_submit|upscale_status)"/);
 assert.doesNotMatch(app, /controlSelect\("بازسازی اضافی"/);
 assert.doesNotMatch(app, /\bpasses\b/);
-assert.doesNotMatch(app, /nologo/);
+assert.match(app, /url\.searchParams\.set\("model", "flux"\)/);
+assert.match(app, /url\.searchParams\.set\("nologo", "true"\)/);
+assert.match(app, /1024 \/ Math\.max\(requestedWidth, requestedHeight\)/);
 assert.ok(app.includes("موتورهای تصویر فقط از مسیرهای رایگان") && app.includes("سهمیه یا تعرفه همان API") && app.includes("AI Horde فقط پس از تأیید هزینه صفر"));
 
 assert.match(studio, /captureStream/);
