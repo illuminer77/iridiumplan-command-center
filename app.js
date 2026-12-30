@@ -1120,7 +1120,7 @@
       controlArea("Command · فرمان به CORA", "command", "مثلاً: یک تصویر مستقل بساز؛ سبک، زاویه و جزئیات را خودت دقیق انتخاب کن…", false) +
       controlArea("Prompt · موضوع و جزئیات تصویر", "prompt", "موضوع، محیط، شخصیت‌ها، نور، رنگ و جزئیات موردنظر را بنویس…", true) +
       controlSelect("تعداد خروجی", "count", [{value:"1",label:"۱ تصویر"},{value:"2",label:"۲ تصویر"},{value:"4",label:"۴ تصویر"}], false, "1") +
-      controlSelect("اندازه خروجی", "size", [{value:"1k",label:"استاندارد"},{value:"4k",label:"بزرگ‌نمایی محلی تا 4K"}], false, "1k") +
+      controlSelect("اندازه خروجی", "size", [{value:"1k",label:"استاندارد"},{value:"4k",label:"تا 3072px · بزرگ‌نمایی محلی"}], false, "1k") +
       "<p class='control-note'>در حالت خودکار، موتورهای رایگان هم‌زمان بررسی می‌شوند و اولین خروجی معتبر انتخاب می‌شود.</p>" +
       "<details class='cora-image-advanced'><summary>Advanced · تنظیم موتور</summary>" +
       controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · پیشنهاد CORA"},{value:"ovh",label:"OVHcloud SDXL"},{value:"pollinations",label:"Pollinations"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"}], false, "auto") +
