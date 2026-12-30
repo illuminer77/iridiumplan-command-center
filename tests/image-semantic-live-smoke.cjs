@@ -4,7 +4,6 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 
 const OUT = path.join(process.cwd(), "semantic-image-artifacts");
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const cases = [
   { id: "01-face", prompt: "یک پرتره فوتورئال از یک زن بالغ با چهره کاملاً واضح، موهای مشکی و چشم‌های قهوه‌ای، نمای نزدیک، نور طبیعی.", must: [/woman|female/i, /black hair/i, /brown eyes/i, /close[- ]up|portrait/i] },
   { id: "02-seven-stages", prompt: "هفت مرحلهٔ چرخهٔ زندگی پروانه را به‌ترتیب و به‌صورت هفت تصویر مستقل بساز؛ از تخم تا پروانهٔ بالغ.", must: [/butterfl/i, /egg/i, /larva|caterpillar/i, /pupa|chrysalis/i, /adult|emerg/i] },
@@ -31,7 +30,7 @@ async function interpret(prompt) {
     ? " The user requires exactly " + count + " stages. Return panels as an array of exactly " + count + " objects. Each object must have title_fa, a short Persian label, and image_prompt, a concise English prompt for one standalone scene of only that stage. Make all stages distinct and chronological. Do not describe a collage or grid." + sequenceHint
     : " Return panels as an empty array because no exact stage count was requested.";
   const system = "You are a precise visual planning compiler. Convert the user's request into a concise English overall style prompt and, when an exact count is requested, structured individual scene prompts. Preserve the actual subject, action, people, objects, setting, and style. Do not invent unrelated content. image_prompt describes only shared visual style and context, under 80 words. Each panel image_prompt describes one single scene, with natural anatomy and clear faces where people appear. Return only JSON with image_prompt (string) and panels (array)." + panelInstruction;
-  const response = await fetch("https://api.kilo.ai/api/gateway/chat/completions", {
+  const response = await fetch("https://ai-gateway.kilo.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { "content-type": "application/json", "accept": "application/json" },
     body: JSON.stringify({
@@ -85,8 +84,6 @@ async function interpret(prompt) {
   return { imagePrompt, panels, combined, requestedCount: count };
 }
 
-let lastPollinationsAt = 0;
-
 async function generate(prompt, imageIndex) {
   const ovhEndpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations";
   const ovhResponse = await fetch(ovhEndpoint, {
@@ -99,7 +96,7 @@ async function generate(prompt, imageIndex) {
       n: 1,
       response_format: "b64_json"
     }),
-    signal: AbortSignal.timeout(90000)
+    signal: AbortSignal.timeout(15000)
   });
   if (ovhResponse.ok) {
     const payload = await ovhResponse.json();
@@ -112,32 +109,22 @@ async function generate(prompt, imageIndex) {
   const ovhStatus = ovhResponse.status;
   const ovhDetail = (await ovhResponse.text().catch(() => "")).slice(0, 250);
   console.log("OVH_FREE_FALLBACK", JSON.stringify({ image: imageIndex, status: ovhStatus, detail: ovhDetail }));
-  const remaining = Math.max(0, 66000 - (Date.now() - lastPollinationsAt));
-  if (remaining > 0) await sleep(remaining);
   const pollinationsUrl = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
     "?width=768&height=768&seed=" + (771900 + imageIndex);
-  let fallbackResponse;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    fallbackResponse = await fetch(pollinationsUrl, {
-      headers: { accept: "image/jpeg,image/png,image/webp" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(65000)
-    });
-    if (fallbackResponse.ok) break;
-    if (fallbackResponse.status === 402 || fallbackResponse.status === 429 || [502,503,504].includes(fallbackResponse.status)) {
-      if (attempt === 2) break;
-      const retry = Number(fallbackResponse.headers.get("retry-after") || 0);
-      await sleep(Math.max(66000, Math.min(180000, retry > 0 ? retry * 1000 : 66000)));
-      continue;
-    }
-    break;
+  const fallbackResponse = await fetch(pollinationsUrl, {
+    headers: { accept: "image/jpeg,image/png,image/webp" },
+    redirect: "follow",
+    signal: AbortSignal.timeout(25000)
+  });
+  if (!fallbackResponse.ok) {
+    const retryAfter = fallbackResponse.headers.get("retry-after") || "none";
+    throw new Error("Pollinations free fallback failed immediately after OVH HTTP " + ovhStatus +
+      " (HTTP " + fallbackResponse.status + ", Retry-After " + retryAfter + ")");
   }
-  assert.ok(fallbackResponse && fallbackResponse.ok, "Pollinations free fallback failed after OVH HTTP " + ovhStatus + " (HTTP " + (fallbackResponse && fallbackResponse.status) + ")");
   const contentType = (fallbackResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
   assert.ok(contentType.startsWith("image/"), "Pollinations fallback must return image bytes");
   const bytes = Buffer.from(await fallbackResponse.arrayBuffer());
   assert.ok(bytes.length > 10000, "Pollinations fallback image payload is too small");
-  lastPollinationsAt = Date.now();
   return { bytes, contentType, url: fallbackResponse.url, provider: "Pollinations Classic" };
 }
 
@@ -153,7 +140,6 @@ async function generate(prompt, imageIndex) {
     plans.push({ id: item.id, source_prompt: item.prompt, image_prompt: plan.imagePrompt, requested_count: plan.requestedCount, panels: plan.panels });
     if (plan.panels.length) {
       for (let index = 0; index < plan.panels.length; index++) {
-        if (imageIndex > 0) await sleep(31000);
         const panel = plan.panels[index];
         const singleScenePrompt = plan.imagePrompt + ". Single standalone scene for stage " + (index + 1) + " of " + plan.panels.length + ": " + panel.prompt +
           ". Show one scene only. No collage, grid, text, numbers, border, or other stages. Maintain the same visual style and natural anatomy.";
@@ -165,7 +151,6 @@ async function generate(prompt, imageIndex) {
         console.log("SEMANTIC_PANEL_IMAGE_OK", JSON.stringify({ case_id: item.id, panel: index + 1, title: panel.title, bytes: image.bytes.length }));
       }
     } else {
-      if (imageIndex > 0) await sleep(46000);
       const image = await generate(plan.imagePrompt, ++imageIndex, 768, item.id === "03-specific-object" ? 576 : 768);
       const ext = image.contentType === "image/png" ? "png" : image.contentType === "image/webp" ? "webp" : "jpg";
       const file = item.id + "." + ext;
