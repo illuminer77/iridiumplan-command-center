@@ -864,7 +864,8 @@
   }
 
   function apiCatalogCard(item, stateLabel, category) {
-    return "<article class='api-directory-row'><div class='api-directory-main'><div class='api-directory-heading'><strong>" + escapeText(item.name) + "</strong><span class='api-category'>" + escapeText(category || item.group || "") + "</span></div><p>" + escapeText(item.use || "") + "</p><small>" + escapeText(stateLabel || "پیشنهادی · اتصال ثبت نشده") + (item.priority ? " · اولویت " + escapeText(item.priority) : "") + "</small><div class='api-directory-links'><a href='" + escapeText(item.url) + "' target='_blank' rel='noopener noreferrer'>وب‌سایت</a><a href='" + escapeText(item.docs) + "' target='_blank' rel='noopener noreferrer'>مستندات API</a></div></div></article>";
+    const links = (item.url ? "<a href='" + escapeText(item.url) + "' target='_blank' rel='noopener noreferrer'>وب‌سایت</a>" : "") + (item.docs ? "<a href='" + escapeText(item.docs) + "' target='_blank' rel='noopener noreferrer'>مستندات API</a>" : "");
+    return "<article class='api-directory-row'><div class='api-directory-main'><div class='api-directory-heading'><strong>" + escapeText(item.name) + "</strong><span class='api-category'>" + escapeText(category || item.group || "") + "</span></div><p>" + escapeText(item.use || "") + "</p><small>" + escapeText(stateLabel || "پیشنهادی · اتصال ثبت نشده") + (item.priority ? " · اولویت " + escapeText(item.priority) : "") + "</small>" + (links ? "<div class='api-directory-links'>" + links + "</div>" : "") + "</div></article>";
   }
 
   function renderApiCatalog() {
