@@ -1180,7 +1180,7 @@
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان به‌عنوان جایگزین؛ موتورهای تصویر فقط از مسیرهای رایگان OVH SDXL، Pollinations و AI Horde با هزینه صفر استفاده می‌کنند. AI Horde با کلید ناشناس رایگان استفاده می‌شود؛ اگر صف از ۵ دقیقه بیشتر باشد، درخواست خودکار لغو می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند؛ در نبود دسترسی، Nemotron رایگان جایگزین می‌شود.</p>"
+      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان جایگزین است. موتورهای مستقیم Pollinations و OVH، سپس AI Horde ناشناس امتحان می‌شوند؛ اگر همه شکست بخورند، مرورگر ابری Browserless سایت‌های تصویرساز مجاز را باز می‌کند، پرامپت را وارد می‌کند و خروجی را به گالری CORA می‌آورد. برای فعال‌سازی این مرحله، اتصال Browserless را در تنظیمات ← اتصال‌ها با کد browserless و کلید API ثبت کن. بعضی سایت‌ها ورود کاربر، CAPTCHA یا اعتبار پولی می‌خواهند و در آن موارد خودکارسازی متوقف می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند.</p>"
     );
   }
 
@@ -1523,6 +1523,22 @@
     return { blob, provider: "Bytez · " + (result.model || "text-to-image"), width, height };
   }
 
+  async function generateBrowserlessImage(promptText, width, height, onProgress) {
+    if (onProgress) onProgress("موتورهای مستقیم و صف رایگان پاسخ ندادند؛ مرورگر ابری سایت‌های تصویرساز را امتحان می‌کند…");
+    const result = await imageApi("browser_generate", {
+      prompt: String(promptText || "").trim().slice(0, 1800),
+      width: Number(width) || 768,
+      height: Number(height) || 768
+    });
+    if (!result || result.ok !== true || !result.url) throw new Error(result && result.message || "مرورگر ابری تصویر معتبری برنگرداند.");
+    const response = await fetch(result.url, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+    if (!response.ok) throw new Error("دریافت تصویر ساخته‌شده توسط مرورگر ابری ناموفق بود.");
+    const blob = await response.blob();
+    if (blob.size < 1000 || blob.size > 20 * 1024 * 1024) throw new Error("فایل خروجی مرورگر ابری معتبر نیست.");
+    await rejectBlackImage(blob);
+    return { blob, provider: result.provider || "External website · Browserless", width, height };
+  }
+
   async function generateFreeImage(promptText, width, height, onProgress, options) {
     options = options || {};
     const engine = String(options.engine || "auto");
@@ -1594,11 +1610,19 @@
       try {
         return await generateHordeFreeImage(promptText, width, height, onProgress, options);
       } catch (hordeError) {
-        const details = failures.map(error => String(error && (error.message || error) || "unavailable").slice(0, 90)).join("؛ ");
-        const failure = new Error("هیچ موتور رایگان تصویر فعلاً خروجی معتبر تحویل نداد. " + details +
-          (details ? "؛ " : "") + "AI Horde: " + String(hordeError && (hordeError.message || hordeError) || "unavailable").slice(0, 140));
-        failure.code = "FREE_IMAGE_POOL_EXHAUSTED";
-        throw failure;
+        try {
+          const browserWinner = await generateBrowserlessImage(promptText, width, height, onProgress);
+          if (options.returnBlob) return browserWinner;
+          const browserUrl = await uploadGeneratedImageBlob(browserWinner.blob, onProgress, "image/png", "png");
+          return { url: browserUrl, provider: browserWinner.provider, width: browserWinner.width, height: browserWinner.height };
+        } catch (browserError) {
+          const details = failures.map(error => String(error && (error.message || error) || "unavailable").slice(0, 90)).join("؛ ");
+          const failure = new Error("موتورهای مستقیم و AI Horde خروجی معتبر ندادند. " + details +
+            (details ? "؛ " : "") + "AI Horde: " + String(hordeError && (hordeError.message || hordeError) || "unavailable").slice(0, 120) +
+            "؛ مرورگر خودکار: " + String(browserError && (browserError.message || browserError) || "unavailable").slice(0, 180));
+          failure.code = "FREE_IMAGE_POOL_EXHAUSTED";
+          throw failure;
+        }
       }
     }
     localStorage.setItem("cora.pollinations.last", String(Date.now()));
