@@ -1145,7 +1145,7 @@
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان به‌عنوان جایگزین؛ موتورهای تصویر فقط از مسیرهای رایگان OVH SDXL، Pollinations و AI Horde با هزینه صفر استفاده می‌کنند. AI Horde فقط پس از تأیید هزینه صفر وارد صف می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند؛ در نبود دسترسی، Nemotron رایگان جایگزین می‌شود.</p>"
+      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان به‌عنوان جایگزین؛ موتورهای تصویر فقط از مسیرهای رایگان OVH SDXL، Pollinations و AI Horde با هزینه صفر استفاده می‌کنند. AI Horde با کلید ناشناس رایگان استفاده می‌شود؛ اگر صف از ۵ دقیقه بیشتر باشد، درخواست خودکار لغو می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند؛ در نبود دسترسی، Nemotron رایگان جایگزین می‌شود.</p>"
     );
   }
 
@@ -1414,6 +1414,11 @@
     return { url, provider, width: 1024, height: 1024 };
   }
 
+  async function cancelHordeRequest(id) {
+    if (!id) return;
+    try { await imageApi("cancel", { id }); } catch (_) {}
+  }
+
   async function generateHordeFreeImage(promptText, width, height, onProgress, options) {
     options = options || {};
     const align = value => Math.max(512, Math.min(3072, Math.floor((Number(value) || 768) / 64) * 64));
@@ -1427,10 +1432,20 @@
     });
     if (!submitted || !submitted.id) throw new Error("AI Horde درخواست رایگان قابل پیگیری برنگرداند.");
     const started = Date.now();
+    let lastCheck = null;
     while (Date.now() - started < 90000) {
       await new Promise(resolve => setTimeout(resolve, 4000));
       const check = await imageApi("check", { id: submitted.id });
+      lastCheck = check;
       if (check.faulted) throw new Error("پردازشگر رایگان AI Horde درخواست تصویر را متوقف کرد.");
+      if (check.is_possible === false || Number(check.eligible_workers || 0) === 0) {
+        await cancelHordeRequest(submitted.id);
+        throw new Error("در حال حاضر هیچ GPU سازگار رایگانی برای این درخواست آنلاین نیست؛ درخواست از صف حذف شد.");
+      }
+      if ((Number(check.wait_time || 0) > 300 || Number(check.queue_position || 0) > 200) && Number(check.waiting || 0) > 0) {
+        await cancelHordeRequest(submitted.id);
+        throw new Error("صف رایگان AI Horde بیش از ۵ دقیقه برآورد شد؛ درخواست برای جلوگیری از انتظار طولانی از صف حذف شد.");
+      }
       if (check.done || Number(check.finished || 0) > 0) {
         const result = await imageApi("status", { id: submitted.id });
         const image = Array.isArray(result.images) ? result.images.find(item => item && typeof item.url === "string" && item.url.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/")) : null;
@@ -1447,7 +1462,8 @@
       }
       if (onProgress) onProgress("در صف GPU رایگان AI Horde… " + (check.wait_time != null ? check.wait_time + " ثانیه" : ""));
     }
-    throw new Error("صف GPU رایگان AI Horde بیش از ۹۰ ثانیه طول کشید؛ درخواست بدون مصرف اعتبار متوقف شد.");
+    await cancelHordeRequest(submitted.id);
+    throw new Error("صف GPU رایگان AI Horde در ۹۰ ثانیه خروجی نداد؛ درخواست معلق لغو شد. " + (lastCheck && lastCheck.wait_time ? "زمان برآوردی صف: " + lastCheck.wait_time + " ثانیه." : ""));
   }
 
   async function generateBytezImage(promptText, width, height, onProgress, options) {
