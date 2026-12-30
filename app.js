@@ -1467,7 +1467,7 @@
     options = options || {};
     const align = value => Math.max(512, Math.min(3072, Math.floor((Number(value) || 768) / 64) * 64));
     const requestedWidth = align(width), requestedHeight = align(height);
-    if (onProgress) onProgress("دو موتور مستقیم در دسترس نیستند؛ مسیر ناشناس و رایگان AI Horde بررسی می‌شود…");
+    if (onProgress) onProgress("موتورهای مستقیم Pollinations، Bytez و OVH پاسخ ندادند؛ مسیر ناشناس AI Horde بررسی می‌شود…");
     // The Edge Function performs a dry-run quote and submits only when kudos === 0.
     const submitted = await imageApi("submit", {
       prompt: String(promptText || "").trim().slice(0, 1800),
@@ -1574,6 +1574,13 @@
           })
       });
     }
+    if (engine === "auto") {
+      candidates.push({
+        name: "Bytez · Dreamlike Photoreal",
+        run: () => generateBytezImage(promptText, width, height, onProgress, { returnBlob: true })
+          .then(result => ({ ...result, provider: result.provider || "Bytez · Dreamlike Photoreal" }))
+      });
+    }
     if ((engine === "auto" || engine === "ovh") && !ovhBlocked) {
       candidates.push({
         name: "OVHcloud SDXL",
@@ -1610,7 +1617,7 @@
         failure.code = "SELECTED_IMAGE_ENGINE_UNAVAILABLE";
         throw failure;
       }
-      if (onProgress) onProgress("موتورهای مستقیم پاسخ ندادند؛ صف ناشناس و رایگان AI Horde بررسی می‌شود؛ صف طولانی خودکار لغو خواهد شد…");
+      if (onProgress) onProgress("Pollinations، Bytez و OVH خروجی معتبر ندادند؛ صف ناشناس AI Horde بررسی می‌شود و صف طولانی خودکار لغو خواهد شد…");
       try {
         return await generateHordeFreeImage(promptText, width, height, onProgress, options);
       } catch (hordeError) {
@@ -1621,7 +1628,7 @@
           return { url: browserUrl, provider: browserWinner.provider, width: browserWinner.width, height: browserWinner.height };
         } catch (browserError) {
           const details = failures.map(error => String(error && (error.message || error) || "unavailable").slice(0, 90)).join("؛ ");
-          const failure = new Error("موتورهای مستقیم و AI Horde خروجی معتبر ندادند. " + details +
+          const failure = new Error("Pollinations، Bytez، OVH و AI Horde خروجی معتبر ندادند. " + details +
             (details ? "؛ " : "") + "AI Horde: " + String(hordeError && (hordeError.message || hordeError) || "unavailable").slice(0, 120) +
             "؛ مرورگر خودکار: " + String(browserError && (browserError.message || browserError) || "unavailable").slice(0, 180));
           failure.code = "FREE_IMAGE_POOL_EXHAUSTED";
@@ -1629,7 +1636,9 @@
         }
       }
     }
-    localStorage.setItem("cora.pollinations.last", String(Date.now()));
+    if (String(winner.provider || "").toLowerCase().includes("pollinations")) {
+      localStorage.setItem("cora.pollinations.last", String(Date.now()));
+    }
     if (options.returnBlob) return winner;
     const contentType = winner.blob.type || "image/png";
     const extension = contentType.includes("webp") ? "webp" : contentType.includes("jpeg") ? "jpg" : "png";
