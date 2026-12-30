@@ -56,6 +56,31 @@ Deno.serve(async(req:Request)=>{
   return{ok:true,status:202,id:data.id,kudos:data.kudos??0};
  }
  try{
+  if(action==="bytez_models"){
+   if(!secretClient)return json({error:"SERVER_CONFIG_MISSING",message:"دسترسی امن به کلید Bytez پیکربندی نشده است."},500);
+   const secret=await secretClient.rpc("get_vault_secret",{secret_name:"BYTEZ_API_KEY"});
+   const bytezKey=String(secret.data||"").trim();
+   if(secret.error||!bytezKey)return json({error:"BYTEZ_KEY_MISSING",message:"کلید Bytez در مخزن امن پیدا نشد."},503);
+   const response=await fetch("https://api.bytez.com/models/v2/list/models?task=text-to-image",{headers:{Authorization:bytezKey,Accept:"application/json"},signal:AbortSignal.timeout(20000)});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)return json({error:"BYTEZ_MODELS_FAILED",upstream_status:response.status,details:data.error||data.message||null},response.status===401?401:502);
+   return json({ok:true,provider:"Bytez",task:"text-to-image",models:data.output||data.models||data});
+  }
+  if(action==="bytez_generate"){
+   const modelId=typeof body.modelId==="string"?body.modelId.trim():"";
+   const prompt=typeof body.prompt==="string"?body.prompt.trim():"";
+   if(!modelId.includes("/")||modelId.includes("..")||!prompt||prompt.length>5000)return json({error:"INVALID_BYTEZ_REQUEST"},400);
+   if(!secretClient)return json({error:"SERVER_CONFIG_MISSING"},500);
+   const secret=await secretClient.rpc("get_vault_secret",{secret_name:"BYTEZ_API_KEY"});
+   const bytezKey=String(secret.data||"").trim();
+   if(secret.error||!bytezKey)return json({error:"BYTEZ_KEY_MISSING"},503);
+   let response:Response;
+   try{response=await fetch("https://api.bytez.com/models/v2/"+modelId,{method:"POST",headers:{Authorization:bytezKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({text:prompt}),signal:AbortSignal.timeout(120000)});}
+   catch(error){return json({error:"BYTEZ_UNAVAILABLE",message:String(error).slice(0,180)},503);}
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||data.error)return json({error:"BYTEZ_GENERATION_FAILED",upstream_status:response.status,details:data.error||data.message||null},response.status===401?401:response.status===402?402:502);
+   return json({ok:true,provider:"Bytez",model:modelId,output:data.output??data.result??data});
+  }
   if(action==="interpret_prompt"){
    const source=typeof body.prompt==="string"?body.prompt.trim():"";
    if(!source||source.length>1600)return json({ok:false,error:"INVALID_PROMPT"},400);
