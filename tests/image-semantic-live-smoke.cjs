@@ -110,7 +110,7 @@ async function generate(prompt, imageIndex) {
   const ovhDetail = (await ovhResponse.text().catch(() => "")).slice(0, 250);
   console.log("OVH_FREE_FALLBACK", JSON.stringify({ image: imageIndex, status: ovhStatus, detail: ovhDetail }));
   const pollinationsUrl = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
-    "?width=768&height=768&seed=" + (771900 + imageIndex);
+    "?width=1024&height=1024&model=flux&nologo=true&seed=" + (771900 + imageIndex);
   const fallbackResponse = await fetch(pollinationsUrl, {
     headers: { accept: "image/jpeg,image/png,image/webp" },
     redirect: "follow",
