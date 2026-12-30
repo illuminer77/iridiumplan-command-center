@@ -930,7 +930,8 @@
       return "<a class='cora-external-generator' href='" + item[1] + "' target='_blank' rel='noopener noreferrer'><strong>" + item[0] + "</strong><small>" + item[2] + "</small></a>";
     }).join("");
     return controlCard("CORA Image Generator · Free Image Engine",
-      "<p>موتور اصلی تصویر: Stable Diffusion XL رایگان OVHcloud، بدون کلید و با سقف دو درخواست در دقیقه؛ در اختلال، Pollinations Classic جایگزین می‌شود. وضوح بالاتر فقط بزرگ‌نمایی محلی است و جزئیات جدید AI نمی‌سازد.</p>" +
+      "<p>موتورهای API داخل برنامه از مسیر خودکار استفاده می‌کنند. سرویس‌های وب زیر نیز به‌صورت دستی و با بازکردن صفحهٔ رسمی قابل استفاده‌اند؛ چون API عمومیِ مجاز برای همهٔ آن‌ها وجود ندارد، برنامه از حساب کاربری شما scraping یا اتوماسیون ممنوع انجام نمی‌دهد.</p>" +
+      "<section class='cora-external-generators' aria-label='سرویس‌های بیرونی تولید تصویر'><h4>سرویس‌های بیرونی تولید تصویر</h4><div class='cora-external-generator-grid'>" + externalCards + "</div></section>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
       "<p class='control-note'>متن برای فهم معنا به Kilo و تصویر به OVHcloud SDXL یا مسیر جایگزین Pollinations ارسال می‌شود؛ اطلاعات شخصی یا محرمانه وارد نکن. هیچ مسیر پولی یا اعتباری فعال نمی‌شود.</p>" +
