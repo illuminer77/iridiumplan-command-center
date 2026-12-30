@@ -54,7 +54,8 @@ const ovhProvider = app.slice(app.indexOf("async function generateOvhSdxlImage")
 assert.doesNotMatch(pollinationsProvider, /setTimeout/);
 assert.doesNotMatch(ovhProvider, /setTimeout|for\s*\(let attempt/);
 assert.match(app, /AbortSignal\.timeout\(25000\)/);
-assert.match(app, /Promise\.any\(candidates\)/);
+assert.match(app, /AbortSignal\.timeout\(15000\)/);
+assert.doesNotMatch(app, /Promise\.any\(candidates\)/);
 assert.doesNotMatch(app, /31000 - \(Date\.now\(\)/);
 assert.match(app, /returnBlob: true/);
 assert.match(app, /compilePlan: prepareImagePlan/);
