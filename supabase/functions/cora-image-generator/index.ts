@@ -79,7 +79,45 @@ Deno.serve(async(req:Request)=>{
    catch(error){return json({error:"BYTEZ_UNAVAILABLE",message:String(error).slice(0,180)},503);}
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.error)return json({error:"BYTEZ_GENERATION_FAILED",upstream_status:response.status,details:data.error||data.message||null},response.status===401?401:response.status===402?402:502);
-   return json({ok:true,provider:"Bytez",model:modelId,output:data.output??data.result??data});
+   const output=data.output??data.result??data;
+   let imageUrl:string|null=null;
+   let imageData:string|null=null;
+   const inspectOutput=(value:any):void=>{
+    if(imageUrl||imageData||value==null)return;
+    if(typeof value==="string"){
+     const text=value.trim();
+     if(/^https:\/\//i.test(text))imageUrl=text;
+     else if(/^data:image\//i.test(text))imageData=text;
+     else if(text.length>1000&&/^[A-Za-z0-9+/=]+$/.test(text))imageData="data:image/png;base64,"+text;
+     return;
+    }
+    if(Array.isArray(value)){for(const item of value)inspectOutput(item);return;}
+    if(typeof value==="object"){
+     for(const key of ["url","image_url","image","images","output","data","base64"])if(key in value)inspectOutput(value[key]);
+    }
+   };
+   inspectOutput(output);
+   let bytes:Uint8Array|null=null;let contentType="image/png";
+   if(imageData){
+    const match=imageData.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if(match){contentType=match[1];const raw=atob(match[2]);bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));}
+   }else if(imageUrl){
+    try{
+     const u=new URL(imageUrl);if(u.protocol!=="https:")throw new Error("invalid image URL");
+     const imageResponse=await fetch(u.href,{signal:AbortSignal.timeout(30000)});
+     if(!imageResponse.ok)throw new Error("image download HTTP "+imageResponse.status);
+     contentType=(imageResponse.headers.get("content-type")||"image/png").split(";")[0];
+     if(!contentType.startsWith("image/"))throw new Error("Bytez output is not an image");
+     bytes=new Uint8Array(await imageResponse.arrayBuffer());
+    }catch(error){return json({error:"BYTEZ_IMAGE_DOWNLOAD_FAILED",message:String(error).slice(0,160)},502);}
+   }
+   if(!bytes||bytes.length<1000||bytes.length>20*1024*1024)return json({error:"BYTEZ_OUTPUT_NOT_IMAGE",message:"Bytez پاسخ داد اما خروجی تصویری معتبر تحویل نداد.",output_type:typeof output},502);
+   const ext=contentType.includes("webp")?"webp":contentType.includes("jpeg")?"jpg":"png";
+   const path="generated/"+ownerUserId+"/"+crypto.randomUUID()+"."+ext;
+   const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType,cacheControl:"31536000",upsert:false});
+   if(uploaded.error)return json({error:"BYTEZ_IMAGE_STORAGE_FAILED",message:uploaded.error.message},502);
+   const url=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
+   return json({ok:true,provider:"Bytez",model:modelId,url,contentType,bytes:bytes.length});
   }
   if(action==="interpret_prompt"){
    const source=typeof body.prompt==="string"?body.prompt.trim():"";
