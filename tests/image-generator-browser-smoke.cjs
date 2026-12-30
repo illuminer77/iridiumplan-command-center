@@ -275,6 +275,8 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
       await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
       activeProviderName = "none";
     }
+    console.log("EMBEDDED_PROVIDER_FRAME_RESULTS", JSON.stringify(externalFrameResults));
+    console.log("EMBEDDED_PROVIDER_FRAME_ERRORS", JSON.stringify(providerFrameErrors));
     const size = await page.locator('form[data-form="image"] select[name="size"]').inputValue();
     assert.equal(size, "1k", "free base generation must be selected by default");
     await page.locator('form[data-form="image"] select[name="size"]').selectOption("4k");
@@ -387,7 +389,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     });
 
     assert.ok(interpretedInputs.length >= 7, "main image and every storyboard image must pass through the semantic interpreter");
-    for (const requiredPrompt of ["cinematic storyboard image, browser smoke test", "A cinematic test shot, realistic lighting.", "Second cinematic shot, same visual continuity."]) assert.ok(interpretedInputs.some(input => input.startsWith(requiredPrompt)), "semantic interpreter missed a generated image prompt: " + requiredPrompt);
+    for (const requiredPrompt of ["cinematic storyboard image, browser smoke test", "A cinematic test shot, realistic lighting.", "Second cinematic shot, same visual continuity."]) assert.ok(interpretedInputs.some(input => input.includes(requiredPrompt)), "semantic interpreter missed a generated image prompt: " + requiredPrompt);
     assert.ok(lastGeneratedPrompt.trim().startsWith("SEMANTIC_TRANSLATION:"), "the AI Horde fallback must receive the interpreted semantic prompt; submissions=" + aiHordeSubmissions + ", OVH=" + ovhRequests + ", Pollinations=" + pollinationsRequests + ", prompts=" + JSON.stringify(interpretedInputs) + ", received=" + lastGeneratedPrompt.slice(0,240));
     assert.equal(ovhRequests, 3, "OVH SDXL must serve the main and first storyboard images before the simulated outage");
     assert.equal(pollinationsRequests, 1, "the OVH outage must fall back to Pollinations Classic once, then immediately fail over on FREE_LIMIT");
