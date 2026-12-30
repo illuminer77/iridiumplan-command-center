@@ -1373,20 +1373,25 @@
     });
     if (!response.ok) {
       const retryHeader = response.headers.get("retry-after") || "";
+      const resetHeader = response.headers.get("ratelimit-reset") || "";
       const retrySeconds = Number(retryHeader);
+      const resetSeconds = Number(resetHeader);
       const retryDate = Date.parse(retryHeader);
       const fallbackDelay = response.status === 429 ? 45000 : response.status >= 500 ? 15000 : 60000;
+      const exhausted = response.headers.get("ratelimit-remaining") === "0";
       const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
-        ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
+        ? Math.max(1000, Math.min(7 * 86400000, retrySeconds * 1000))
         : Number.isFinite(retryDate) && retryDate > Date.now()
-          ? Math.max(1000, Math.min(300000, retryDate - Date.now()))
-          : fallbackDelay;
+          ? Math.max(1000, Math.min(7 * 86400000, retryDate - Date.now()))
+          : exhausted && Number.isFinite(resetSeconds) && resetSeconds > 0
+            ? Math.max(1000, Math.min(7 * 86400000, resetSeconds * 1000))
+            : fallbackDelay;
       localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
       const detail = await response.text().catch(function () { return ""; });
       const error = new Error("OVH SDXL در دسترس نیست (HTTP " + response.status + "). " + detail.slice(0, 180));
-      error.code = response.status === 429 ? "OVH_SDXL_RATE_LIMIT" : "OVH_SDXL_UNAVAILABLE";
+      error.code = exhausted || response.status === 429 ? "OVH_SDXL_RATE_LIMIT" : "OVH_SDXL_UNAVAILABLE";
       error.status = response.status;
-      error.retryAfter = retryHeader || null;
+      error.retryAfter = retryHeader || (exhausted ? resetHeader : "") || null;
       throw error;
     }
     const payload = await response.json();
@@ -1493,24 +1498,6 @@
     if (engine === "horde") return await generateHordeFreeImage(promptText, width, height, onProgress, options);
     if (engine === "bytez") return await generateBytezImage(promptText, width, height, onProgress, options);
     const candidates = [];
-    if ((engine === "auto" || engine === "ovh") && !ovhBlocked) {
-      candidates.push({
-        name: "OVHcloud SDXL",
-        run: () => generateOvhSdxlImage(promptText, width, height, onProgress, { returnBlob: true })
-          .then(result => ({ ...result, provider: result.provider || "OVHcloud SDXL" }))
-          .catch(error => {
-            const status = Number(error && error.status || 0);
-            const retryHeader = String(error && error.retryAfter || "");
-            const retrySeconds = Number(retryHeader);
-            const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
-              ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
-              : status === 429 ? 45000 : status >= 500 ? 15000 : 30000;
-            localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
-            localStorage.setItem("cora.ovh.sdxl.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
-            throw error;
-          })
-      });
-    }
     if ((engine === "auto" || engine === "pollinations") && !pollinationsBlocked) {
       candidates.push({
         name: "Pollinations",
@@ -1528,6 +1515,24 @@
                     : status >= 500 ? 15000 : 15000;
             localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
             localStorage.setItem("cora.pollinations.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
+            throw error;
+          })
+      });
+    }
+    if ((engine === "auto" || engine === "ovh") && !ovhBlocked) {
+      candidates.push({
+        name: "OVHcloud SDXL",
+        run: () => generateOvhSdxlImage(promptText, width, height, onProgress, { returnBlob: true })
+          .then(result => ({ ...result, provider: result.provider || "OVHcloud SDXL" }))
+          .catch(error => {
+            const status = Number(error && error.status || 0);
+            const retryHeader = String(error && error.retryAfter || "");
+            const retrySeconds = Number(retryHeader);
+            const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
+              ? Math.max(1000, Math.min(7 * 86400000, retrySeconds * 1000))
+              : status === 429 ? 45000 : status >= 500 ? 15000 : 30000;
+            localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
+            localStorage.setItem("cora.ovh.sdxl.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
             throw error;
           })
       });
