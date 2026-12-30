@@ -1120,11 +1120,12 @@
       controlArea("دستور تصویر", "prompt", "فقط چیزی را که می‌خواهی ببینی بنویس…", true) +
       controlSelect("تعداد خروجی", "count", [{value:"1",label:"۱ تصویر"},{value:"2",label:"۲ تصویر"},{value:"4",label:"۴ تصویر"}], false, "1") +
       controlSelect("اندازه خروجی", "size", [{value:"1k",label:"استاندارد"},{value:"4k",label:"بزرگ‌نمایی محلی تا 4K"}], false, "1k") +
-      "<p class='control-note'>انتخاب موتور به‌صورت خودکار انجام می‌شود؛ موتورهای رایگان هم‌زمان بررسی می‌شوند و اولین خروجی معتبر انتخاب می‌شود.</p>" +
+      "<p class='control-note'>در حالت خودکار، موتورهای رایگان هم‌زمان بررسی می‌شوند و اولین خروجی معتبر انتخاب می‌شود.</p>" +
+      "<details class='cora-image-advanced'><summary>Advanced · تنظیم موتور</summary>" +
+      controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · پیشنهاد CORA"},{value:"ovh",label:"OVHcloud SDXL"},{value:"pollinations",label:"Pollinations"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"}], false, "auto") +
+      "<p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>" +
+      "<section class='cora-external-generators' aria-label='سرویس‌های وب تولید تصویر'><div class='cora-external-generator-grid'>" + externalCards + "</div></section></details>" +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
-      "<details class='cora-image-advanced'><summary>Advanced · موتورهای تصویر و سرویس‌های وب</summary>" +
-      "<p>موتورهای API در مسیر خودکار استفاده می‌شوند. سرویس‌های وب فقط در صورت پشتیبانی خودشان از قاب داخلی قابل استفاده‌اند؛ در غیر این صورت خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>" +
-      "<section class='cora-external-generators' aria-label='سرویس‌های تولید تصویر'><div class='cora-external-generator-grid'>" + externalCards + "</div></section></details>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
       "<p class='control-note'>فهم درخواست: Gemini Flash رایگان در اولویت و Nemotron رایگان به‌عنوان جایگزین؛ موتورهای تصویر OVH SDXL و Pollinations به‌صورت هم‌زمان آزمایش می‌شوند و AI Horde فقط پس از تأیید هزینه صفر وارد صف می‌شود. محدودیت واقعی هر سرویس از پاسخ همان سرویس خوانده می‌شود؛ هیچ اعتبار پولی مصرف نمی‌شود.</p>"
@@ -1469,10 +1470,11 @@
   async function generateFreeImage(promptText, width, height, onProgress, options) {
     options = options || {};
     const candidates = [];
+    const engine = String(options.engine || "auto");
     const now = Date.now();
     const ovhBlocked = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0) > now;
     const pollinationsBlocked = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0) > now;
-    if (!ovhBlocked) candidates.push(
+    if ((engine === "auto" || engine === "ovh") && !ovhBlocked) candidates.push(
       generateOvhSdxlImage(promptText, width, height, onProgress, { returnBlob: true })
         .then(result => ({ ...result, provider: result.provider || "OVHcloud SDXL" }))
         .catch(error => {
@@ -1483,7 +1485,7 @@
           throw error;
         })
     );
-    if (!pollinationsBlocked) candidates.push(
+    if ((engine === "auto" || engine === "pollinations") && !pollinationsBlocked) candidates.push(
       generatePollinationsImage(promptText, width, height, onProgress, { returnBlob: true })
         .then(result => ({ ...result, provider: result.provider || "Pollinations" }))
         .catch(error => {
@@ -1494,6 +1496,7 @@
           throw error;
         })
     );
+    if (engine === "horde") return await generateHordeFreeImage(promptText, width, height, onProgress, options);
     if (onProgress) onProgress(candidates.length > 1
       ? "دو موتور رایگان تصویر هم‌زمان فعال شدند؛ اولین خروجی معتبر انتخاب می‌شود…"
       : "در حال اتصال به موتور رایگان تصویر بعدی…");
@@ -1507,6 +1510,11 @@
       }
     }
     if (!winner) {
+      if (engine !== "auto") {
+        const failure = new Error(failures.map(error => String(error && (error.message || error) || "unavailable")).join("؛ ") || "موتور انتخاب‌شده در دسترس نیست.");
+        failure.code = "SELECTED_IMAGE_ENGINE_UNAVAILABLE";
+        throw failure;
+      }
       if (onProgress) onProgress("موتورهای مستقیم پاسخ ندادند؛ ظرفیت رایگان AI Horde بررسی می‌شود…");
       try {
         return await generateHordeFreeImage(promptText, width, height, onProgress, options);
@@ -1587,7 +1595,7 @@
     return { blob, width: canvas.width, height: canvas.height };
   }
 
-  async function generatePanelComposite(plan, onProgress) {
+  async function generatePanelComposite(plan, onProgress, engine) {
     const count = plan.panels.length;
     if (count < 2 || count > 10 || count !== plan.requestedCount) throw new Error("تعداد مرحله‌های دریافتی با درخواست اصلی برابر نیست.");
     const blobs = [];
@@ -1600,7 +1608,7 @@
         const detail = "در حال تولید تصویر مستقل مرحله " + (index + 1) + " از " + count + " · " + panel.title + "؛ محدودیت رایگان سرویس ممکن است حدود ۶۶ ثانیه بین تصاویر فاصله ایجاد کند.";
         if (onProgress) onProgress(detail);
         if (typeof imageProgress === "function") imageProgress("ساخت تصویر چندمرحله‌ای", 24 + Math.round(index / count * 62), detail, (count - index) * 66);
-        const generated = await generateFreeImage(prompt, 1024, 1024, onProgress, { returnBlob: true });
+        const generated = await generateFreeImage(prompt, 1024, 1024, onProgress, { returnBlob: true, engine: engine || "auto" });
         blobs.push(generated.blob);
         providerCounts[generated.provider] = (providerCounts[generated.provider] || 0) + 1;
       }
@@ -1616,9 +1624,9 @@
     }
   }
 
-  async function generateImagePlan(plan, width, height, onProgress) {
-    if (plan && Array.isArray(plan.panels) && plan.panels.length) return generatePanelComposite(plan, onProgress);
-    return generateFreeImage(plan.imagePrompt, width, height, onProgress);
+  async function generateImagePlan(plan, width, height, onProgress, engine) {
+    if (plan && Array.isArray(plan.panels) && plan.panels.length) return generatePanelComposite(plan, onProgress, engine);
+    return generateFreeImage(plan.imagePrompt, width, height, onProgress, { engine: engine || "auto" });
   }
 
   function getRequestedPanelCount(sourceText) {
@@ -1882,6 +1890,7 @@
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
         const outputCount = Math.max(1, Math.min(4, Number(data.count) || 1));
+        const selectedEngine = String(data.engine || "auto");
         const requestedWidth = 768;
         const requestedHeight = getRequestedPanelCount(originalPrompt) >= 5 ? 576 : 768;
         for (let outputIndex = 0; outputIndex < outputCount; outputIndex++) {
@@ -1891,9 +1900,9 @@
           try {
             generated = await generateImagePlan(plan, requestedWidth, requestedHeight, function (detail) {
               imageProgress(outputCount > 1 ? "تصویر " + (outputIndex + 1) + " از " + outputCount : "تولید تصویر رایگان", 48, detail, 0);
-            });
+            }, selectedEngine);
           } catch (directError) {
-            if (directError && (directError.code === "IMAGE_STORAGE_FAILED" || directError.code === "PANEL_SEQUENCE_FAILED" || directError.code === "FREE_IMAGE_POOL_EXHAUSTED" || plan.panels.length)) throw directError;
+            if (directError && (directError.code === "IMAGE_STORAGE_FAILED" || directError.code === "PANEL_SEQUENCE_FAILED" || directError.code === "FREE_IMAGE_POOL_EXHAUSTED" || directError.code === "SELECTED_IMAGE_ENGINE_UNAVAILABLE" || plan.panels.length || selectedEngine !== "auto")) throw directError;
             const queued = await imageApi("submit", { prompt: promptText, width: requestedWidth, height: requestedHeight, upscale: false });
             const baseImage = await waitForImageJob(queued.id, 5, 15, "تولید تصویر پایه");
             generated = { url: baseImage.url, provider: baseImage.provider };
