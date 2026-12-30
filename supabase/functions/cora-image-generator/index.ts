@@ -229,6 +229,16 @@ Deno.serve(async(req:Request)=>{
    if(!submitted.ok)return json({error:submitted.error,message:submitted.message,kudos_quote:submitted.kudos_quote??null,requested:{width,height}},submitted.status);
    return json({ok:true,id:submitted.id,kudos:0,anonymous:true,quoted_kudos:submitted.quoted_kudos??null,provider:"AI Horde · anonymous free Stable Diffusion",requested:{width,height},message:"درخواست ناشناس رایگان AI Horde وارد صف شد؛ حساب یا اعتبار kudos کاربر استفاده نمی‌شود."},202);
   }
+  if(action==="cancel"){
+   const id=typeof body.id==="string"?body.id.trim():"";
+   if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
+   try{
+    const response=await fetch(base+"/generate/status/"+encodeURIComponent(id),{method:"DELETE",headers:{apikey:apiKey,"Client-Agent":agent},signal:AbortSignal.timeout(15000)});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)return json({error:"HORDE_CANCEL_FAILED",upstream_status:response.status},502);
+    return json({ok:true,cancelled:true,waiting:Number(data.waiting||0),processing:Number(data.processing||0),finished:Number(data.finished||0)});
+   }catch(error){return json({error:"HORDE_CANCEL_UNAVAILABLE",message:String(error).slice(0,140)},503);}
+  }
   if(action==="check"){
    const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
    let response:Response;
