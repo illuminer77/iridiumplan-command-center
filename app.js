@@ -917,7 +917,10 @@
         "<button class='primary-button' type='submit'>ثبت اتصال امن</button></form>" +
         "<p class='control-note'>تست اتصال یک درخواست واقعی به سرویس خارجی می‌فرستد؛ قبل از اجرای آن تأیید جداگانه نمایش داده می‌شود.</p>");
     }
+    const advancedWasOpen = root.querySelector("details.cora-image-advanced")?.open;
     root.innerHTML = content;
+    const advancedDetails = root.querySelector("details.cora-image-advanced");
+    if (advancedDetails && advancedWasOpen) advancedDetails.open = true;
     if (activeControlTab === "images") hydrateImportedGallery(root);
   }
 
