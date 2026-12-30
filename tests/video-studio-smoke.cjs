@@ -52,7 +52,7 @@ assert.doesNotMatch(app, /isFreeLimit && attempt < 2/);
 assert.doesNotMatch(app, /\[429, 502, 503, 504\]\.includes\(response\.status\) && attempt < 2/);
 assert.match(app, /failure\.retryAfter = retryHeader \|\| null/);
 assert.match(app, /AI Horde · anonymous free GPU/);
-assert.ok(app.includes("AI Horde با کلید ناشناس رایگان"));
+assert.ok(app.includes("AI Horde ناشناس امتحان می‌شوند") && app.includes("مرورگر ابری Browserless") && app.includes("async function generateBrowserlessImage"));
 assert.ok(app.includes("oai.endpoints.kepler.ai.cloud.ovh.net"));
 assert.ok(app.includes("stable-diffusion-xl-base-v10"));
 assert.match(app, /cora\.ovh\.sdxl\.last/);
