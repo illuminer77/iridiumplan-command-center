@@ -1209,9 +1209,7 @@
     options = options || {};
     const sessionResult = await sb.auth.getSession();
     const session = sessionResult && sessionResult.data && sessionResult.data.session;
-    if (!session || !session.access_token || !session.user || !session.user.id) {
-      throw new Error("نشست ورود برای ذخیره تصویر معتبر نیست.");
-    }
+    if (!session || !session.access_token || !session.user || !session.user.id) throw new Error("نشست ورود برای ذخیره تصویر معتبر نیست.");
     const safePrompt = String(promptText || "").trim();
     if (!safePrompt || safePrompt.length > 1550) throw new Error("دستور تصویری باید بین ۱ تا ۱۵۵۰ نویسه باشد؛ برای جلوگیری از حذف جزئیات، درخواست ناقص ارسال نشد.");
     const requestedWidth = Math.max(256, Number(width) || 768);
@@ -1225,73 +1223,54 @@
       error.code = "POLLINATIONS_COOLDOWN";
       throw error;
     }
-    // Do not impose a client-side one-image-per-minute delay. Let the provider
-    // answer immediately; its actual 402/429 response controls cooldown.
-    let response = null;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(safePrompt));
-      url.searchParams.set("width", String(outputWidth));
-      url.searchParams.set("height", String(outputHeight));
-      url.searchParams.set("seed", String(Math.floor(Math.random() * 1000000000)));
-      try {
-        if (onProgress) onProgress(attempt === 1 ? "در حال تولید تصویر با موتور رایگان Sana…" : "سرویس مشغول بود؛ تلاش مجدد خودکار…");
-        response = await fetch(url.href, {
-          method: "GET",
-          mode: "cors",
-          cache: "no-store",
-          headers: { "Accept": "image/jpeg,image/png,image/webp" },
-          signal: AbortSignal.timeout(55000)
-        });
-      } catch (networkError) {
-        if (attempt < 2) {
-          await new Promise(function (resolve) { setTimeout(resolve, 5000); });
-          continue;
-        }
-        throw new Error("اتصال به موتور رایگان تصویر برقرار نشد: " + (networkError.message || "network error"));
-      }
-      if (response.status === 402) {
-        const rateLimit = await response.clone().json().catch(function () { return {}; });
-        const code = rateLimit && (rateLimit.code || rateLimit.error && rateLimit.error.code);
-        const retryHeader = response.headers.get("retry-after") || "";
-        const parsed = Number(retryHeader);
-        // The image endpoint may return an image-format rate-limit card instead of JSON.
-        const isFreeLimit = code === "FREE_LIMIT" || (Number.isFinite(parsed) && parsed > 0);
-        const failure = new Error(isFreeLimit
-          ? "سهمیه رایگان تصویر برای این اتصال فعلاً تمام شده است؛ پس از زمان اعلام‌شده دوباره تلاش کن."
-          : "سرویس تصویر درخواست را نپذیرفت (HTTP 402).");
-        failure.code = code || (isFreeLimit ? "FREE_LIMIT" : "POLLINATIONS_PAYMENT_REQUIRED");
-        failure.status = 402;
-        failure.retryAfter = retryHeader || null;
-        const delay = isFreeLimit ? 6 * 60 * 1000 : 2 * 60 * 1000;
-        localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
-        localStorage.setItem("cora.pollinations.lastError", failure.code);
-        throw failure;
-      }
-      if ([502, 503, 504].includes(response.status) && attempt < 2) {
-        const retryHeader = response.headers.get("retry-after") || "";
-        const parsed = Number(retryHeader);
-        const fallback = response.status === 429 ? 65 : 8;
-        const retrySeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-        const delaySeconds = response.status === 429 ? Math.max(65, Math.min(180, retrySeconds)) : Math.max(2, Math.min(15, retrySeconds));
-        if (onProgress) onProgress("موتور تصویر موقتاً پاسخ‌گو نیست؛ تلاش دوباره پس از " + delaySeconds + " ثانیه.");
-        await new Promise(function (resolve) { setTimeout(resolve, delaySeconds * 1000); });
-        continue;
-      }
-      if (!response.ok) {
-        const failure = new Error("موتور رایگان تصویر پاسخ نداد (HTTP " + response.status + ").");
-        failure.code = "POLLINATIONS_UNAVAILABLE";
-        failure.status = response.status;
-        failure.retryAfter = response.headers.get("retry-after") || null;
-        const delay = response.status === 429 ? 6 * 60 * 1000 : 90 * 1000;
-        localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
-        localStorage.setItem("cora.pollinations.lastError", failure.code);
-        throw failure;
-      }
-      break;
+    if (onProgress) onProgress("در حال بررسی فوری موتور رایگان Pollinations؛ در صورت محدودیت، بی‌درنگ به موتور بعدی می‌رویم…");
+    const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(safePrompt));
+    url.searchParams.set("width", String(outputWidth));
+    url.searchParams.set("height", String(outputHeight));
+    url.searchParams.set("seed", String(Math.floor(Math.random() * 1000000000)));
+    let response;
+    try {
+      response = await fetch(url.href, {
+        method: "GET", mode: "cors", cache: "no-store",
+        headers: { "Accept": "image/jpeg,image/png,image/webp" },
+        signal: AbortSignal.timeout(25000)
+      });
+    } catch (networkError) {
+      const failure = new Error("اتصال به موتور رایگان تصویر برقرار نشد: " + (networkError.message || "network error"));
+      failure.code = "POLLINATIONS_NETWORK_ERROR";
+      throw failure;
     }
-    if (!response || !response.ok) {
-      const failure = new Error("موتور رایگان تصویر فعلاً در دسترس نیست.");
+    if (response.status === 402 || response.status === 429) {
+      const rateLimit = await response.clone().json().catch(function () { return {}; });
+      const code = rateLimit && (rateLimit.code || rateLimit.error && rateLimit.error.code);
+      const retryHeader = response.headers.get("retry-after") || "";
+      const retrySeconds = Number(retryHeader);
+      const retryDate = Date.parse(retryHeader);
+      const isFreeLimit = code === "FREE_LIMIT" || response.status === 429 || (Number.isFinite(retrySeconds) && retrySeconds > 0);
+      const fallbackDelay = isFreeLimit ? 45000 : 120000;
+      const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
+        ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
+        : Number.isFinite(retryDate) && retryDate > Date.now()
+          ? Math.max(1000, Math.min(300000, retryDate - Date.now()))
+          : fallbackDelay;
+      const failure = new Error(isFreeLimit
+        ? "سهمیه رایگان Pollinations موقتاً محدود است؛ موتور رایگان بعدی فوراً امتحان می‌شود."
+        : "سرویس تصویر درخواست را نپذیرفت (HTTP 402).");
+      failure.code = code || (isFreeLimit ? "FREE_LIMIT" : "POLLINATIONS_PAYMENT_REQUIRED");
+      failure.status = response.status;
+      failure.retryAfter = retryHeader || null;
+      localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
+      localStorage.setItem("cora.pollinations.lastError", failure.code);
+      throw failure;
+    }
+    if (!response.ok) {
+      const failure = new Error("موتور رایگان تصویر پاسخ نداد (HTTP " + response.status + ").");
       failure.code = "POLLINATIONS_UNAVAILABLE";
+      failure.status = response.status;
+      failure.retryAfter = response.headers.get("retry-after") || null;
+      const delay = response.status >= 500 ? 15000 : 60000;
+      localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
+      localStorage.setItem("cora.pollinations.lastError", failure.code);
       throw failure;
     }
     const blob = await response.blob();
@@ -1318,19 +1297,12 @@
     localStorage.removeItem("cora.pollinations.lastError");
     if (options.returnBlob) return { blob, provider: "Pollinations Classic · Sana", width: outputWidth, height: outputHeight };
     const path = "generated/" + session.user.id + "/" + crypto.randomUUID() + "." + extension;
-    const storageUrl = SUPABASE_URL + "/storage/v1/object/cora-generated/" +
-      path.split("/").map(encodeURIComponent).join("/");
+    const storageUrl = SUPABASE_URL + "/storage/v1/object/cora-generated/" + path.split("/").map(encodeURIComponent).join("/");
     if (onProgress) onProgress("تصویر ساخته شد؛ در حال ذخیره امن در فضای ابری…");
     const upload = await fetch(storageUrl, {
       method: "POST",
-      headers: {
-        "apikey": KEY,
-        "Authorization": "Bearer " + session.access_token,
-        "Content-Type": contentType
-      },
-      body: blob,
-      cache: "no-store",
-      signal: AbortSignal.timeout(30000)
+      headers: { "apikey": KEY, "Authorization": "Bearer " + session.access_token, "Content-Type": contentType },
+      body: blob, cache: "no-store", signal: AbortSignal.timeout(30000)
     });
     if (!upload.ok) {
       const detail = await upload.text().catch(function () { return ""; });
@@ -1338,8 +1310,7 @@
       failure.code = "IMAGE_STORAGE_FAILED";
       throw failure;
     }
-    const publicUrl = SUPABASE_URL + "/storage/v1/object/public/cora-generated/" +
-      path.split("/").map(encodeURIComponent).join("/");
+    const publicUrl = SUPABASE_URL + "/storage/v1/object/public/cora-generated/" + path.split("/").map(encodeURIComponent).join("/");
     return { url: publicUrl, provider: "Pollinations Classic · Sana", width: outputWidth, height: outputHeight };
   }
 
@@ -1373,79 +1344,69 @@
     options = options || {};
     const blockedUntil = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0);
     if (blockedUntil > Date.now()) {
-      const error = new Error("OVHcloud در مدار استراحت خودکار است؛ مسیر رایگان بعدی امتحان می‌شود.");
+      const error = new Error("OVHcloud در محدودیت موقت است؛ مسیر رایگان بعدی فوراً امتحان می‌شود.");
       error.code = "OVH_SDXL_COOLDOWN";
       throw error;
     }
     const sessionResult = await sb.auth.getSession();
     const session = sessionResult && sessionResult.data && sessionResult.data.session;
     if (!session || !session.access_token || !session.user || !session.user.id) throw new Error("برای تولید تصویر باید وارد حساب مالک شده باشی.");
-    const cooldownKey = "cora.ovh.sdxl.last";
+    if (onProgress) onProgress("در حال بررسی فوری موتور رایگان Stable Diffusion XL از OVHcloud…");
     const endpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations";
-    for (let attempt = 0; attempt < 2; attempt++) {
-      // Avoid sleeping in the browser for a guessed quota. A real provider
-      // response (success or 429) is the source of truth.
-      if (onProgress) onProgress("تولید تصویر با Stable Diffusion XL رایگان OVHcloud…");
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({
-          model: "stable-diffusion-xl-base-v10",
-          prompt: String(promptText || ""),
-          size: "1024x1024",
-          n: 1,
-          response_format: "b64_json"
-        }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(90000)
-      });
-      if (response.status === 429 && attempt === 0) {
-        const retryHeader = response.headers.get("retry-after") || "";
-        const retrySeconds = Number(retryHeader);
-        const retryDate = Number.isFinite(retrySeconds) && retrySeconds > 0 ? retrySeconds * 1000 : Math.max(0, Date.parse(retryHeader) - Date.now());
-        if (retryDate > 0) {
-          const waitMs = Math.max(31000, Math.min(180000, retryDate));
-          if (onProgress) onProgress("OVH محدودیت لحظه‌ای اعلام کرد؛ تلاش مجدد پس از " + Math.ceil(waitMs / 1000) + " ثانیه.");
-          await new Promise(resolve => setTimeout(resolve, waitMs));
-          continue;
-        }
-        const rateLimit = new Error("سهمیه ناشناس OVH فعلاً پر است؛ مسیر رایگان جایگزین فعال می‌شود.");
-        rateLimit.code = "OVH_SDXL_RATE_LIMIT";
-        throw rateLimit;
-      }
-      if (!response.ok) {
-        const detail = await response.text().catch(function () { return ""; });
-        const error = new Error("OVH SDXL در دسترس نیست (HTTP " + response.status + "). " + detail.slice(0, 180));
-        error.code = "OVH_SDXL_UNAVAILABLE";
-        throw error;
-      }
-      const payload = await response.json();
-      const encoded = payload && payload.data && payload.data[0] && payload.data[0].b64_json;
-      if (typeof encoded !== "string" || encoded.length < 1000) {
-        const error = new Error("OVH SDXL تصویر معتبر برنگرداند.");
-        error.code = "OVH_SDXL_INVALID_IMAGE";
-        throw error;
-      }
-      const binary = atob(encoded);
-      const bytes = new Uint8Array(binary.length);
-      for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-      if (bytes.length < 1000 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) {
-        const error = new Error("خروجی OVH SDXL امضای PNG معتبر ندارد.");
-        error.code = "OVH_SDXL_INVALID_IMAGE";
-        throw error;
-      }
-      const blob = new Blob([bytes], { type: "image/png" });
-      localStorage.setItem(cooldownKey, String(Date.now()));
-      localStorage.removeItem("cora.ovh.sdxl.blockedUntil");
-      localStorage.removeItem("cora.ovh.sdxl.lastError");
-      const provider = "OVHcloud SDXL · free anonymous";
-      if (options.returnBlob) return { blob, provider, width: 1024, height: 1024 };
-      const url = await uploadGeneratedImageBlob(blob, onProgress, "image/png", "png");
-      return { url, provider, width: 1024, height: 1024 };
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        model: "stable-diffusion-xl-base-v10",
+        prompt: String(promptText || ""),
+        size: "1024x1024",
+        n: 1,
+        response_format: "b64_json"
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000)
+    });
+    if (!response.ok) {
+      const retryHeader = response.headers.get("retry-after") || "";
+      const retrySeconds = Number(retryHeader);
+      const retryDate = Date.parse(retryHeader);
+      const fallbackDelay = response.status === 429 ? 45000 : response.status >= 500 ? 15000 : 60000;
+      const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
+        ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
+        : Number.isFinite(retryDate) && retryDate > Date.now()
+          ? Math.max(1000, Math.min(300000, retryDate - Date.now()))
+          : fallbackDelay;
+      localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
+      const detail = await response.text().catch(function () { return ""; });
+      const error = new Error("OVH SDXL در دسترس نیست (HTTP " + response.status + "). " + detail.slice(0, 180));
+      error.code = response.status === 429 ? "OVH_SDXL_RATE_LIMIT" : "OVH_SDXL_UNAVAILABLE";
+      error.status = response.status;
+      error.retryAfter = retryHeader || null;
+      throw error;
     }
-    const error = new Error("OVH SDXL پس از تلاش مجدد پاسخ نداد.");
-    error.code = "OVH_SDXL_UNAVAILABLE";
-    throw error;
+    const payload = await response.json();
+    const encoded = payload && payload.data && payload.data[0] && payload.data[0].b64_json;
+    if (typeof encoded !== "string" || encoded.length < 1000) {
+      const error = new Error("OVH SDXL تصویر معتبر برنگرداند.");
+      error.code = "OVH_SDXL_INVALID_IMAGE";
+      throw error;
+    }
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    if (bytes.length < 1000 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) {
+      const error = new Error("خروجی OVH SDXL امضای PNG معتبر ندارد.");
+      error.code = "OVH_SDXL_INVALID_IMAGE";
+      throw error;
+    }
+    const blob = new Blob([bytes], { type: "image/png" });
+    localStorage.setItem("cora.ovh.sdxl.last", String(Date.now()));
+    localStorage.removeItem("cora.ovh.sdxl.blockedUntil");
+    localStorage.removeItem("cora.ovh.sdxl.lastError");
+    const provider = "OVHcloud SDXL · free anonymous";
+    if (options.returnBlob) return { blob, provider, width: 1024, height: 1024 };
+    const url = await uploadGeneratedImageBlob(blob, onProgress, "image/png", "png");
+    return { url, provider, width: 1024, height: 1024 };
   }
 
   async function generateHordeFreeImage(promptText, width, height, onProgress, options) {
@@ -1496,7 +1457,11 @@
         .then(result => ({ ...result, provider: result.provider || "OVHcloud SDXL" }))
         .catch(error => {
           const status = Number(error && error.status || 0);
-          const delay = status === 429 ? 90000 : status >= 500 ? 20000 : 30000;
+          const retryHeader = String(error && error.retryAfter || "");
+          const retrySeconds = Number(retryHeader);
+          const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
+            ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
+            : status === 429 ? 45000 : status >= 500 ? 15000 : 30000;
           localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
           localStorage.setItem("cora.ovh.sdxl.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
           throw error;
@@ -1507,7 +1472,14 @@
         .then(result => ({ ...result, provider: result.provider || "Pollinations" }))
         .catch(error => {
           const status = Number(error && error.status || 0);
-          const delay = status === 402 ? 300000 : status === 429 ? 90000 : status >= 500 ? 20000 : 15000;
+          const retryHeader = String(error && error.retryAfter || "");
+          const retrySeconds = Number(retryHeader);
+          const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
+            ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
+            : status === 402 && error && error.code === "FREE_LIMIT" ? 45000
+              : status === 402 ? 120000
+                : status === 429 ? 45000
+                  : status >= 500 ? 15000 : 15000;
           localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
           localStorage.setItem("cora.pollinations.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
           throw error;
