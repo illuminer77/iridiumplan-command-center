@@ -33,7 +33,7 @@ assert.match(app, /async function composePanelBlobs/);
 assert.match(app, /async function generateImagePlan/);
 assert.match(app, /async function generateOvhSdxlImage/);
 assert.match(app, /async function generateFreeImage/);
-assert.match(app, /controlArea\("Command · فرمان به CORA", "command"/);
+assert.match(app, /controlField\("Command · فرمان به CORA", "command"/);
 assert.match(app, /controlArea\("Prompt · موضوع و جزئیات تصویر", "prompt"/);
 assert.match(app, /controlSelect\("تعداد خروجی", "count"/);
 assert.match(app, /controlSelect\("موتور تولید تصویر", "engine"/);
