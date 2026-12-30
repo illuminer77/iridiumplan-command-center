@@ -1128,7 +1128,7 @@
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>فهم درخواست: Gemini Flash رایگان در اولویت و Nemotron رایگان به‌عنوان جایگزین؛ موتورهای تصویر OVH SDXL و Pollinations به‌صورت هم‌زمان آزمایش می‌شوند و AI Horde فقط پس از تأیید هزینه صفر وارد صف می‌شود. محدودیت واقعی هر سرویس از پاسخ همان سرویس خوانده می‌شود؛ هیچ اعتبار پولی مصرف نمی‌شود.</p>"
+      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان به‌عنوان جایگزین؛ موتورهای تصویر OVH SDXL و Pollinations به‌صورت هم‌زمان آزمایش می‌شوند و AI Horde فقط پس از تأیید هزینه صفر وارد صف می‌شود. محدودیت واقعی هر سرویس از پاسخ همان سرویس خوانده می‌شود؛ هیچ اعتبار پولی مصرف نمی‌شود.</p>"
     );
   }
 
