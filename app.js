@@ -1116,12 +1116,15 @@
     }).join("");
     return controlCard("CORA Image Generator · Free Image Engine",
       "<p>سرویس را همین‌جا داخل Iridiumplan باز کن. اگر خود سرویس نمایش در قاب داخلی را مسدود کرده باشد، تصویر خروجی را از کلیپ‌بورد یا فایل دستگاه وارد کن؛ ورود و تولید تصویر همچنان در خود سرویس انجام می‌شود.</p>" +
-      "<section class='cora-external-generators' aria-label='سرویس‌های تولید تصویر'><h4>محیط‌های تولید تصویر داخل برنامه</h4><div class='cora-external-generator-grid'>" + externalCards + "</div></section>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
-      controlArea("توصیف تصویر", "prompt", "مثلاً: cinematic photorealistic architectural interior, warm natural light...", true) +
-      "<p class='control-note'>متن برای فهم معنا به Kilo و تصویر به OVHcloud SDXL یا مسیر جایگزین Pollinations ارسال می‌شود؛ اطلاعات شخصی یا محرمانه وارد نکن. هیچ مسیر پولی یا اعتباری فعال نمی‌شود.</p>" +
-      controlSelect("اندازه خروجی", "size", [{value:"1k",label:"1024px · خروجی اصلی رایگان SDXL"},{value:"4k",label:"تا 3072px · بزرگ‌نمایی محلی"}], false, "1k") +
+      controlArea("دستور تصویر", "prompt", "فقط چیزی را که می‌خواهی ببینی بنویس…", true) +
+      controlSelect("تعداد خروجی", "count", [{value:"1",label:"۱ تصویر"},{value:"2",label:"۲ تصویر"},{value:"4",label:"۴ تصویر"}], false, "1") +
+      controlSelect("اندازه خروجی", "size", [{value:"1k",label:"استاندارد"},{value:"4k",label:"بزرگ‌نمایی محلی تا 4K"}], false, "1k") +
+      "<p class='control-note'>انتخاب موتور به‌صورت خودکار انجام می‌شود؛ موتورهای رایگان هم‌زمان بررسی می‌شوند و اولین خروجی معتبر انتخاب می‌شود.</p>" +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
+      "<details class='cora-image-advanced'><summary>Advanced · موتورهای تصویر و سرویس‌های وب</summary>" +
+      "<p>موتورهای API در مسیر خودکار استفاده می‌شوند. سرویس‌های وب فقط در صورت پشتیبانی خودشان از قاب داخلی قابل استفاده‌اند؛ در غیر این صورت خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>" +
+      "<section class='cora-external-generators' aria-label='سرویس‌های تولید تصویر'><div class='cora-external-generator-grid'>" + externalCards + "</div></section></details>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
       "<p class='control-note'>فهم درخواست: Kilo Gateway با مدل‌های رایگان Nemotron 3.5 Super VL؛ موتور تصویر: Pollinations Classic با مدل Sana، خروجی پایه 768px همراه واترمارک و محدودیت یک تصویر در هر 45 ثانیه برای هر IP. پاسخ‌های 402/429/502/503/504 با رعایت Retry-After تا دو بار تلاش مجدد می‌شوند. AI Horde فقط در صورت تأیید هزینه صفر استفاده می‌شود؛ هیچ اعتبار یا مسیر پولی مصرف نمی‌شود.</p>"
@@ -1878,29 +1881,27 @@
         imageProgress("طراحی صحنه", 22, plan.panels.length ? "طرح دقیق " + plan.panels.length + " مرحله تأیید شد؛ هر مرحله جداگانه ساخته و سپس ترکیب می‌شود." : "معنای درخواست به دستور تصویری دقیق تبدیل شد؛ اکنون تولید تصویر پایه آغاز می‌شود.", plan.panels.length ? plan.panels.length * 66 : 0);
         const selected = String(data.size || "1k");
         const upscale = selected === "4k";
+        const outputCount = Math.max(1, Math.min(4, Number(data.count) || 1));
         const requestedWidth = 768;
         const requestedHeight = getRequestedPanelCount(originalPrompt) >= 5 ? 576 : 768;
-        let result;
-        try {
-          const generated = await generateImagePlan(plan, requestedWidth, requestedHeight, function (detail) {
-            imageProgress(plan.panels.length ? "ساخت مرحله‌های تصویر" : "تولید تصویر رایگان", 48, detail, 0);
-          });
-          result = { image: { url: generated.url, provider: generated.provider } };
-        } catch (directError) {
-          if (directError && (directError.code === "IMAGE_STORAGE_FAILED" || directError.code === "PANEL_SEQUENCE_FAILED" || directError.code === "FREE_IMAGE_POOL_EXHAUSTED" || plan.panels.length)) throw directError;
-          result = await imageApi("submit", { prompt: promptText, width: requestedWidth, height: requestedHeight, upscale: false });
+        for (let outputIndex = 0; outputIndex < outputCount; outputIndex++) {
+          imageProgress("تولید تصویر " + (outputIndex + 1) + " از " + outputCount, 42 + Math.round(outputIndex / outputCount * 42),
+            outputCount > 1 ? "ساخت خروجی مستقل " + (outputIndex + 1) + " از " + outputCount + " با انتخاب خودکار موتور رایگان…" : "در حال ساخت تصویر با موتورهای رایگان فعال…", 0, outputIndex === 0);
+          let generated;
+          try {
+            generated = await generateImagePlan(plan, requestedWidth, requestedHeight, function (detail) {
+              imageProgress(outputCount > 1 ? "تصویر " + (outputIndex + 1) + " از " + outputCount : "تولید تصویر رایگان", 48, detail, 0);
+            });
+          } catch (directError) {
+            if (directError && (directError.code === "IMAGE_STORAGE_FAILED" || directError.code === "PANEL_SEQUENCE_FAILED" || directError.code === "FREE_IMAGE_POOL_EXHAUSTED" || plan.panels.length)) throw directError;
+            const queued = await imageApi("submit", { prompt: promptText, width: requestedWidth, height: requestedHeight, upscale: false });
+            const baseImage = await waitForImageJob(queued.id, 5, 15, "تولید تصویر پایه");
+            generated = { url: baseImage.url, provider: baseImage.provider };
+          }
+          await runImagePipeline(generated.url, promptText, upscale, originalPrompt, generated.provider);
         }
-        if (result.image && result.image.url) {
-          localStorage.setItem("cora.pollinations.last", String(Date.now()));
-          controlNotice = "تصویر پایه آماده شد؛ در حال ذخیره خروجی نهایی…";
-          renderControl();
-          await runImagePipeline(result.image.url, promptText, upscale, originalPrompt, result.image.provider);
-          return;
-        }
-        controlNotice = (result.message || (upscale ? "تولید پایه ثبت شد؛ پس از آن ارتقای ×4 درخواست می‌شود." : "درخواست تولید ثبت شد.")) + (Array.isArray(result.models) && result.models.length ? " مدل‌های فعال: " + result.models.join("، ") : "");
-        renderControl();
-        const baseImage = await waitForImageJob(result.id, 5, 15, "تولید تصویر پایه");
-        await runImagePipeline(baseImage.url, promptText, upscale, originalPrompt, baseImage.provider);
+        if (outputCount > 1) finishImageProgress(outputCount + " تصویر با موفقیت تولید و به گالری اضافه شد.", false);
+        return;
       } else if (type === "provider") {
         data.priority = Number(data.priority || 100);
         data.query_params = parseJsonInput(data.query_params, "Query parameters");
