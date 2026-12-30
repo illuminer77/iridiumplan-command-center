@@ -1166,7 +1166,11 @@
       return "<button class='cora-external-generator' type='button' data-generator-url='" + escapeText(item[1]) + "' data-generator-name='" + escapeText(item[0]) + "'><strong>" + escapeText(item[0]) + "</strong><small>" + escapeText(item[2]) + "</small></button>";
     }).join("");
     return controlCard("CORA Image Generator · Free Image Engine",
-      "<p>سرویس را همین‌جا داخل Iridiumplan باز کن. اگر خود سرویس نمایش در قاب داخلی را مسدود کرده باشد، تصویر خروجی را از کلیپ‌بورد یا فایل دستگاه وارد کن؛ ورود و تولید تصویر همچنان در خود سرویس انجام می‌شود.</p>" +
+      "<p>پس از تمام‌شدن ظرفیت موتورهای مستقیم، CORA می‌تواند از مرورگر ابری برای کار با سایت‌های تصویرساز استفاده کند. کلید Browserless فقط در Vault سمت سرور ذخیره می‌شود.</p>" +
+      "<form class='control-form cora-browserless-form' data-form='browserless'>" +
+      controlField("Browserless API Token", "browserless_token", "کلید حساب Browserless", "password", true, true) +
+      "<p class='control-note'>ابتدا در <a href='https://www.browserless.io/' target='_blank' rel='noopener noreferrer'>Browserless</a> حساب بساز و API Token را از داشبورد بردار. پلن رایگان محدودیت زمانی و مصرف دارد؛ این سرویس ممکن است برای استفاده بیشتر نیازمند ارتقا باشد.</p>" +
+      "<button class='primary-button' type='submit'>ذخیره امن کلید مرورگر</button></form>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
       controlField("Command · فرمان به CORA", "command", "مثلاً: یک تصویر مستقل بساز؛ سبک، زاویه و جزئیات را خودت دقیق انتخاب کن…", "text", false, false) +
       controlArea("Prompt · موضوع و جزئیات تصویر", "prompt", "موضوع، محیط، شخصیت‌ها، نور، رنگ و جزئیات موردنظر را بنویس…", true) +
@@ -2035,6 +2039,26 @@
         data.requires_human_approval = true;
         await coreCall("task_create", data);
         await refreshControl("وظیفه ثبت شد؛ ابتدا باید در بخش تأییدها تصویب شود.");
+      } else if (type === "browserless") {
+        const token = String(data.browserless_token || "").trim();
+        if (token.length < 12) throw new Error("کلید Browserless معتبر به نظر نمی‌رسد.");
+        const exists = (controlData && Array.isArray(controlData.api_connectors) ? controlData.api_connectors : [])
+          .some(function (item) { return item.connector_code === "browserless"; });
+        if (exists) {
+          await coreCall("api_connector_update", { connector_code: "browserless", api_key: token, enabled: true });
+        } else {
+          await coreCall("api_connector_create", {
+            connector_code: "browserless",
+            display_name: "Browserless Cloud Browser",
+            base_url: "https://production-sfo.browserless.io",
+            api_key: token,
+            configuration: { method: "POST", path: "/function", timeout_ms: 45000, body_type: "json" }
+          });
+        }
+        const status = await imageApi("browser_status");
+        await refreshControl(status && status.configured
+          ? "مرورگر ابری Browserless متصل و کلید آن در Vault ذخیره شد."
+          : "کلید ثبت شد، اما وضعیت اتصال هنوز تأیید نشده است.");
       } else if (type === "connector") {
         data.configuration = parseJsonInput(data.configuration, "تنظیمات اتصال");
         await coreCall("api_connector_create", data);
