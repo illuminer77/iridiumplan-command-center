@@ -1021,7 +1021,7 @@
     frame.title = name || "سرویس تولید تصویر";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     frame.allow = "clipboard-read; clipboard-write; fullscreen";
-    frame.setAttribute("sandbox", "allow-forms allow-scripts allow-same-origin allow-downloads allow-modals");
+    frame.setAttribute("sandbox", "allow-forms allow-scripts allow-same-origin allow-downloads allow-modals allow-storage-access-by-user-activation");
     frame.src = parsed.href;
     picker.addEventListener("change", async () => {
       const file = picker.files && picker.files[0];
