@@ -26,7 +26,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       assert.ok(html.includes("cora-face.js?v=20261228-facecap-rig-v3"), "Pages must load the current 3D particle-face rig");
       assert.ok(html.includes('id="imageGeneratorButton"'), "Live UI must expose Image Generator");
       assert.ok(app.includes("async function prepareImagePlan") && app.includes("async function generatePanelComposite") && app.includes("composePanelBlobs"), "Live app must validate and compose exact-count independent stages");
-      assert.ok(app.includes("async function generateOvhSdxlImage") && app.includes("async function generateFreeImage") && app.includes("Promise.any(candidates)"), "Live app must race available free image providers and retain automatic fallback");
+      assert.ok(app.includes("async function generateOvhSdxlImage") && app.includes("async function generateFreeImage") && app.includes("for (const candidate of candidates)") && !app.includes("Promise.any(candidates)"), "Live app must prioritize free providers sequentially and retain automatic fallback");
       assert.ok(app.includes("oai.endpoints.kepler.ai.cloud.ovh.net") && app.includes("stable-diffusion-xl-base-v10") && app.includes("cora.ovh.sdxl.last"), "OVH anonymous SDXL must remain in the free image pool");
       assert.ok(app.includes("controlField(\"Command · فرمان به CORA\", \"command\"") && app.includes("controlArea(\"Prompt · موضوع و جزئیات تصویر\", \"prompt\""), "Image workspace must separate command and visual prompt");
       assert.ok(app.includes("controlSelect(\"تعداد خروجی\", \"count\"") && app.includes("controlSelect(\"موتور تولید تصویر\", \"engine\""), "Image workspace must support quantity and optional manual engine selection");
