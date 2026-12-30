@@ -98,7 +98,7 @@ Deno.serve(async(req:Request)=>{
       response=await fetch(endpoint.href,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","x-goog-api-key":geminiKey},body:JSON.stringify({
        systemInstruction:{parts:[{text:instruction}]},
        contents:[{role:"user",parts:[{text:source}]}],
-       generationConfig:{temperature:0.1,maxOutputTokens:2048,responseMimeType:"application/json"}
+       generationConfig:{maxOutputTokens:2048,responseMimeType:"application/json",thinkingConfig:{thinkingLevel:"LOW"}}
       }),signal:AbortSignal.timeout(30000)});
       providerLabel="Google Gemini · "+geminiModel;
      }else{
