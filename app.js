@@ -1139,8 +1139,8 @@
       controlSelect("اندازه خروجی", "size", [{value:"1k",label:"استاندارد"},{value:"4k",label:"تا 3072px · بزرگ‌نمایی محلی"}], false, "1k") +
       "<p class='control-note'>در حالت خودکار، موتورهای رایگان هم‌زمان بررسی می‌شوند و اولین خروجی معتبر انتخاب می‌شود.</p>" +
       "<details class='cora-image-advanced'><summary>Advanced · تنظیم موتور</summary>" +
-      controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · پیشنهاد CORA"},{value:"ovh",label:"OVHcloud SDXL"},{value:"pollinations",label:"Pollinations"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"}], false, "auto") +
-      "<p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>" +
+      controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · پیشنهاد CORA"},{value:"ovh",label:"OVHcloud SDXL"},{value:"pollinations",label:"Pollinations"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"},{value:"bytez",label:"Bytez · اعتبار حساب / مدل فوتورئال"}], false, "auto") +
+      "<p class="control-note">Bytez فقط با انتخاب دستی فعال می‌شود؛ پلن رایگان آن اعتبار محدود دارد و استفاده می‌تواند از اعتبار حساب کم کند. مدل پیش‌فرض: dreamlike-art/dreamlike-photoreal-2.0.</p><p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>" +
       "<section class='cora-external-generators' aria-label='سرویس‌های وب تولید تصویر'><div class='cora-external-generator-grid'>" + externalCards + "</div></section></details>" +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
@@ -1447,6 +1447,23 @@
     throw new Error("صف GPU رایگان AI Horde بیش از ۹۰ ثانیه طول کشید؛ درخواست بدون مصرف اعتبار متوقف شد.");
   }
 
+  async function generateBytezImage(promptText, width, height, onProgress, options) {
+    if (onProgress) onProgress("درخواست تصویر به Bytez · dreamlike photoreal ارسال می‌شود…");
+    const result = await imageApi("bytez_generate", {
+      modelId: String(options && options.bytezModel || "dreamlike-art/dreamlike-photoreal-2.0"),
+      prompt: promptText
+    });
+    if (!result || result.ok !== true || typeof result.url !== "string" || !result.url.startsWith("https://")) {
+      throw new Error("Bytez تصویر قابل استفاده برنگرداند.");
+    }
+    const response = await fetch(result.url, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+    if (!response.ok) throw new Error("دریافت تصویر Bytez ناموفق بود.");
+    const blob = await response.blob();
+    if (blob.size < 1000 || blob.size > 20 * 1024 * 1024) throw new Error("فایل تصویر Bytez ناقص یا بیش از حد بزرگ است.");
+    await rejectBlackImage(blob);
+    return { blob, provider: "Bytez · " + (result.model || "text-to-image"), width, height };
+  }
+
   async function generateFreeImage(promptText, width, height, onProgress, options) {
     options = options || {};
     const engine = String(options.engine || "auto");
@@ -1454,6 +1471,7 @@
     const ovhBlocked = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0) > now;
     const pollinationsBlocked = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0) > now;
     if (engine === "horde") return await generateHordeFreeImage(promptText, width, height, onProgress, options);
+    if (engine === "bytez") return await generateBytezImage(promptText, width, height, onProgress, options);
     const candidates = [];
     if ((engine === "auto" || engine === "ovh") && !ovhBlocked) {
       candidates.push({
