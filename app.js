@@ -1133,7 +1133,7 @@
     return controlCard("CORA Image Generator · Free Image Engine",
       "<p>سرویس را همین‌جا داخل Iridiumplan باز کن. اگر خود سرویس نمایش در قاب داخلی را مسدود کرده باشد، تصویر خروجی را از کلیپ‌بورد یا فایل دستگاه وارد کن؛ ورود و تولید تصویر همچنان در خود سرویس انجام می‌شود.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
-      controlArea("Command · فرمان به CORA", "command", "مثلاً: یک تصویر مستقل بساز؛ سبک، زاویه و جزئیات را خودت دقیق انتخاب کن…", false) +
+      controlField("Command · فرمان به CORA", "command", "مثلاً: یک تصویر مستقل بساز؛ سبک، زاویه و جزئیات را خودت دقیق انتخاب کن…", "text", false, false) +
       controlArea("Prompt · موضوع و جزئیات تصویر", "prompt", "موضوع، محیط، شخصیت‌ها، نور، رنگ و جزئیات موردنظر را بنویس…", true) +
       controlSelect("تعداد خروجی", "count", [{value:"1",label:"۱ تصویر"},{value:"2",label:"۲ تصویر"},{value:"4",label:"۴ تصویر"}], false, "1") +
       controlSelect("اندازه خروجی", "size", [{value:"1k",label:"استاندارد"},{value:"4k",label:"تا 3072px · بزرگ‌نمایی محلی"}], false, "1k") +
