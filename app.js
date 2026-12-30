@@ -1885,7 +1885,7 @@
         const commandText = String(data.command || "").trim();
         const promptDescription = String(data.prompt || "").trim();
         if (!promptDescription) throw new Error("موضوع تصویر را در بخش Prompt وارد کن.");
-        const originalPrompt = [commandText ? "COMMAND:\\n" + commandText : "", "IMAGE PROMPT:\\n" + promptDescription].filter(Boolean).join("\\n\\n");
+        const originalPrompt = [commandText ? "COMMAND:\n" + commandText : "", "IMAGE PROMPT:\n" + promptDescription].filter(Boolean).join("\n\n");
         imageProgress("فهم معنای درخواست", 8, "مدل زبانی سوژه، کنش، تعداد، محیط و ترکیب‌بندی را از متن استخراج می‌کند.", 0, true);
         const plan = await prepareImagePlan(originalPrompt);
         const promptText = plan.imagePrompt;
