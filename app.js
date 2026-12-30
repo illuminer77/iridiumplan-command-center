@@ -912,6 +912,23 @@
     const cards = history.slice(0, 8).map(function (item) {
       return "<article class='cora-image-result'><a class='cora-image-open' href='" + escapeText(item.url) + "' target='_blank' rel='noopener' aria-label='باز کردن تصویر در اندازه اصلی'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'></a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a href='" + escapeText(item.url) + "' target='_blank' rel='noopener'>باز کردن تصویر</a></small></article>";
     }).join("");
+    const externalGenerators = [
+      ["FreeImgGen","https://freeimggen.com","تولید رایگان در وب"],
+      ["Genspark Image Agent","https://www.genspark.ai/agents?type=image_generation_agent","نیازمند حساب؛ استفاده دستی"],
+      ["IMA Studio","https://www.imastudio.com/ai-image-generator","تولید تصویر در وب"],
+      ["Image Generator","https://image-generator.com/","تولید تصویر در وب"],
+      ["Upsampler","https://upsampler.com/free-image-generator-no-signup","بدون ثبت‌نام طبق معرفی سرویس"],
+      ["FreeAIImage","https://freeaiimage.net","تولید تصویر در وب"],
+      ["Google ImageFX","https://labs.google/fx/tools/image-fx","نیازمند ورود و دسترس‌پذیری منطقه‌ای"],
+      ["NightCafe","https://creator.nightcafe.studio","حساب و اعتبار رایگان محدود"],
+      ["Bing Image Creator","https://www.bing.com/images/create/ai-image-generator","نیازمند حساب Microsoft"],
+      ["Craiyon","https://www.craiyon.com/en","تولید تصویر در وب"],
+      ["Playground AI","https://playgroundai.com","نیازمند حساب و تابع سهمیه"],
+      ["Magnific","https://www.magnific.com/ai/image-generator","وب‌اپ/API اعتباری؛ پولی"]
+    ];
+    const externalCards = externalGenerators.map(function (item) {
+      return "<a class='cora-external-generator' href='" + item[1] + "' target='_blank' rel='noopener noreferrer'><strong>" + item[0] + "</strong><small>" + item[2] + "</small></a>";
+    }).join("");
     return controlCard("CORA Image Generator · Free Image Engine",
       "<p>موتور اصلی تصویر: Stable Diffusion XL رایگان OVHcloud، بدون کلید و با سقف دو درخواست در دقیقه؛ در اختلال، Pollinations Classic جایگزین می‌شود. وضوح بالاتر فقط بزرگ‌نمایی محلی است و جزئیات جدید AI نمی‌سازد.</p>" +
       "<form class='control-form cora-image-form' data-form='image'>" +
