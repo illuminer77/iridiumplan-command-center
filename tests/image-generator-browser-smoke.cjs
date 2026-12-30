@@ -229,8 +229,9 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     assert.ok(importedImage.history.idbKey, "imported image metadata must persist in the app gallery");
     for (let i = 1; i < 12; i += 1) {
       await page.locator("#controlContent button[data-generator-url]").nth(i).click();
+      const expectedUrl = new URL(await page.locator("#controlContent button[data-generator-url]").nth(i).getAttribute("data-generator-url")).href;
       await page.waitForFunction(expected => document.querySelector(".cora-generator-frame")?.src === expected,
-        await page.locator("#controlContent button[data-generator-url]").nth(i).getAttribute("data-generator-url"), { timeout: 10000 });
+        expectedUrl, { timeout: 10000 });
     }
     await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
     const size = await page.locator('form[data-form="image"] select[name="size"]').inputValue();
