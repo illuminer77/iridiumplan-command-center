@@ -6,8 +6,15 @@ const app = fs.readFileSync("app.js", "utf8");
 const studio = fs.readFileSync("cora-video-studio.js", "utf8");
 const edge = fs.readFileSync("supabase/functions/cora-image-generator/index.ts", "utf8");
 
-assert.ok(html.includes("app.js?v=20261230-external-image-handoff-v21"));
+assert.ok(html.includes("app.js?v=20261230-embedded-image-workspace-v22"));
 assert.match(app, /cora-external-generator-grid/);
+assert.match(app, /openImageGeneratorFrame/);
+assert.match(app, /data-generator-url/);
+assert.match(app, /pasteImageFromClipboard/);
+assert.match(app, /importImageFile/);
+assert.match(app, /navigator\\.clipboard\\.read/);
+assert.match(app, /cora-generator-overlay/);
+assert.doesNotMatch(app, /cora-external-generator' href=.*target='_blank'/);
 for (const url of ["https:\/\/freeimggen.com", "https:\/\/www.genspark.ai\/agents\?type=image_generation_agent", "https:\/\/www.imastudio.com\/ai-image-generator", "https:\/\/image-generator.com\/", "https:\/\/upsampler.com\/free-image-generator-no-signup", "https:\/\/freeaiimage.net", "https:\/\/labs.google\/fx\/tools\/image-fx", "https:\/\/creator.nightcafe.studio", "https:\/\/www.bing.com\/images\/create\/ai-image-generator", "https:\/\/www.craiyon.com\/en", "https:\/\/playgroundai.com", "https:\/\/www.magnific.com\/ai\/image-generator"]) assert.ok(app.includes(url), `missing external image generator ${url}`);
 assert.ok(html.includes("cora-video-studio.js?v=20261229-storage-rest-v7"));
 assert.match(html, /id="settingsButton"/);
