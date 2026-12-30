@@ -1204,12 +1204,8 @@
       error.code = "POLLINATIONS_COOLDOWN";
       throw error;
     }
-    const last = Number(localStorage.getItem("cora.pollinations.last") || 0);
-    const cooldown = Math.max(0, 66000 - (Date.now() - last));
-    if (cooldown > 0) {
-      if (onProgress) onProgress("محدودیت رایگان سرویس؛ " + Math.ceil(cooldown / 1000) + " ثانیه تا درخواست بعدی.");
-      await new Promise(function (resolve) { setTimeout(resolve, cooldown); });
-    }
+    // Do not impose a client-side one-image-per-minute delay. Let the provider
+    // answer immediately; its actual 402/429 response controls cooldown.
     let response = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
       const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(safePrompt));
@@ -1366,12 +1362,8 @@
     const cooldownKey = "cora.ovh.sdxl.last";
     const endpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations";
     for (let attempt = 0; attempt < 2; attempt++) {
-      const last = Number(localStorage.getItem(cooldownKey) || 0);
-      const remaining = Math.max(0, 31000 - (Date.now() - last));
-      if (remaining > 0) {
-        if (onProgress) onProgress("سهمیه رایگان OVH: حداکثر دو تصویر در دقیقه؛ مکث " + Math.ceil(remaining / 1000) + " ثانیه.");
-        await new Promise(resolve => setTimeout(resolve, remaining));
-      }
+      // Avoid sleeping in the browser for a guessed quota. A real provider
+      // response (success or 429) is the source of truth.
       if (onProgress) onProgress("تولید تصویر با Stable Diffusion XL رایگان OVHcloud…");
       const response = await fetch(endpoint, {
         method: "POST",
@@ -1472,38 +1464,63 @@
   }
 
   async function generateFreeImage(promptText, width, height, onProgress, options) {
-    try {
-      return await generateOvhSdxlImage(promptText, width, height, onProgress, options);
-    } catch (ovhError) {
-      if (ovhError && ovhError.code === "IMAGE_STORAGE_FAILED") throw ovhError;
-      if (!ovhError || ovhError.code !== "OVH_SDXL_COOLDOWN") {
-        const status = Number(ovhError && ovhError.status || 0);
-        const delay = status === 429 ? 6 * 60 * 1000 : status >= 500 ? 2 * 60 * 1000 : 90 * 1000;
-        localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
-        localStorage.setItem("cora.ovh.sdxl.lastError", String(ovhError && (ovhError.code || ovhError.message) || "provider unavailable").slice(0, 160));
-      }
-      if (onProgress) onProgress("OVHcloud به‌طور موقت از مدار خارج شد؛ مسیر رایگان بعدی: Pollinations Classic…");
+    options = options || {};
+    const candidates = [];
+    const now = Date.now();
+    const ovhBlocked = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0) > now;
+    const pollinationsBlocked = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0) > now;
+    if (!ovhBlocked) candidates.push(
+      generateOvhSdxlImage(promptText, width, height, onProgress, { returnBlob: true })
+        .then(result => ({ ...result, provider: result.provider || "OVHcloud SDXL" }))
+        .catch(error => {
+          const status = Number(error && error.status || 0);
+          const delay = status === 429 ? 90000 : status >= 500 ? 20000 : 30000;
+          localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
+          localStorage.setItem("cora.ovh.sdxl.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
+          throw error;
+        })
+    );
+    if (!pollinationsBlocked) candidates.push(
+      generatePollinationsImage(promptText, width, height, onProgress, { returnBlob: true })
+        .then(result => ({ ...result, provider: result.provider || "Pollinations" }))
+        .catch(error => {
+          const status = Number(error && error.status || 0);
+          const delay = status === 402 ? 300000 : status === 429 ? 90000 : status >= 500 ? 20000 : 15000;
+          localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
+          localStorage.setItem("cora.pollinations.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
+          throw error;
+        })
+    );
+    if (onProgress) onProgress(candidates.length > 1
+      ? "دو موتور رایگان تصویر هم‌زمان فعال شدند؛ اولین خروجی معتبر انتخاب می‌شود…"
+      : "در حال اتصال به موتور رایگان تصویر بعدی…");
+    let winner = null;
+    let failures = [];
+    if (candidates.length) {
       try {
-        return await generatePollinationsImage(promptText, width, height, onProgress, options);
-      } catch (pollinationsError) {
-        if (pollinationsError && pollinationsError.code === "IMAGE_STORAGE_FAILED") throw pollinationsError;
-        const status = Number(pollinationsError && pollinationsError.status || 0);
-        const delay = status === 402 || status === 429 ? 6 * 60 * 1000 : status >= 500 ? 90 * 1000 : 60 * 1000;
-        localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
-        localStorage.setItem("cora.pollinations.lastError", String(pollinationsError && (pollinationsError.code || pollinationsError.message) || "provider unavailable").slice(0, 160));
-        if (onProgress) onProgress("دو موتور مستقیم موقتاً خارج از مدارند؛ بررسی نهایی AI Horde فقط با تأیید هزینه صفر…");
-        try {
-          return await generateHordeFreeImage(promptText, width, height, onProgress, options);
-        } catch (hordeError) {
-          const failure = new Error("هیچ موتور رایگان فعلاً تصویر تحویل نداد. OVH: " +
-            String(ovhError && (ovhError.message || ovhError) || "unavailable").slice(0, 100) +
-            "؛ Pollinations: " + String(pollinationsError && (pollinationsError.message || pollinationsError) || "unavailable").slice(0, 100) +
-            "؛ AI Horde: " + String(hordeError && (hordeError.message || hordeError) || "unavailable").slice(0, 140));
-          failure.code = "FREE_IMAGE_POOL_EXHAUSTED";
-          throw failure;
-        }
+        winner = await Promise.any(candidates);
+      } catch (aggregate) {
+        failures = aggregate && Array.isArray(aggregate.errors) ? aggregate.errors : [aggregate];
       }
     }
+    if (!winner) {
+      if (onProgress) onProgress("موتورهای مستقیم پاسخ ندادند؛ ظرفیت رایگان AI Horde بررسی می‌شود…");
+      try {
+        return await generateHordeFreeImage(promptText, width, height, onProgress, options);
+      } catch (hordeError) {
+        const details = failures.map(error => String(error && (error.message || error) || "unavailable").slice(0, 90)).join("؛ ");
+        const failure = new Error("هیچ موتور رایگان تصویر فعلاً خروجی معتبر تحویل نداد. " + details +
+          (details ? "؛ " : "") + "AI Horde: " + String(hordeError && (hordeError.message || hordeError) || "unavailable").slice(0, 140));
+        failure.code = "FREE_IMAGE_POOL_EXHAUSTED";
+        throw failure;
+      }
+    }
+    localStorage.setItem("cora.pollinations.last", String(Date.now()));
+    if (options.returnBlob) return winner;
+    const contentType = winner.blob.type || "image/png";
+    const extension = contentType.includes("webp") ? "webp" : contentType.includes("jpeg") ? "jpg" : "png";
+    const url = await uploadGeneratedImageBlob(winner.blob, onProgress, contentType, extension);
+    return { url, provider: winner.provider, width: winner.width, height: winner.height };
   }
 
   async function imageBitmapFromBlob(blob) {
