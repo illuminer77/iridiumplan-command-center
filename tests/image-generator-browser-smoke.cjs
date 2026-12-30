@@ -199,6 +199,40 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
 
     await page.locator("#imageGeneratorButton").click();
     await page.waitForSelector('form[data-form="image"]', { timeout: 15000 });
+
+    // Exercise embedded service launch and real clipboard-to-IndexedDB gallery import on mobile Chromium.
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.evaluate(async base64 => {
+      const blob = await (await fetch("data:image/png;base64," + base64)).blob();
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    }, png.toString("base64"));
+    const generatorButtons = page.locator("#controlContent button[data-generator-url]");
+    assert.equal(await generatorButtons.count(), 12, "all twelve generator choices must be in-app buttons");
+    await generatorButtons.first().click();
+    await page.waitForSelector(".cora-generator-overlay iframe.cora-generator-frame", { timeout: 10000 });
+    assert.equal(await page.locator(".cora-generator-frame").getAttribute("src"), "https://freeimggen.com/");
+    const sandboxTokens = await page.locator(".cora-generator-frame").getAttribute("sandbox");
+    assert.ok(!sandboxTokens.includes("allow-popups"), "embedded services must not be able to spawn external tabs or windows");
+    await page.locator(".cora-generator-actions button").filter({ hasText: "چسباندن تصویر" }).click();
+    await page.waitForFunction(() => {
+      const image = document.querySelector("#controlContent img[data-cora-image-id]");
+      const link = image?.closest("a.cora-image-open");
+      return image?.complete && image.naturalWidth === 32 && link?.href.startsWith("blob:");
+    }, { timeout: 15000 });
+    const importedImage = await page.evaluate(() => ({
+      image: document.querySelector("#controlContent img[data-cora-image-id]")?.src,
+      linkTarget: document.querySelector("#controlContent a.cora-image-open")?.target || "",
+      history: JSON.parse(localStorage.getItem("cora.image.history") || "[]")[0]
+    }));
+    assert.ok(importedImage.image.startsWith("blob:"), "clipboard image must be read back from IndexedDB and displayed in the app gallery");
+    assert.equal(importedImage.linkTarget, "", "image preview must not open a new browser tab");
+    assert.ok(importedImage.history.idbKey, "imported image metadata must persist in the app gallery");
+    for (let i = 1; i < 12; i += 1) {
+      await page.locator("#controlContent button[data-generator-url]").nth(i).click();
+      await page.waitForFunction(expected => document.querySelector(".cora-generator-frame")?.src === expected,
+        await page.locator("#controlContent button[data-generator-url]").nth(i).getAttribute("data-generator-url"), { timeout: 10000 });
+    }
+    await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
     const size = await page.locator('form[data-form="image"] select[name="size"]').inputValue();
     assert.equal(size, "1k", "free base generation must be selected by default");
     await page.locator('form[data-form="image"] select[name="size"]').selectOption("4k");
