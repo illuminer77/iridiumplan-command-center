@@ -1,4 +1,5 @@
 // Regression coverage for the free image pipeline, exact-count panel composer, and local-only resizing.
+// Provider checks cover Pollinations Classic limits, OVH reset headers, and cancellable anonymous Horde queues.
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const html = fs.readFileSync("index.html", "utf8");
