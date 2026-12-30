@@ -226,7 +226,7 @@ Deno.serve(async(req:Request)=>{
    if(![width,height].every(v=>Number.isInteger(v)&&v>=512&&v<=3072&&v%64===0))return json({error:"INVALID_DIMENSIONS",message:"حداکثر وضوح مستقیم AI Horde برابر 3072 پیکسل در هر ضلع است."},400);
    const payload:any={prompt,models:["stable_diffusion"],params:{width,height,steps:24,cfg_scale:6,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,shared:true,replacement_filter:false,slow_workers:true,allow_downgrade:true};
    const submitted=await submitFreeStableDiffusion(payload);
-   if(!submitted.ok)return json({error:submitted.error,message:submitted.message,kudos_quote:submitted.kudos_quote??null,requested:{width,height}},submitted.status);
+   if(!submitted.ok)return json({error:submitted.error,message:submitted.message,kudos_quote:null,requested:{width,height}},submitted.status);
    return json({ok:true,id:submitted.id,kudos:0,anonymous:true,quoted_kudos:submitted.quoted_kudos??null,provider:"AI Horde · anonymous free Stable Diffusion",requested:{width,height},message:"درخواست ناشناس رایگان AI Horde وارد صف شد؛ حساب یا اعتبار kudos کاربر استفاده نمی‌شود."},202);
   }
   if(action==="cancel"){
