@@ -286,3 +286,15 @@ button{cursor:pointer}
 .cora-external-generator:hover,.cora-external-generator:focus-visible{border-color:var(--accent,#7c9cff);background:rgba(124,156,255,.08);outline:none}
 .cora-external-generator strong{font-size:13px}
 .cora-external-generator small{font-size:11px;line-height:1.45;color:var(--muted,#9aa1ad)}
+
+/* Embedded image-generator workspace and import controls */
+.cora-external-generator{font:inherit;text-align:start;cursor:pointer}
+.cora-generator-overlay{position:fixed;z-index:10000;inset:0;display:flex;flex-direction:column;background:#080b13;color:#f4f1e9;padding:clamp(8px,1.5vw,18px);gap:8px}
+.cora-generator-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 4px}
+.cora-generator-toolbar strong{font-size:15px}
+.cora-generator-actions{display:flex;gap:8px;flex-wrap:wrap}
+.cora-generator-actions button{border:1px solid rgba(210,190,145,.35);border-radius:9px;background:#171c29;color:#f4f1e9;padding:9px 13px;font:inherit;cursor:pointer}
+.cora-generator-actions button:focus-visible{outline:2px solid #d9b879;outline-offset:2px}
+.cora-generator-hint{margin:0;padding:8px 11px;border-radius:8px;background:rgba(217,184,121,.1);color:#e5d4ae;font-size:12px;line-height:1.6}
+.cora-generator-frame{width:100%;height:100%;min-height:0;flex:1;border:1px solid rgba(210,190,145,.25);border-radius:10px;background:#fff}
+@media(max-width:620px){.cora-generator-toolbar{align-items:flex-start}.cora-generator-actions{width:100%}.cora-generator-actions button{flex:1}.cora-generator-frame{min-height:50dvh}}
