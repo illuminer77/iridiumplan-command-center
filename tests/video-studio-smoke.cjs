@@ -86,7 +86,7 @@ assert.match(app, /768 \/ Math\.max\(requestedWidth, requestedHeight\)/);
 assert.match(app, /Date\.now\(\) - lastSuccess < 45000/);
 assert.match(app, /ratelimit-reset/);
 assert.ok(app.indexOf('name: "Pollinations"') < app.indexOf('name: "OVHcloud SDXL"'));
-assert.ok(app.includes("موتورهای تصویر فقط از مسیرهای رایگان") && app.includes("سهمیه یا تعرفه همان API") && app.includes("AI Horde با کلید ناشناس رایگان"));
+assert.ok(app.includes("مرورگر ابری Browserless") && app.includes("سهمیه یا تعرفه همان API") && app.includes("AI Horde ناشناس امتحان می‌شوند"));
 
 assert.match(studio, /captureStream/);
 assert.match(studio, /MediaRecorder/);
