@@ -1214,7 +1214,7 @@
     if (!safePrompt || safePrompt.length > 1550) throw new Error("دستور تصویری باید بین ۱ تا ۱۵۵۰ نویسه باشد؛ برای جلوگیری از حذف جزئیات، درخواست ناقص ارسال نشد.");
     const requestedWidth = Math.max(256, Number(width) || 768);
     const requestedHeight = Math.max(256, Number(height) || 768);
-    const scale = Math.min(1, 768 / Math.max(requestedWidth, requestedHeight));
+    const scale = Math.min(1, 1024 / Math.max(requestedWidth, requestedHeight));
     const outputWidth = Math.max(256, Math.round(requestedWidth * scale / 64) * 64);
     const outputHeight = Math.max(256, Math.round(requestedHeight * scale / 64) * 64);
     const blockedUntil = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0);
@@ -1227,6 +1227,8 @@
     const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(safePrompt));
     url.searchParams.set("width", String(outputWidth));
     url.searchParams.set("height", String(outputHeight));
+    url.searchParams.set("model", "flux");
+    url.searchParams.set("nologo", "true");
     url.searchParams.set("seed", String(Math.floor(Math.random() * 1000000000)));
     let response;
     try {
