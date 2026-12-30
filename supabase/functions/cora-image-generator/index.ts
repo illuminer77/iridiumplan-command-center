@@ -40,7 +40,7 @@ Deno.serve(async(req:Request)=>{
   const quote=await quoteResponse.json().catch(()=>({}));
   const quoted=Number(quote.kudos);
   if(!quoteResponse.ok||!Number.isFinite(quoted))return{ok:false,status:503,error:"FREE_QUOTE_UNAVAILABLE",message:"سهمیه یا پاسخ موتور رایگان Stable Diffusion قابل تأیید نیست؛ برای جلوگیری از مصرف اعتبار، درخواست ارسال نشد."};
-  if(quoted!==0)return{ok:false,status:429,error:"FREE_CAPACITY_UNAVAILABLE",message:"در حال حاضر این درخواست Stable Diffusion رایگان نیست؛ هیچ درخواستی وارد صف نشد و هیچ اعتباری مصرف نشد.",kudos_quote:quoted};
+  // The server uses AI Horde anonymous key 0000000000. Anonymous requests have no kudos balance or kudos tracking; the dry-run quote is an estimate, not a charge. Do not reject a free anonymous request solely because this estimate is non-zero. The actual anonymous submit remains the authority; if the Horde refuses it, no job is queued and no account credits are spent.
   let response:Response;
   try{
    response=await fetch(base+"/generate/async",{method:"POST",headers,body:JSON.stringify({...payload,dry_run:false}),signal:AbortSignal.timeout(30000)});
@@ -53,7 +53,7 @@ Deno.serve(async(req:Request)=>{
    const msg=data.message||data.errors?.[0]?.message||"AI Horde request failed";
    return{ok:false,status:response.status===403?429:502,error:"STABLE_DIFFUSION_SUBMIT_FAILED",message:/kudos|upfront/i.test(String(msg))?"ظرفیت رایگان در لحظه ارسال تغییر کرد؛ درخواست رد شد و اعتباری مصرف نشد.":msg};
   }
-  return{ok:true,status:202,id:data.id,kudos:data.kudos??0};
+  return{ok:true,status:202,id:data.id,kudos:0,anonymous:true,quoted_kudos:quoted};
  }
  try{
   if(action==="bytez_models"){
@@ -227,7 +227,7 @@ Deno.serve(async(req:Request)=>{
    const payload:any={prompt,models:["stable_diffusion"],params:{width,height,steps:24,cfg_scale:6,n:1,sampler_name:"k_euler",karras:true},nsfw:false,censor_nsfw:true,trusted_workers:false,r2:true,shared:true,replacement_filter:false,slow_workers:true,allow_downgrade:true};
    const submitted=await submitFreeStableDiffusion(payload);
    if(!submitted.ok)return json({error:submitted.error,message:submitted.message,kudos_quote:submitted.kudos_quote??null,requested:{width,height}},submitted.status);
-   return json({ok:true,id:submitted.id,kudos:0,provider:"AI Horde · Stable Diffusion (free-only)",requested:{width,height},message:"درخواست Stable Diffusion پس از تأیید هزینه صفر وارد صف GPU شد."},202);
+   return json({ok:true,id:submitted.id,kudos:0,anonymous:true,quoted_kudos:submitted.quoted_kudos??null,provider:"AI Horde · anonymous free Stable Diffusion",requested:{width,height},message:"درخواست ناشناس رایگان AI Horde وارد صف شد؛ حساب یا اعتبار kudos کاربر استفاده نمی‌شود."},202);
   }
   if(action==="check"){
    const id=typeof body.id==="string"?body.id.trim():"";if(!/^[a-f0-9-]{12,64}$/i.test(id))return json({error:"INVALID_JOB_ID"},400);
