@@ -1555,7 +1555,7 @@
         failure.code = "SELECTED_IMAGE_ENGINE_UNAVAILABLE";
         throw failure;
       }
-      if (onProgress) onProgress("موتورهای مستقیم پاسخ ندادند؛ ظرفیت رایگان AI Horde فقط با هزینه صفر بررسی می‌شود…");
+      if (onProgress) onProgress("موتورهای مستقیم پاسخ ندادند؛ صف ناشناس و رایگان AI Horde بررسی می‌شود؛ صف طولانی خودکار لغو خواهد شد…");
       try {
         return await generateHordeFreeImage(promptText, width, height, onProgress, options);
       } catch (hordeError) {
