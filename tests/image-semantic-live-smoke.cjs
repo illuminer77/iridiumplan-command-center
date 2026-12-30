@@ -84,6 +84,60 @@ async function interpret(prompt) {
   return { imagePrompt, panels, combined, requestedCount: count };
 }
 
+async function generateHordeFree(prompt, imageIndex) {
+  const base = "https://aihorde.net/api/v2";
+  const headers = { apikey: "0000000000", "content-type": "application/json", "client-agent": "Iridiumplan-CORA:1.1:semantic-smoke" };
+  const payload = {
+    prompt, models: ["stable_diffusion"],
+    params: { width: 1024, height: 1024, steps: 24, cfg_scale: 6, n: 1, sampler_name: "k_euler", karras: true },
+    nsfw: false, censor_nsfw: true, trusted_workers: false, r2: true, shared: true,
+    replacement_filter: false, slow_workers: true, allow_downgrade: true
+  };
+  const quoteResponse = await fetch(base + "/generate/async", {
+    method: "POST", headers, body: JSON.stringify({ ...payload, dry_run: true }),
+    signal: AbortSignal.timeout(30000)
+  });
+  const quote = await quoteResponse.json().catch(() => ({}));
+  if (!quoteResponse.ok || Number(quote.kudos) !== 0) {
+    throw new Error("AI Horde refused free-only fallback for image " + imageIndex +
+      "; quote kudos=" + String(quote.kudos ?? "unknown") + ". No job was submitted and no credits were spent.");
+  }
+  const submitResponse = await fetch(base + "/generate/async", {
+    method: "POST", headers, body: JSON.stringify({ ...payload, dry_run: false }),
+    signal: AbortSignal.timeout(30000)
+  });
+  const submitted = await submitResponse.json().catch(() => ({}));
+  assert.ok(submitResponse.ok && submitted.id, "AI Horde zero-kudos submission failed for image " + imageIndex);
+  const started = Date.now();
+  while (Date.now() - started < 90000) {
+    await new Promise(resolve => setTimeout(resolve, 4000));
+    const checkResponse = await fetch(base + "/generate/check/" + encodeURIComponent(submitted.id), {
+      headers: { apikey: "0000000000", "client-agent": headers["client-agent"] },
+      signal: AbortSignal.timeout(15000)
+    });
+    const check = await checkResponse.json().catch(() => ({}));
+    if (!checkResponse.ok) throw new Error("AI Horde queue status failed for image " + imageIndex);
+    if (check.faulted) throw new Error("AI Horde faulted image " + imageIndex);
+    if (check.done || Number(check.finished || 0) > 0) {
+      const statusResponse = await fetch(base + "/generate/status/" + encodeURIComponent(submitted.id), {
+        headers: { apikey: "0000000000", "client-agent": headers["client-agent"] },
+        signal: AbortSignal.timeout(15000)
+      });
+      const status = await statusResponse.json().catch(() => ({}));
+      const imageUrl = status.generations?.find(item => typeof item.img === "string")?.img;
+      assert.ok(statusResponse.ok && imageUrl, "AI Horde completed without an image URL");
+      const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(30000) });
+      assert.ok(imageResponse.ok, "AI Horde image download failed");
+      const contentType = (imageResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      assert.ok(contentType.startsWith("image/"), "AI Horde did not return image content");
+      const bytes = Buffer.from(await imageResponse.arrayBuffer());
+      assert.ok(bytes.length > 10000, "AI Horde image payload is too small");
+      return { bytes, contentType, url: imageUrl, provider: "AI Horde · verified zero-kudos GPU" };
+    }
+  }
+  throw new Error("AI Horde free GPU queue exceeded 90 seconds; job was submitted only after a zero-kudos quote.");
+}
+
 async function generate(prompt, imageIndex) {
   const ovhEndpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations";
   const ovhResponse = await fetch(ovhEndpoint, {
@@ -116,16 +170,16 @@ async function generate(prompt, imageIndex) {
     redirect: "follow",
     signal: AbortSignal.timeout(25000)
   });
-  if (!fallbackResponse.ok) {
-    const retryAfter = fallbackResponse.headers.get("retry-after") || "none";
-    throw new Error("Pollinations free fallback failed immediately after OVH HTTP " + ovhStatus +
-      " (HTTP " + fallbackResponse.status + ", Retry-After " + retryAfter + ")");
+  if (fallbackResponse.ok) {
+    const contentType = (fallbackResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
+    assert.ok(contentType.startsWith("image/"), "Pollinations fallback must return image bytes");
+    const bytes = Buffer.from(await fallbackResponse.arrayBuffer());
+    assert.ok(bytes.length > 10000, "Pollinations fallback image payload is too small");
+    return { bytes, contentType, url: fallbackResponse.url, provider: "Pollinations Classic · Flux" };
   }
-  const contentType = (fallbackResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
-  assert.ok(contentType.startsWith("image/"), "Pollinations fallback must return image bytes");
-  const bytes = Buffer.from(await fallbackResponse.arrayBuffer());
-  assert.ok(bytes.length > 10000, "Pollinations fallback image payload is too small");
-  return { bytes, contentType, url: fallbackResponse.url, provider: "Pollinations Classic" };
+  const retryAfter = fallbackResponse.headers.get("retry-after") || "none";
+  console.log("POLLINATIONS_FREE_LIMIT", JSON.stringify({ image: imageIndex, status: fallbackResponse.status, retryAfter }));
+  return await generateHordeFree(prompt, imageIndex);
 }
 
 (async () => {
