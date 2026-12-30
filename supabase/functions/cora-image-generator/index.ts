@@ -99,7 +99,7 @@ Deno.serve(async(req:Request)=>{
    inspectOutput(output);
    let bytes:Uint8Array|null=null;let contentType="image/png";
    if(imageData){
-    const match=imageData.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    const match=(imageData as string).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
     if(match){contentType=match[1];const raw=atob(match[2]);bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));}
    }else if(imageUrl){
     try{
