@@ -1140,7 +1140,7 @@
       "<p class='control-note'>در حالت خودکار، موتورهای رایگان هم‌زمان بررسی می‌شوند و اولین خروجی معتبر انتخاب می‌شود.</p>" +
       "<details class='cora-image-advanced'><summary>Advanced · تنظیم موتور</summary>" +
       controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · پیشنهاد CORA"},{value:"ovh",label:"OVHcloud SDXL"},{value:"pollinations",label:"Pollinations"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"},{value:"bytez",label:"Bytez · اعتبار حساب / مدل فوتورئال"}], false, "auto") +
-      '<p class="control-note">Bytez فقط با انتخاب دستی فعال می‌شود؛ پلن رایگان آن اعتبار محدود دارد و استفاده می‌تواند از اعتبار حساب کم کند. مدل پیش‌فرض: dreamlike-art/dreamlike-photoreal-2.0.</p><p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>" +
+      '<p class="control-note">Bytez فقط با انتخاب دستی فعال می‌شود؛ پلن رایگان آن اعتبار محدود دارد و استفاده می‌تواند از اعتبار حساب کم کند. مدل پیش‌فرض: dreamlike-art/dreamlike-photoreal-2.0.</p><p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>' +
       "<section class='cora-external-generators' aria-label='سرویس‌های وب تولید تصویر'><div class='cora-external-generator-grid'>" + externalCards + "</div></section></details>" +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
