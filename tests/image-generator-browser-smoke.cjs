@@ -227,13 +227,15 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     assert.ok(importedImage.image.startsWith("blob:"), "clipboard image must be read back from IndexedDB and displayed in the app gallery");
     assert.equal(importedImage.linkTarget, "", "image preview must not open a new browser tab");
     assert.ok(importedImage.history.idbKey, "imported image metadata must persist in the app gallery");
+    await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
     for (let i = 1; i < 12; i += 1) {
-      await page.locator("#controlContent button[data-generator-url]").nth(i).click();
-      const expectedUrl = new URL(await page.locator("#controlContent button[data-generator-url]").nth(i).getAttribute("data-generator-url")).href;
+      const card = page.locator("#controlContent button[data-generator-url]").nth(i);
+      const expectedUrl = new URL(await card.getAttribute("data-generator-url")).href;
+      await card.click();
       await page.waitForFunction(expected => document.querySelector(".cora-generator-frame")?.src === expected,
         expectedUrl, { timeout: 10000 });
+      await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
     }
-    await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
     const size = await page.locator('form[data-form="image"] select[name="size"]').inputValue();
     assert.equal(size, "1k", "free base generation must be selected by default");
     await page.locator('form[data-form="image"] select[name="size"]').selectOption("4k");
