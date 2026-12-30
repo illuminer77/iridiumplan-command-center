@@ -66,7 +66,7 @@ assert.doesNotMatch(app, /imageApi\("(?:refine_submit|upscale_submit|upscale_sta
 assert.doesNotMatch(app, /controlSelect\("بازسازی اضافی"/);
 assert.doesNotMatch(app, /\bpasses\b/);
 assert.doesNotMatch(app, /nologo/);
-assert.ok(app.includes("هیچ اعتبار پولی مصرف نمی‌شود") || app.includes("هیچ مسیر پولی یا اعتباری فعال نمی‌شود"));
+assert.ok(app.includes("موتورهای تصویر فقط از مسیرهای رایگان") && app.includes("ممکن است از سهمیه یا تعرفه همان API استفاده کند") && app.includes("AI Horde فقط پس از تأیید هزینه صفر"));
 
 assert.match(studio, /captureStream/);
 assert.match(studio, /MediaRecorder/);
