@@ -199,6 +199,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
 
     await page.locator("#imageGeneratorButton").click();
     await page.waitForSelector('form[data-form="image"]', { timeout: 15000 });
+    await page.locator("details.cora-image-advanced summary").click();
 
     // Exercise embedded service launch and real clipboard-to-IndexedDB gallery import on mobile Chromium.
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
