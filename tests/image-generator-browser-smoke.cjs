@@ -395,7 +395,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     for (const requiredPrompt of ["cinematic storyboard image, browser smoke test", "A cinematic test shot, realistic lighting.", "Second cinematic shot, same visual continuity."]) assert.ok(interpretedInputs.some(input => input.includes(requiredPrompt)), "semantic interpreter missed a generated image prompt: " + requiredPrompt);
     assert.ok(lastGeneratedPrompt.trim().startsWith("SEMANTIC_TRANSLATION:"), "the AI Horde fallback must receive the interpreted semantic prompt; submissions=" + aiHordeSubmissions + ", OVH=" + ovhRequests + ", Pollinations=" + pollinationsRequests + ", prompts=" + JSON.stringify(interpretedInputs) + ", received=" + lastGeneratedPrompt.slice(0,240));
     assert.equal(ovhRequests, 3, "OVH SDXL must serve the main and first storyboard images before the simulated outage");
-    assert.equal(pollinationsRequests, 3, "automatic parallel free-provider attempts should be observed for all three requested images");
+    assert.equal(pollinationsRequests, 1, "the OVH outage must fall back to Pollinations Classic once, then fail over on FREE_LIMIT");
     assert.equal(aiHordeSubmissions, 1, "the rate-limited image must attempt the free-only AI Horde fallback once");
     assert.equal(asyncJobs, 0, "a nonzero 8-Kudos quote must never create a job");
     assert.deepEqual(pageErrors, [], "the live app should not throw browser runtime errors");
