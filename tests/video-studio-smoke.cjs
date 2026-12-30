@@ -85,11 +85,14 @@ assert.match(studio, /FREE_IMAGE_POOL_EXHAUSTED/);
 assert.doesNotMatch(studio, /imageCall\("(?:upscale_submit|upscale_status)"/);
 
 assert.match(edge, /action==="interpret_prompt"/);
-assert.match(edge, /https:\/\/api\.kilo\.ai\/api\/gateway\/chat\/completions/);
+assert.match(edge, /https:\/\/ai-gateway\.kilo\.ai\/api\/v1\/chat\/completions/);
 assert.match(edge, /nvidia\/nemotron-3\.5-super-vl:free/);
 assert.match(edge, /max_tokens:2048/);
 assert.match(edge, /reasoning:\{effort:"none"\}/);
-assert.match(edge, /requestBody\.response_format=\{type:"json_object"\}/);
+assert.match(edge, /response_format:\{type:"json_object"\}/);
+assert.match(edge, /configured-google-gemini/);
+assert.match(edge, /iridium_read_provider_secret/);
+assert.match(edge, /provider_code","google_gemini"/);
 assert.match(edge, /requestedCount>=2&&requestedCount<=10/);
 assert.match(edge, /rawPanels\.length!==requestedCount/);
 assert.match(edge, /seenPrompts/);
