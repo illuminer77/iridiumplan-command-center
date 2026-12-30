@@ -1364,7 +1364,7 @@
         response_format: "b64_json"
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(30000)
+      signal: AbortSignal.timeout(15000)
     });
     if (!response.ok) {
       const retryHeader = response.headers.get("retry-after") || "";
@@ -1447,55 +1447,61 @@
 
   async function generateFreeImage(promptText, width, height, onProgress, options) {
     options = options || {};
-    const candidates = [];
     const engine = String(options.engine || "auto");
     const now = Date.now();
     const ovhBlocked = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0) > now;
     const pollinationsBlocked = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0) > now;
-    if ((engine === "auto" || engine === "ovh") && !ovhBlocked) candidates.push(
-      generateOvhSdxlImage(promptText, width, height, onProgress, { returnBlob: true })
-        .then(result => ({ ...result, provider: result.provider || "OVHcloud SDXL" }))
-        .catch(error => {
-          const status = Number(error && error.status || 0);
-          const retryHeader = String(error && error.retryAfter || "");
-          const retrySeconds = Number(retryHeader);
-          const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
-            ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
-            : status === 429 ? 45000 : status >= 500 ? 15000 : 30000;
-          localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
-          localStorage.setItem("cora.ovh.sdxl.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
-          throw error;
-        })
-    );
-    if ((engine === "auto" || engine === "pollinations") && !pollinationsBlocked) candidates.push(
-      generatePollinationsImage(promptText, width, height, onProgress, { returnBlob: true })
-        .then(result => ({ ...result, provider: result.provider || "Pollinations" }))
-        .catch(error => {
-          const status = Number(error && error.status || 0);
-          const retryHeader = String(error && error.retryAfter || "");
-          const retrySeconds = Number(retryHeader);
-          const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
-            ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
-            : status === 402 && error && error.code === "FREE_LIMIT" ? 45000
-              : status === 402 ? 120000
-                : status === 429 ? 45000
-                  : status >= 500 ? 15000 : 15000;
-          localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
-          localStorage.setItem("cora.pollinations.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
-          throw error;
-        })
-    );
     if (engine === "horde") return await generateHordeFreeImage(promptText, width, height, onProgress, options);
-    if (onProgress) onProgress(candidates.length > 1
-      ? "دو موتور رایگان تصویر هم‌زمان فعال شدند؛ اولین خروجی معتبر انتخاب می‌شود…"
-      : "در حال اتصال به موتور رایگان تصویر بعدی…");
+    const candidates = [];
+    if ((engine === "auto" || engine === "ovh") && !ovhBlocked) {
+      candidates.push({
+        name: "OVHcloud SDXL",
+        run: () => generateOvhSdxlImage(promptText, width, height, onProgress, { returnBlob: true })
+          .then(result => ({ ...result, provider: result.provider || "OVHcloud SDXL" }))
+          .catch(error => {
+            const status = Number(error && error.status || 0);
+            const retryHeader = String(error && error.retryAfter || "");
+            const retrySeconds = Number(retryHeader);
+            const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
+              ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
+              : status === 429 ? 45000 : status >= 500 ? 15000 : 30000;
+            localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
+            localStorage.setItem("cora.ovh.sdxl.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
+            throw error;
+          })
+      });
+    }
+    if ((engine === "auto" || engine === "pollinations") && !pollinationsBlocked) {
+      candidates.push({
+        name: "Pollinations",
+        run: () => generatePollinationsImage(promptText, width, height, onProgress, { returnBlob: true })
+          .then(result => ({ ...result, provider: result.provider || "Pollinations" }))
+          .catch(error => {
+            const status = Number(error && error.status || 0);
+            const retryHeader = String(error && error.retryAfter || "");
+            const retrySeconds = Number(retryHeader);
+            const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
+              ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
+              : status === 402 && error && error.code === "FREE_LIMIT" ? 45000
+                : status === 402 ? 120000
+                  : status === 429 ? 45000
+                    : status >= 500 ? 15000 : 15000;
+            localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
+            localStorage.setItem("cora.pollinations.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
+            throw error;
+          })
+      });
+    }
     let winner = null;
-    let failures = [];
-    if (candidates.length) {
+    const failures = [];
+    for (const candidate of candidates) {
       try {
-        winner = await Promise.any(candidates);
-      } catch (aggregate) {
-        failures = aggregate && Array.isArray(aggregate.errors) ? aggregate.errors : [aggregate];
+        if (onProgress) onProgress(candidate.name + " در اولویت است؛ اگر پاسخ معتبر ندهد، فوراً موتور رایگان بعدی فعال می‌شود…");
+        winner = await candidate.run();
+        if (winner) break;
+      } catch (error) {
+        failures.push(error);
+        if (onProgress) onProgress(candidate.name + " پاسخ معتبر نداد؛ بدون مکث اجباری به موتور بعدی می‌رویم…");
       }
     }
     if (!winner) {
@@ -1504,7 +1510,7 @@
         failure.code = "SELECTED_IMAGE_ENGINE_UNAVAILABLE";
         throw failure;
       }
-      if (onProgress) onProgress("موتورهای مستقیم پاسخ ندادند؛ ظرفیت رایگان AI Horde بررسی می‌شود…");
+      if (onProgress) onProgress("موتورهای مستقیم پاسخ ندادند؛ ظرفیت رایگان AI Horde فقط با هزینه صفر بررسی می‌شود…");
       try {
         return await generateHordeFreeImage(promptText, width, height, onProgress, options);
       } catch (hordeError) {
