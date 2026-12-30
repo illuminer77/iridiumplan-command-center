@@ -230,6 +230,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     assert.equal(importedImage.linkTarget, "", "image preview must not open a new browser tab");
     assert.ok(importedImage.history.idbKey, "imported image metadata must persist in the app gallery");
     await page.locator(".cora-generator-actions button").filter({ hasText: "بستن" }).click();
+    await page.locator("#controlContent details.cora-image-advanced summary").click();
     for (let i = 1; i < 12; i += 1) {
       const card = page.locator("#controlContent button[data-generator-url]").nth(i);
       const expectedUrl = new URL(await card.getAttribute("data-generator-url")).href;
@@ -241,6 +242,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     const size = await page.locator('form[data-form="image"] select[name="size"]').inputValue();
     assert.equal(size, "1k", "free base generation must be selected by default");
     await page.locator('form[data-form="image"] select[name="size"]').selectOption("4k");
+    await page.locator('form[data-form="image"] textarea[name="command"]').fill("Create one detailed image with a clear subject and professional composition.");
     await page.locator('form[data-form="image"] textarea[name="prompt"]').fill("cinematic storyboard image, browser smoke test");
     await page.locator('form[data-form="image"] button[type="submit"]').click();
     await page.waitForFunction(() => { const a=document.querySelector("#coraImageResults a.cora-image-open"); const img=a?.querySelector("img"); return a?.href.startsWith("https://qvxlodifxnxzapyzmijh.supabase.co/storage/v1/object/public/cora-generated/") && a.target==="_blank" && img?.complete && img.naturalWidth>0; }, { timeout: 120000 }).catch(async error => { const state = await page.evaluate(() => ({ status: document.querySelector("#coraImageStatus")?.innerText, results: document.querySelector("#coraImageResults")?.innerHTML, errors: document.body.innerText.slice(-1200) })); throw new Error(error.message + " | IMAGE_STATE " + JSON.stringify(state) + " | PAGE_ERRORS " + JSON.stringify(pageErrors)); });
