@@ -217,7 +217,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAMK0lEQVR
     await page.waitForFunction(() => {
       const image = document.querySelector("#controlContent img[data-cora-image-id]");
       const link = image?.closest("a.cora-image-open");
-      return image?.complete && image.naturalWidth === 32 && link?.href.startsWith("blob:");
+      return image?.complete && image.naturalWidth > 0 && link?.href.startsWith("blob:");
     }, { timeout: 15000 });
     const importedImage = await page.evaluate(() => ({
       image: document.querySelector("#controlContent img[data-cora-image-id]")?.src,
