@@ -918,9 +918,61 @@
         "<p class='control-note'>تست اتصال یک درخواست واقعی به سرویس خارجی می‌فرستد؛ قبل از اجرای آن تأیید جداگانه نمایش داده می‌شود.</p>");
     }
     root.innerHTML = content;
+    if (activeControlTab === "images") hydrateImportedGallery(root);
   }
 
 
+
+  let imageGalleryDbPromise = null;
+  let imageGalleryObjectUrls = [];
+
+  function openImageGalleryDb() {
+    if (!("indexedDB" in window)) return Promise.reject(new Error("ذخیره‌سازی تصویر در این مرورگر پشتیبانی نمی‌شود."));
+    if (!imageGalleryDbPromise) imageGalleryDbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open("iridiumplan-image-gallery", 1);
+      request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains("images")) request.result.createObjectStore("images"); };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(new Error("بازکردن فضای گالری تصویر ناموفق بود."));
+    });
+    return imageGalleryDbPromise;
+  }
+
+  async function putGalleryImage(key, blob) {
+    const db = await openImageGalleryDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("images", "readwrite");
+      tx.objectStore("images").put(blob, key);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(new Error("ذخیره تصویر در گالری ناموفق بود."));
+      tx.onabort = () => reject(new Error("ذخیره تصویر لغو شد."));
+    });
+  }
+
+  async function getGalleryImage(key) {
+    const db = await openImageGalleryDb();
+    return new Promise((resolve, reject) => {
+      const request = db.transaction("images", "readonly").objectStore("images").get(key);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(new Error("خواندن تصویر از گالری ناموفق بود."));
+    });
+  }
+
+  async function hydrateImportedGallery(root) {
+    imageGalleryObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    imageGalleryObjectUrls = [];
+    const nodes = Array.from(root.querySelectorAll("img[data-cora-image-id]"));
+    await Promise.all(nodes.map(async img => {
+      try {
+        const blob = await getGalleryImage(img.dataset.coraImageId);
+        if (!blob || !img.isConnected) return;
+        const url = URL.createObjectURL(blob);
+        imageGalleryObjectUrls.push(url);
+        img.src = url;
+        const link = img.closest("a.cora-image-open");
+        if (link) link.href = url;
+      } catch (_) { img.alt = "تصویر ذخیره‌شده در دسترس نیست"; }
+    }));
+  }
 
   let imageGeneratorDialog = null;
 
@@ -936,7 +988,7 @@
   function openImageGeneratorFrame(url, name, imageOnly) {
     let parsed;
     try { parsed = new URL(url); } catch (_) { return; }
-    if (parsed.protocol !== "https:" && !(imageOnly && parsed.protocol === "data:" && /^data:image\//i.test(url))) return;
+    if (parsed.protocol !== "https:" && !(imageOnly && ((parsed.protocol === "data:" && /^data:image\//i.test(url)) || (parsed.protocol === "blob:" && parsed.origin === location.origin)))) return;
     closeImageGeneratorFrame();
     const shell = document.createElement("section");
     shell.className = "cora-generator-overlay";
@@ -969,7 +1021,7 @@
     frame.title = name || "سرویس تولید تصویر";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     frame.allow = "clipboard-read; clipboard-write; fullscreen";
-    frame.setAttribute("sandbox", "allow-forms allow-scripts allow-same-origin allow-downloads allow-modals allow-popups-to-escape-sandbox");
+    frame.setAttribute("sandbox", "allow-forms allow-scripts allow-same-origin allow-downloads allow-modals");
     frame.src = parsed.href;
     picker.addEventListener("change", async () => {
       const file = picker.files && picker.files[0];
@@ -1009,20 +1061,17 @@
 
   async function importImageFile(file, source) {
     if (!file || !/^image\/(png|jpeg|webp|gif|avif)$/i.test(file.type)) throw new Error("فقط فایل تصویر معتبر پشتیبانی می‌شود.");
-    if (file.size > 15 * 1024 * 1024) throw new Error("حجم تصویر نباید بیشتر از ۱۵ مگابایت باشد.");
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ""));
-      reader.onerror = () => reject(new Error("خواندن فایل تصویر ناموفق بود."));
-      reader.readAsDataURL(file);
-    });
-    const image = new Image();
-    image.src = dataUrl;
-    await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error("فایل تصویر قابل بازشدن نیست.")); });
+    if (file.size > 25 * 1024 * 1024) throw new Error("حجم تصویر نباید بیشتر از ۲۵ مگابایت باشد.");
+    const previewUrl = URL.createObjectURL(file);
+    const image = new Image(); image.src = previewUrl;
+    try { await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error("فایل تصویر قابل بازشدن نیست.")); }); }
+    finally { URL.revokeObjectURL(previewUrl); }
+    const key = "import-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
+    await putGalleryImage(key, file);
     const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
-    history.unshift({ url: dataUrl, prompt: source + " · " + file.name, provider: "واردشده به Iridiumplan", resolution: image.naturalWidth + "×" + image.naturalHeight, created_at: new Date().toISOString() });
+    history.unshift({ idbKey: key, prompt: source + " · " + file.name, provider: "واردشده به Iridiumplan", resolution: image.naturalWidth + "×" + image.naturalHeight, created_at: new Date().toISOString() });
     try { localStorage.setItem("cora.image.history", JSON.stringify(history.slice(0, 8))); }
-    catch (_) { throw new Error("فضای ذخیره‌سازی مرورگر کافی نیست؛ فایل کوچک‌تری انتخاب کن."); }
+    catch (_) { throw new Error("فضای فهرست گالری کافی نیست؛ چند تصویر قدیمی را حذف کن."); }
     if (activeControlTab === "images") renderControl();
     const hint = imageGeneratorDialog && imageGeneratorDialog.querySelector(".cora-generator-hint");
     if (hint) hint.textContent = "تصویر با موفقیت به گالری Iridiumplan اضافه شد.";
@@ -1042,7 +1091,11 @@
   function renderImageGenerator() {
     const history = JSON.parse(localStorage.getItem("cora.image.history") || "[]");
     const cards = history.slice(0, 8).map(function (item) {
-      return "<article class='cora-image-result'><a class='cora-image-open' href='" + escapeText(item.url) + "' target='_blank' rel='noopener' aria-label='باز کردن تصویر در اندازه اصلی'><img loading='lazy' src='" + escapeText(item.url) + "' alt='" + escapeText(item.prompt) + "'></a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a href='" + escapeText(item.url) + "' target='_blank' rel='noopener'>باز کردن تصویر</a></small></article>";
+      const imageUrl = item.idbKey ? "#" : escapeText(item.url || "");
+      const image = item.idbKey
+        ? "<img loading='lazy' data-cora-image-id='" + escapeText(item.idbKey) + "' alt='" + escapeText(item.prompt) + "'>"
+        : "<img loading='lazy' src='" + imageUrl + "' alt='" + escapeText(item.prompt) + "'>";
+      return "<article class='cora-image-result'><a class='cora-image-open' href='" + imageUrl + "' aria-label='پیش‌نمایش تصویر داخل Iridiumplan'>" + image + "</a><p>" + escapeText(item.prompt) + "</p><small>" + escapeText(item.provider || item.resolution || "خروجی") + " · <a class='cora-image-open' href='" + imageUrl + "'>پیش‌نمایش داخل برنامه</a></small></article>";
     }).join("");
     const externalGenerators = [
       ["FreeImgGen","https://freeimggen.com","تولید رایگان در وب"],
