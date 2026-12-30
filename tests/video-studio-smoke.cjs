@@ -40,8 +40,8 @@ assert.match(app, /controlSelect\("موتور تولید تصویر", "engine"/)
 assert.match(app, /const selectedEngine = String\(data\.engine \|\| "auto"\)/);
 assert.match(app, /async function generateHordeFreeImage/);
 assert.match(app, /async function cancelHordeRequest/);
-assert.match(app, /wait_time \\|\\| 0\\) > 300/);
-assert.match(app, /imageApi\\("cancel"/);
+assert.ok(app.includes("Number(check.wait_time || 0) > 300"));
+assert.ok(app.includes('imageApi("cancel"'));
 assert.match(app, /async function generateBytezImage/);
 assert.match(app, /imageApi\("bytez_generate"/);
 assert.match(app, /value:"bytez",label:"Bytez/);
@@ -51,7 +51,7 @@ assert.doesNotMatch(app, /isFreeLimit && attempt < 2/);
 assert.doesNotMatch(app, /\[429, 502, 503, 504\]\.includes\(response\.status\) && attempt < 2/);
 assert.match(app, /failure\.retryAfter = retryHeader \|\| null/);
 assert.match(app, /AI Horde · anonymous free GPU/);
-assert.match(app, /AI Horde فقط.*هزینه صفر/);
+assert.ok(app.includes("AI Horde با کلید ناشناس رایگان"));
 assert.ok(app.includes("oai.endpoints.kepler.ai.cloud.ovh.net"));
 assert.ok(app.includes("stable-diffusion-xl-base-v10"));
 assert.match(app, /cora\.ovh\.sdxl\.last/);
@@ -83,7 +83,7 @@ assert.doesNotMatch(app, /url\.searchParams\.set\("model", "flux"\)/);
 assert.match(app, /url\.searchParams\.set\("nologo", "true"\)/);
 assert.match(app, /768 \/ Math\.max\(requestedWidth, requestedHeight\)/);
 assert.match(app, /Date\.now\(\) - lastSuccess < 45000/);
-assert.ok(app.includes("موتورهای تصویر فقط از مسیرهای رایگان") && app.includes("سهمیه یا تعرفه همان API") && app.includes("AI Horde فقط پس از تأیید هزینه صفر"));
+assert.ok(app.includes("موتورهای تصویر فقط از مسیرهای رایگان") && app.includes("سهمیه یا تعرفه همان API") && app.includes("AI Horde با کلید ناشناس رایگان"));
 
 assert.match(studio, /captureStream/);
 assert.match(studio, /MediaRecorder/);
