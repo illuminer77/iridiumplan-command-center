@@ -22,7 +22,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       assert.equal(studioResponse.status, 200, "Live CORA Video Studio must return HTTP 200");
       const [html, app, studio] = await Promise.all([htmlResponse.text(), appResponse.text(), studioResponse.text()]);
       const imageBuild = Number((html.match(/app\.js\?v=202612\d+-cora-image-pool-v(\d+)/) || [])[1] || 0);
-      assert.ok(imageBuild >= 37, "Pages must publish CORA image engine build v37 or newer");
+      assert.ok(imageBuild >= 54, "Pages must publish CORA image engine build v54 or newer");
       assert.ok(html.includes("cora-video-studio.js?v=20261229-storage-rest-v7"), "Pages must reference the current storyboard build");
       assert.ok(html.includes("cora-face.js?v=20261228-facecap-rig-v3"), "Pages must load the current 3D particle-face rig");
       assert.ok(html.includes('id="imageGeneratorButton"'), "Live UI must expose Image Generator");
@@ -46,7 +46,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       return;
     } catch (error) {
       lastError = error.message;
-      if (/Live index\.html must return HTTP 200|Live app\.js must return HTTP 200|Live CORA Video Studio must return HTTP 200|Pages must publish CORA image engine build v37 or newer|Live app must prioritize free providers sequentially and retain automatic fallback|Pages must reference the current storyboard build|Pages must load the current 3D particle-face rig/.test(lastError)) {
+      if (/Live index\.html must return HTTP 200|Live app\.js must return HTTP 200|Live CORA Video Studio must return HTTP 200|Pages must publish CORA image engine build v54 or newer|Live app must prioritize free providers sequentially and retain automatic fallback|Live app must honor upstream Retry-After values for transient errors|Pages must reference the current storyboard build|Pages must load the current 3D particle-face rig/.test(lastError)) {
         await sleep(5000);
         continue;
       }
