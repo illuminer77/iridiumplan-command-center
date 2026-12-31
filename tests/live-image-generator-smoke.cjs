@@ -46,7 +46,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       return;
     } catch (error) {
       lastError = error.message;
-      if (/Live index\.html must return HTTP 200|Live app\.js must return HTTP 200|Live CORA Video Studio must return HTTP 200|Pages must publish CORA image engine build v54 or newer|Live app must prioritize free providers sequentially and retain automatic fallback|Live app must honor upstream Retry-After values for transient errors|Pages must reference the current storyboard build|Pages must load the current 3D particle-face rig/.test(lastError)) {
+      if (/Live index\.html must return HTTP 200|Live app\.js must return HTTP 200|Live CORA Video Studio must return HTTP 200|Pages must publish CORA image engine build v54 or newer|Live app must prioritize Cloudflare and verified free providers sequentially|Live app must honor upstream Retry-After values for transient errors|Pages must reference the current storyboard build|Pages must load the current 3D particle-face rig/.test(lastError)) {
         await sleep(5000);
         continue;
       }
