@@ -197,6 +197,26 @@ async function generate(prompt, imageIndex) {
       console.log("POLLINATIONS_QUEUED_RETRY_OK", JSON.stringify({ image: imageIndex, bytes: bytes.length }));
       return { bytes, contentType, url: retryResponse.url, provider: "Pollinations Classic · queued free retry" };
     }
+    const secondRetryAfter = Number(retryResponse.headers.get("retry-after") || 0);
+    if ([402, 429, 503].includes(retryResponse.status) && Number.isFinite(secondRetryAfter) && secondRetryAfter > 0 && secondRetryAfter <= 60) {
+      const secondWait = Math.min(60000, secondRetryAfter * 1000 + 1500);
+      console.log("POLLINATIONS_FINAL_RETRY", JSON.stringify({ image: imageIndex, status: retryResponse.status, wait_seconds: Math.ceil(secondWait / 1000) }));
+      await new Promise(resolve => setTimeout(resolve, secondWait));
+      const finalResponse = await fetch(pollinationsUrl, {
+        headers: { accept: "image/jpeg,image/png,image/webp" },
+        redirect: "follow",
+        signal: AbortSignal.timeout(25000)
+      });
+      if (finalResponse.ok) {
+        const contentType = (finalResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
+        assert.ok(contentType.startsWith("image/"), "Final queued Pollinations retry must return image bytes");
+        const bytes = Buffer.from(await finalResponse.arrayBuffer());
+        assert.ok(bytes.length > 10000, "Final queued Pollinations image payload is too small");
+        console.log("POLLINATIONS_FINAL_RETRY_OK", JSON.stringify({ image: imageIndex, bytes: bytes.length }));
+        return { bytes, contentType, url: finalResponse.url, provider: "Pollinations Classic · final queued retry" };
+      }
+      console.log("POLLINATIONS_FINAL_RETRY_FAILED", JSON.stringify({ image: imageIndex, status: finalResponse.status, retryAfter: finalResponse.headers.get("retry-after") || "none" }));
+    }
     console.log("POLLINATIONS_QUEUED_RETRY_FAILED", JSON.stringify({ image: imageIndex, status: retryResponse.status, retryAfter: retryResponse.headers.get("retry-after") || "none" }));
   }
   return await generateHordeFree(prompt, imageIndex);
