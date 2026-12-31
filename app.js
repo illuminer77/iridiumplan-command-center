@@ -1635,6 +1635,29 @@
           const browserUrl = await uploadGeneratedImageBlob(browserWinner.blob, onProgress, "image/png", "png");
           return { url: browserUrl, provider: browserWinner.provider, width: browserWinner.width, height: browserWinner.height };
         } catch (browserError) {
+          // If every alternative is unavailable, keep the request in a short free-provider queue instead of failing immediately.
+          const queuedUntil = Math.max(
+            Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0),
+            Number(localStorage.getItem("cora.pollinations.last") || 0) + 45000
+          );
+          const queuedWait = queuedUntil - Date.now();
+          if (queuedWait > 0 && queuedWait <= 60000) {
+            if (onProgress) onProgress("موتورهای جایگزین هم محدودند؛ درخواست در صف رایگان Pollinations باقی می‌ماند. تلاش دوباره تا " + Math.ceil(queuedWait / 1000) + " ثانیهٔ دیگر…");
+            await new Promise(resolve => setTimeout(resolve, queuedWait + 900));
+            try {
+              const queuedWinner = await generatePollinationsImage(promptText, width, height, onProgress, { returnBlob: true });
+              if (queuedWinner && queuedWinner.blob) {
+                localStorage.setItem("cora.pollinations.last", String(Date.now()));
+                if (options.returnBlob) return queuedWinner;
+                const queuedType = queuedWinner.blob.type || "image/png";
+                const queuedExt = queuedType.includes("webp") ? "webp" : queuedType.includes("jpeg") ? "jpg" : "png";
+                const queuedUrl = await uploadGeneratedImageBlob(queuedWinner.blob, onProgress, queuedType, queuedExt);
+                return { url: queuedUrl, provider: queuedWinner.provider || "Pollinations · queued free retry", width, height };
+              }
+            } catch (queuedError) {
+              failures.push(queuedError);
+            }
+          }
           const details = failures.map(error => String(error && (error.message || error) || "unavailable").slice(0, 90)).join("؛ ");
           const failure = new Error("Pollinations، Bytez، OVH و AI Horde خروجی معتبر ندادند. " + details +
             (details ? "؛ " : "") + "AI Horde: " + String(hordeError && (hordeError.message || hordeError) || "unavailable").slice(0, 120) +
