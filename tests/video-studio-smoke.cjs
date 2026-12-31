@@ -47,6 +47,7 @@ assert.match(app, /const queuedUntil = Math\.max/);
 assert.match(app, /const queuedWait = queuedUntil - Date\.now\(\)/);
 assert.match(app, /در صف رایگان Pollinations/);
 assert.match(app, /for \(let queuedAttempt = 0; queuedAttempt < 2; queuedAttempt\+\+\)/);
+assert.match(app, /failure\.retryAfter = retryHeader \|\| String\(Math\.ceil\(delay \/ 1000\)\)/);
 assert.match(app, /String\(winner\.provider \|\| ""\)\.toLowerCase\(\)\.includes\("pollinations"\)/);
 
 assert.match(app, /BYTEZ_MODEL_UNAVAILABLE/);
