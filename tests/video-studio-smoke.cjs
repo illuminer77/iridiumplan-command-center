@@ -1,5 +1,5 @@
 // Regression coverage for the free image pipeline, exact-count panel composer, and local-only resizing.
-// Provider checks cover Pollinations Classic limits, OVH reset headers, and cancellable anonymous Horde queues.
+// Provider checks cover Cloudflare Workers AI, Pollinations Classic limits, and cancellable anonymous Horde queues.
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const html = fs.readFileSync("index.html", "utf8");
@@ -32,7 +32,7 @@ assert.match(app, /async function prepareImagePrompt/);
 assert.match(app, /async function generatePanelComposite/);
 assert.match(app, /async function composePanelBlobs/);
 assert.match(app, /async function generateImagePlan/);
-assert.match(app, /async function generateOvhSdxlImage/);
+assert.match(app, /async function generateCloudflareImage/);
 assert.match(app, /async function generateFreeImage/);
 assert.match(app, /controlField\("Command · فرمان به CORA", "command"/);
 assert.match(app, /controlArea\("Prompt · موضوع و جزئیات تصویر", "prompt"/);
@@ -52,21 +52,18 @@ assert.match(app, /String\(winner\.provider \|\| ""\)\.toLowerCase\(\)\.includes
 
 assert.match(app, /BYTEZ_MODEL_UNAVAILABLE/);
 assert.doesNotMatch(app, /generateBytezImage/);
-assert.match(app, /موتورهای رایگان به‌ترتیب بررسی می‌شوند/);
+assert.match(app, /Cloudflare FLUX\.1 Schnell با سهمیه رایگان روزانه/);
 assert.doesNotMatch(app, /isFreeLimit && attempt < 2/);
 assert.doesNotMatch(app, /\[429, 502, 503, 504\]\.includes\(response\.status\) && attempt < 2/);
 assert.match(app, /failure\.retryAfter = retryHeader \|\| String\(Math\.ceil\(delay \/ 1000\)\)/);
 assert.match(app, /AI Horde · anonymous free GPU/);
 assert.ok(app.includes("AI Horde ناشناس امتحان می‌شوند") && app.includes("مرورگر ابری Browserless") && app.includes("async function generateBrowserlessImage"));
-assert.ok(app.includes("oai.endpoints.kepler.ai.cloud.ovh.net"));
-assert.ok(app.includes("stable-diffusion-xl-base-v10"));
-assert.match(app, /cora\.ovh\.sdxl\.last/);
+assert.ok(app.includes("cloudflare_generate") && app.includes("@cf/black-forest-labs/flux-1-schnell"));
+assert.doesNotMatch(app, /generateOvhSdxlImage|oai\.endpoints\.kepler\.ai\.cloud\.ovh\.net/);
 assert.match(app, /for \(const candidate of candidates\)/);
 assert.doesNotMatch(app, /Promise\.any\(candidates\)/);
 const pollinationsProvider = app.slice(app.indexOf("async function generatePollinationsImage"), app.indexOf("async function uploadGeneratedImageBlob"));
-const ovhProvider = app.slice(app.indexOf("async function generateOvhSdxlImage"), app.indexOf("async function generateHordeFreeImage"));
 assert.doesNotMatch(pollinationsProvider, /setTimeout/);
-assert.doesNotMatch(ovhProvider, /setTimeout|for\s*\(let attempt/);
 assert.match(app, /AbortSignal\.timeout\(25000\)/);
 assert.match(app, /AbortSignal\.timeout\(15000\)/);
 assert.doesNotMatch(app, /Promise\.any\(candidates\)/);
@@ -90,7 +87,7 @@ assert.match(app, /url\.searchParams\.set\("nologo", "true"\)/);
 assert.match(app, /768 \/ Math\.max\(requestedWidth, requestedHeight\)/);
 assert.match(app, /Date\.now\(\) - lastSuccess < 45000/);
 assert.match(app, /ratelimit-reset/);
-assert.ok(app.indexOf('name: "Pollinations"') < app.indexOf('name: "OVHcloud SDXL"'));
+assert.ok(app.indexOf('name: "Cloudflare Workers AI · FLUX.1 Schnell"') < app.indexOf('name: "Pollinations"'));
 assert.ok(app.includes("مرورگر ابری Browserless") && app.includes("سهمیه یا تعرفه همان API") && app.includes("AI Horde ناشناس امتحان می‌شوند"));
 
 assert.match(studio, /captureStream/);
@@ -109,6 +106,9 @@ assert.match(studio, /PANEL_SEQUENCE_FAILED/);
 assert.match(studio, /FREE_IMAGE_POOL_EXHAUSTED/);
 assert.doesNotMatch(studio, /imageCall\("(?:upscale_submit|upscale_status)"/);
 
+assert.match(edge, /action==="cloudflare_generate"/);
+assert.match(edge, /@cf\/black-forest-labs\/flux-1-schnell/);
+assert.match(edge, /iridium_read_api_connector_secret/);
 assert.match(edge, /action==="interpret_prompt"/);
 assert.match(edge, /https:\/\/ai-gateway\.kilo\.ai\/api\/v1\/chat\/completions/);
 assert.match(edge, /nvidia\/nemotron-3\.5-super-vl:free/);
