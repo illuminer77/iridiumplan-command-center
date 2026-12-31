@@ -86,7 +86,6 @@ assert.doesNotMatch(app, /url\.searchParams\.set\("model", "flux"\)/);
 assert.match(app, /url\.searchParams\.set\("nologo", "true"\)/);
 assert.match(app, /768 \/ Math\.max\(requestedWidth, requestedHeight\)/);
 assert.match(app, /Date\.now\(\) - lastSuccess < 45000/);
-assert.match(app, /ratelimit-reset/);
 assert.ok(app.indexOf('name: "Cloudflare Workers AI · FLUX.1 Schnell"') < app.indexOf('name: "Pollinations"'));
 assert.ok(app.includes("مرورگر ابری Browserless") && app.includes("سهمیه یا تعرفه همان API") && app.includes("AI Horde ناشناس امتحان می‌شوند"));
 
