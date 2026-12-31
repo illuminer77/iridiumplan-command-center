@@ -15,6 +15,7 @@
   let activeSession = null, conversationId = null, voiceEnabled = localStorage.getItem("cora.voice") !== "false";
   let recognition = null, voiceQueue = [], voiceBusy = false, voiceAbort = null, voicePrefetch = null, voiceAudio = null, voiceContext = null, voiceAnalyser = null, voiceSource = null, voiceRaf = 0, voiceGeneration = 0, nativeSpeech = null, nativeSpeechRaf = 0;
   let controlData = null, activeControlTab = "overview", controlNotice = "", controlError = "";
+  let cloudflareResult = null;
   let imageGenerationBusy = false;
 
   const escapeText = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -896,6 +897,41 @@
     return out;
   }
 
+  function renderCloudflarePanel() {
+    const output = cloudflareResult == null ? "هنوز آزمایشی اجرا نشده است." :
+      (typeof cloudflareResult === "string" ? cloudflareResult : JSON.stringify(cloudflareResult, null, 2));
+    return "<p>اتصال MCP در سمت سرور انجام می‌شود؛ کلید Cloudflare به مرورگر ارسال نمی‌شود.</p>" +
+      "<div class='control-actions'>" +
+      "<button type='button' class='mini-button' data-action='cloudflare-status'>بررسی تنظیمات</button>" +
+      "<button type='button' class='mini-button' data-action='cloudflare-tools'>دریافت ابزارهای MCP</button>" +
+      "<button type='button' class='mini-button' data-action='cloudflare-whoami'>بررسی هویت Cloudflare</button></div>" +
+      "<form class='control-form' data-form='cloudflare-tool'>" +
+      "<label>ابزار MCP<select name='name' required><option value='docs'>docs</option><option value='search'>search</option><option value='execute'>execute (نیازمند تأیید)</option></select></label>" +
+      "<label>ورودی ابزار (JSON)<textarea name='arguments' rows='5' placeholder='برای docs: {&quot;query&quot;:&quot;Workers AI&quot;}&#10;برای search/execute: {&quot;code&quot;:&quot;...&quot;}'>{&quot;query&quot;:&quot;Cloudflare Workers AI docs&quot;}</textarea></label>" +
+      "<button class='primary-button' type='submit'>اجرای ابزار MCP</button></form>" +
+      "<pre class='control-code-block' style='white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;padding:12px;border-radius:10px;background:#080b14;color:#dce5f5'>" + escapeText(output) + "</pre>" +
+      "<p class='control-note'>هر اجرای ابزار execute قبل از ارسال، تأیید جداگانه مالک را می‌خواهد. دسترسی و عملیات واقعی به مجوزهای API Token متصل بستگی دارد.</p>";
+  }
+
+  async function cloudflareMcpCall(payload) {
+    const sessionResult = await sb.auth.getSession();
+    const session = sessionResult && sessionResult.data && sessionResult.data.session;
+    if (!session || !session.access_token) throw new Error("نشست مالک معتبر نیست؛ دوباره وارد شو.");
+    const response = await fetch(SUPABASE_URL + "/functions/v1/cora-cloudflare-mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": KEY, "Authorization": "Bearer " + session.access_token },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal: AbortSignal.timeout(45000)
+    });
+    const raw = await response.text();
+    let result = {};
+    try { result = raw ? JSON.parse(raw) : {}; } catch (_) { result = { error: raw.slice(0, 1000) }; }
+    if (!response.ok || result.error) throw new Error(result.message || result.error || ("Cloudflare MCP HTTP " + response.status));
+    cloudflareResult = result;
+    return result;
+  }
+
   function renderControl() {
     const tabs = document.querySelectorAll("[data-tab]");
     tabs.forEach(function (tab) { tab.classList.toggle("active", tab.dataset.tab === activeControlTab); });
@@ -937,6 +973,8 @@
     } else if (activeControlTab === "tasks") {
       content += controlCard("وظایف عامل‌ها", taskRows());
       content += controlCard("ساخت وظیفه", taskForm());
+    } else if (activeControlTab === "cloudflare") {
+      content += controlCard("اتصال مستقیم Cloudflare MCP", renderCloudflarePanel());
     } else if (activeControlTab === "images") {
       content += renderImageGenerator();
     } else if (activeControlTab === "api-catalog") {
@@ -2011,7 +2049,19 @@
     controlError = "";
     controlNotice = "";
     try {
-      if (type === "image") {
+      if (type === "cloudflare-tool") {
+        const toolName = String(data.name || "");
+        const args = parseJsonInput(data.arguments, "ورودی ابزار MCP");
+        let approved = false;
+        if (toolName === "execute") {
+          approved = window.confirm("این ابزار می‌تواند API حساب Cloudflare را اجرا و منابع را تغییر دهد. فقط در صورت بررسی کد و تأیید صریح ادامه بده. اجرا شود؟");
+          if (!approved) return;
+        }
+        const result = await cloudflareMcpCall({ action: "tool_call", name: toolName, arguments: args, human_approved: approved });
+        controlNotice = "پاسخ ابزار Cloudflare MCP دریافت شد.";
+        renderControl();
+        return;
+      } else if (type === "image") {
         if (imageGenerationBusy) throw new Error("درخواست تصویر قبلی هنوز در حال اجراست.");
         imageGenerationBusy = true;
         const commandText = String(data.command || "").trim();
@@ -2113,7 +2163,19 @@
     controlError = "";
     controlNotice = "";
     try {
-      if (action === "provider-toggle") {
+      if (action === "cloudflare-status") {
+        const result = await cloudflareMcpCall({ action: "status" });
+        controlNotice = result.configured ? "تنظیمات سمت سرور حاضر است؛ handshake واقعی هنوز با دریافت ابزارها سنجیده می‌شود." : "تنظیمات Cloudflare کامل نیست.";
+        renderControl();
+      } else if (action === "cloudflare-tools") {
+        const result = await cloudflareMcpCall({ action: "tools_list" });
+        controlNotice = "فهرست ابزارهای MCP دریافت شد.";
+        renderControl();
+      } else if (action === "cloudflare-whoami") {
+        const result = await cloudflareMcpCall({ action: "tool_call", name: "whoami", arguments: {} });
+        controlNotice = "هویت اتصال Cloudflare پاسخ داد.";
+        renderControl();
+      } else if (action === "provider-toggle") {
         await coreCall("provider_update", { provider_code: code, is_enabled: button.dataset.enabled !== "true" });
         await refreshControl("وضعیت ارائه‌دهنده تغییر کرد.");
       } else if (action === "agent-toggle") {
