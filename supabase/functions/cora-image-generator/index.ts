@@ -56,6 +56,66 @@ Deno.serve(async(req:Request)=>{
   return{ok:true,status:202,id:data.id,kudos:0,anonymous:true,quoted_kudos:quoted};
  }
  try{
+  if(action==="cloudflare_status"){
+   const found=await sb.from("api_connectors").select("enabled,status,configuration").eq("connector_code","cloudflare_workers_ai").maybeSingle();
+   if(found.error)return json({ok:false,configured:false,error:"CLOUDFLARE_CONNECTOR_LOOKUP_FAILED"},503);
+   const item=found.data;
+   return json({ok:true,configured:!!item&&item.enabled===true&&item.status==="ready"&&!!item.configuration?.account_id,provider:"Cloudflare Workers AI",model:"@cf/black-forest-labs/flux-1-schnell",free_daily_neurons:10000});
+  }
+  if(action==="cloudflare_generate"){
+   const prompt=typeof body.prompt==="string"?body.prompt.trim():"";
+   if(!prompt||prompt.length>1800)return json({error:"INVALID_PROMPT"},400);
+   const width=Number(body.width)||768,height=Number(body.height)||768;
+   if(![width,height].every(v=>Number.isInteger(v)&&v>=256&&v<=1440))return json({error:"INVALID_DIMENSIONS"},400);
+   if(!secretClient)return json({error:"SERVER_SECRET_STORE_UNAVAILABLE",message:"مخزن امن کلیدها در دسترس نیست."},503);
+   const found=await sb.from("api_connectors").select("enabled,status,configuration").eq("connector_code","cloudflare_workers_ai").maybeSingle();
+   if(found.error||!found.data||found.data.enabled!==true||found.data.status!=="ready")return json({error:"CLOUDFLARE_NOT_CONFIGURED",message:"اتصال Cloudflare Workers AI هنوز پیکربندی نشده است."},503);
+   const cfg=found.data.configuration&&typeof found.data.configuration==="object"?found.data.configuration:{};
+   const accountId=String(cfg.account_id||"").trim();
+   if(!/^[a-f0-9]{32}$/i.test(accountId))return json({error:"CLOUDFLARE_ACCOUNT_ID_INVALID"},503);
+   const secret=await secretClient.rpc("iridium_read_api_connector_secret",{p_connector_code:"cloudflare_workers_ai"});
+   const token=typeof secret.data==="string"?secret.data.trim():"";
+   if(secret.error||!token)return json({error:"CLOUDFLARE_TOKEN_MISSING",message:"کلید Cloudflare در Vault پیدا نشد."},503);
+   if(!Array.from(token).every(ch=>ch.charCodeAt(0)>=32&&ch.charCodeAt(0)<=126))return json({error:"CLOUDFLARE_TOKEN_INVALID_ENCODING",message:"توکن Cloudflare باید فقط شامل کاراکترهای ASCII باشد."},422);
+   const model="@cf/black-forest-labs/flux-1-schnell";
+   const endpoint="https://api.cloudflare.com/client/v4/accounts/"+accountId+"/ai/run/"+model;
+   let response:Response;
+   try{
+    response=await fetch(endpoint,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"image/png, application/json"},body:JSON.stringify({prompt,steps:4}),signal:AbortSignal.timeout(90000)});
+   }catch(error){return json({error:"CLOUDFLARE_IMAGE_NETWORK_ERROR",message:String(error).slice(0,180)},503);}
+   const contentType=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+   if(!response.ok){
+    const detail=(await response.text()).slice(0,700);
+    const status=response.status===401||response.status===403?403:response.status===429?429:502;
+    return json({error:status===403?"CLOUDFLARE_TOKEN_REJECTED":status===429?"CLOUDFLARE_DAILY_LIMIT":"CLOUDFLARE_IMAGE_FAILED",upstream_status:response.status,message:status===403?"توکن Cloudflare مجوز Workers AI Read/Run ندارد یا Account ID نادرست است.":status===429?"سهمیه رایگان روزانه Cloudflare تمام شده است.":"Cloudflare تصویر تولید نکرد: "+detail},status);
+   }
+   let bytes:Uint8Array|null=null;let outputType=contentType.startsWith("image/")?contentType:"image/png";
+   if(contentType.startsWith("image/"))bytes=new Uint8Array(await response.arrayBuffer());
+   else{
+    const data=await response.json().catch(()=>null);
+    const encoded=data?.result?.image??data?.image??null;
+    const mime=String(data?.result?.mime_type||data?.mime_type||"image/jpeg");
+    if(typeof encoded==="string"){
+     const comma=encoded.indexOf(",");
+     const clean=encoded.startsWith("data:")&&comma>=0?encoded.slice(comma+1):encoded;
+     try{const binary=atob(clean);bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));outputType=mime;}catch{}
+    }
+   }
+   if(!bytes||bytes.length<1000||bytes.length>20*1024*1024||!outputType.startsWith("image/"))return json({error:"CLOUDFLARE_INVALID_IMAGE",message:"Cloudflare پاسخ موفق داد اما فایل تصویر معتبر برنگرداند."},502);
+   const signature=Array.from(bytes.slice(0,12));
+   const validPng=signature[0]===137&&signature[1]===80&&signature[2]===78&&signature[3]===71;
+   const validJpeg=signature[0]===255&&signature[1]===216&&signature[2]===255;
+   const validWebp=signature[0]===82&&signature[1]===73&&signature[2]===70&&signature[8]===87&&signature[9]===69&&signature[10]===66&&signature[11]===80;
+   if(!validPng&&!validJpeg&&!validWebp)return json({error:"CLOUDFLARE_INVALID_IMAGE_SIGNATURE"},502);
+   outputType=validPng?"image/png":validJpeg?"image/jpeg":"image/webp";
+   const extension=validPng?"png":validJpeg?"jpg":"webp";
+   const path="generated/"+ownerUserId+"/"+crypto.randomUUID()+"."+extension;
+   const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType:outputType,cacheControl:"31536000",upsert:false});
+   if(uploaded.error)return json({error:"CLOUDFLARE_IMAGE_STORAGE_FAILED",message:uploaded.error.message},502);
+   await sb.from("api_connectors").update({status:"ready",last_error:null,last_checked_at:new Date().toISOString()}).eq("connector_code","cloudflare_workers_ai");
+   const imageUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
+   return json({ok:true,provider:"Cloudflare Workers AI · FLUX.1 Schnell",model,width:1024,height:1024,bytes:bytes.length,url:imageUrl});
+  }
   if(action==="bytez_models"){
    if(!secretClient)return json({error:"SERVER_CONFIG_MISSING",message:"دسترسی امن به کلید Bytez پیکربندی نشده است."},500);
    const secret=await secretClient.rpc("get_vault_secret",{secret_name:"BYTEZ_API_KEY"});
@@ -77,8 +137,16 @@ Deno.serve(async(req:Request)=>{
    let response:Response;
    try{response=await fetch("https://api.bytez.com/models/v2/"+modelId,{method:"POST",headers:{Authorization:bytezKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({text:prompt}),signal:AbortSignal.timeout(120000)});}
    catch(error){return json({error:"BYTEZ_UNAVAILABLE",message:String(error).slice(0,180)},503);}
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok||data.error)return json({error:"BYTEZ_GENERATION_FAILED",upstream_status:response.status,details:data.error||data.message||null},response.status===401?401:response.status===402?402:502);
+   const responseText=await response.text();
+   let data:any={};
+   try{data=responseText?JSON.parse(responseText):{};}catch{data={message:responseText.slice(0,500)};}
+   if(!response.ok||data.error){
+    const detail=String(data.error||data.message||responseText||"Unknown Bytez error").slice(0,500);
+    const mappedStatus=response.status===401?401:response.status===402?402:response.status===429?429:response.status>=500?503:502;
+    const message=response.status===401?"کلید Bytez رد شد؛ احراز هویت API را بررسی کن.":response.status===402?"اعتبار Bytez کافی نیست؛ محدودیت پرداخت قابل دورزدن نیست.":response.status===429?"Bytez موقتاً به سقف درخواست رسیده؛ بعداً دوباره تلاش می‌شود.":"Bytez در حال حاضر درخواست تولید را رد کرد.";
+    console.warn("[cora-image-generator] Bytez generation rejected",response.status,detail);
+    return json({error:"BYTEZ_GENERATION_FAILED",provider:"Bytez",upstream_status:response.status,details:detail,message},mappedStatus);
+   }
    const output=data.output??data.result??data;
    let imageUrl:string|null=null;
    let imageData:string|null=null;
@@ -259,6 +327,115 @@ Deno.serve(async(req:Request)=>{
     return{url:imageUrl,seed:g.seed??null,worker:g.worker_name??null,model:g.model??null};
    }))).filter((g:any)=>g.url):[];
    return json({ok:true,done:data.done===true||Number(data.finished||0)>=1,wait_time:data.wait_time??null,queue_position:data.queue_position??null,images,faulted:data.faulted===true});
+  }
+
+  if(action==="browser_status"){
+   if(!secretClient)return json({ok:false,configured:false,error:"SERVER_SECRET_STORE_UNAVAILABLE",message:"مخزن امن کلیدها در دسترس نیست."},503);
+   const connector=await sb.from("api_connectors").select("enabled,status").eq("connector_code","browserless").maybeSingle();
+   if(connector.error)return json({ok:false,configured:false,error:"CONNECTOR_LOOKUP_FAILED"},503);
+   if(!connector.data||connector.data.enabled!==true)return json({ok:true,configured:false,reason:"CONNECTOR_NOT_CONFIGURED",message:"برای فعال‌کردن مرورگر ابری، اتصال Browserless را در بخش اتصال‌ها ثبت کن."});
+   const secret=await secretClient.rpc("iridium_read_api_connector_secret",{p_connector_code:"browserless"});
+   const token=typeof secret.data==="string"?secret.data.trim():"";
+   return json({ok:true,configured:!!token&&connector.data.status==="ready",provider:"Browserless",status:connector.data.status,reason:token?"READY":"TOKEN_MISSING"});
+  }
+  if(action==="browser_generate"){
+   const prompt=typeof body.prompt==="string"?body.prompt.trim():"";
+   if(!prompt||prompt.length>1800)return json({error:"INVALID_PROMPT"},400);
+   if(!secretClient)return json({error:"SERVER_SECRET_STORE_UNAVAILABLE",message:"مخزن امن کلیدها در دسترس نیست."},503);
+   const connector=await sb.from("api_connectors").select("enabled,status").eq("connector_code","browserless").maybeSingle();
+   if(connector.error||!connector.data||connector.data.enabled!==true||connector.data.status!=="ready")return json({error:"BROWSERLESS_NOT_CONFIGURED",message:"مرورگر خودکار هنوز پیکربندی نشده است. در تنظیمات ← اتصال‌ها، اتصال Browserless را با کد browserless و کلید API ثبت کن."},503);
+   const secret=await secretClient.rpc("iridium_read_api_connector_secret",{p_connector_code:"browserless"});
+   const browserToken=typeof secret.data==="string"?secret.data.trim():"";
+   if(secret.error||!browserToken)return json({error:"BROWSERLESS_TOKEN_MISSING",message:"کلید Browserless در Vault پیدا نشد."},503);
+   const sites=[
+    {name:"Craiyon",url:"https://www.craiyon.com/"},
+    {name:"FreeImgGen",url:"https://freeimggen.com/"},
+    {name:"FreeAIImage",url:"https://freeaiimage.net/"}
+   ];
+   const browserCode = String.raw`export default async ({ page, context }) => {
+ const prompt = String(context.prompt || "").slice(0, 1800);
+ const url = String(context.url || "");
+ await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
+ await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
+ await new Promise(resolve => setTimeout(resolve, 2500));
+ const gate = await page.evaluate(() => {
+  const text = (document.body?.innerText || "").slice(0, 12000).toLowerCase();
+  return /captcha|verify you are human|robot check|sign in to continue|log in to generate|subscribe to generate/.test(text);
+ });
+ if (gate) return { ok:false, reason:"LOGIN_OR_HUMAN_CHECK", title:await page.title() };
+ const before = await page.evaluate(() => Array.from(document.images).map(x => x.currentSrc || x.src));
+ const field = await page.evaluate(() => {
+  const visible = el => { const r=el.getBoundingClientRect(), s=getComputedStyle(el); return r.width>120 && r.height>18 && s.visibility!=="hidden" && s.display!=="none"; };
+  const els = Array.from(document.querySelectorAll("textarea,input[type=text],input:not([type]),[contenteditable=true]")).filter(visible);
+  const scored = els.map((el,i) => {
+   const label = [el.getAttribute("placeholder"),el.getAttribute("aria-label"),el.getAttribute("name"),el.getAttribute("title"),el.id].join(" ").toLowerCase();
+   const score = (/prompt|describe|image|what|text|تصویر|توضیح/.test(label)?10:0) - (/search|email|name|login/.test(label)?20:0) + (el.tagName==="TEXTAREA"?3:0);
+   return {el,score,i};
+  }).filter(x=>x.score>=0).sort((a,b)=>b.score-a.score);
+  if (!scored.length) return false;
+  scored[0].el.setAttribute("data-iridium-prompt","1");
+  return true;
+ });
+ if (!field) return { ok:false, reason:"PROMPT_FIELD_NOT_FOUND", title:await page.title() };
+ await page.$eval('[data-iridium-prompt="1"]',(el,value)=>{
+  if(el.isContentEditable){el.textContent=value;}else{
+   const proto=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
+   const setter=Object.getOwnPropertyDescriptor(proto,"value")?.set;
+   if(setter)setter.call(el,value);else el.value=value;
+  }
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+  el.dispatchEvent(new Event("change",{bubbles:true}));
+ },prompt);
+ const clicked = await page.evaluate(() => {
+  const visible = el => { const r=el.getBoundingClientRect(),s=getComputedStyle(el); return r.width>0&&r.height>0&&s.visibility!=="hidden"&&s.display!=="none"; };
+  const buttons=Array.from(document.querySelectorAll("button,input[type=submit],[role=button]")).filter(visible);
+  const b=buttons.map(el=>({el,text:[el.innerText,el.textContent,el.getAttribute("aria-label"),el.getAttribute("title"),el.value].join(" ").trim().toLowerCase()}))
+   .filter(x=>/generate|create|draw|imagine|make image|اجرا|بساز|تولید|ایجاد/.test(x.text)&&!/login|sign|subscribe|upgrade|download/.test(x.text))
+   .sort((a,b)=>b.text.length-a.text.length)[0];
+  if(!b)return false;
+  b.el.click(); return true;
+ });
+ if (!clicked) return { ok:false, reason:"GENERATE_BUTTON_NOT_FOUND", title:await page.title() };
+ const deadline=Date.now()+16000;
+ while(Date.now()<deadline){
+  await new Promise(resolve=>setTimeout(resolve,1400));
+  const found=await page.evaluate(beforeList=>{
+   const beforeSet=new Set(beforeList);
+   const imgs=Array.from(document.images).filter(img=>{
+    const r=img.getBoundingClientRect(),s=getComputedStyle(img),src=img.currentSrc||img.src;
+    return r.width>120&&r.height>120&&img.complete&&img.naturalWidth>=384&&img.naturalHeight>=384&&s.display!=="none"&&s.visibility!=="hidden"&&src&&!beforeSet.has(src);
+   }).sort((a,b)=>(b.naturalWidth*b.naturalHeight)-(a.naturalWidth*a.naturalHeight));
+   const img=imgs[0]; if(!img)return false;
+   img.setAttribute("data-iridium-result","1"); return true;
+  },before);
+  if(found){
+   const image=await page.$('[data-iridium-result="1"]');
+   if(image){const bytes=await image.screenshot({type:"png"});return bytes;}
+  }
+  const blocked=await page.evaluate(()=>/captcha|verify you are human|sign in to continue|log in to generate/.test((document.body?.innerText||"").slice(0,10000).toLowerCase()));
+  if(blocked)return {ok:false,reason:"LOGIN_OR_HUMAN_CHECK",title:await page.title()};
+ }
+ return {ok:false,reason:"IMAGE_RESULT_TIMEOUT",title:await page.title()};
+};`;
+   const failures=[];
+   for(const site of sites){
+    try{
+     const response=await fetch("https://production-sfo.browserless.io/function?token="+encodeURIComponent(browserToken),{method:"POST",headers:{"Content-Type":"application/json","Accept":"image/png, application/json"},body:JSON.stringify({code:browserCode,context:{url:site.url,prompt}}),signal:AbortSignal.timeout(30000)});
+     const type=(response.headers.get("content-type")||"").toLowerCase();
+     if(response.ok&&type.includes("image/")){
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      if(bytes.length<1000||bytes.length>20*1024*1024){failures.push(site.name+": invalid image size");continue;}
+      const path="generated/"+ownerUserId+"/"+crypto.randomUUID()+".png";
+      const uploaded=await sb.storage.from("cora-generated").upload(path,bytes,{contentType:"image/png",cacheControl:"31536000",upsert:false});
+      if(uploaded.error)return json({error:"BROWSER_IMAGE_STORAGE_FAILED",message:uploaded.error.message},502);
+      const imageUrl=sb.storage.from("cora-generated").getPublicUrl(path).data.publicUrl;
+      return json({ok:true,provider:site.name+" · Browserless browser automation",url:imageUrl,contentType:"image/png",bytes:bytes.length,automated:true});
+     }
+     const result=await response.json().catch(()=>({}));
+     failures.push(site.name+": "+String(result.reason||result.message||("HTTP "+response.status)).slice(0,90));
+    }catch(error){failures.push(site.name+": "+String(error).slice(0,90));}
+   }
+   return json({error:"BROWSER_IMAGE_GENERATION_FAILED",message:"مرورگر ابری به خروجی تصویری معتبر نرسید. "+failures.join("؛ "),attempts:failures.length},502);
   }
   return json({error:"UNKNOWN_ACTION"},400);
  }catch(error){console.error("[cora-image-generator] unexpected request failure",action,String(error).slice(0,180));return json({error:"INTERNAL_ERROR",message:"پردازش درخواست در سرور ناموفق بود؛ دوباره تلاش کن."},500);}
