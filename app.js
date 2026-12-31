@@ -1179,7 +1179,7 @@
       "<p class='control-note'>در حالت خودکار، موتورهای رایگان هم‌زمان بررسی می‌شوند و اولین خروجی معتبر انتخاب می‌شود.</p>" +
       "<details class='cora-image-advanced'><summary>Advanced · تنظیم موتور</summary>" +
       controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · پیشنهاد CORA"},{value:"ovh",label:"OVHcloud SDXL"},{value:"pollinations",label:"Pollinations"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"},{value:"bytez",label:"Bytez · اعتبار حساب / مدل فوتورئال"}], false, "auto") +
-      '<p class="control-note">Bytez فقط با انتخاب دستی فعال می‌شود؛ پلن رایگان آن اعتبار محدود دارد و استفاده می‌تواند از اعتبار حساب کم کند. مدل پیش‌فرض: dreamlike-art/dreamlike-photoreal-2.0.</p><p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>' +
+      '<p class="control-note">Bytez در حالت خودکار بعد از Pollinations امتحان می‌شود. پلن رایگان ۱ دلار اعتبار دارد؛ مصرف مدل‌های باز بر اساس زمان اجرا از اعتبار کم می‌کند. مدل پیش‌فرض: stable-diffusion-v1-5/stable-diffusion-v1-5.</p><p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>' +
       "<section class='cora-external-generators' aria-label='سرویس‌های وب تولید تصویر'><div class='cora-external-generator-grid'>" + externalCards + "</div></section></details>" +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
@@ -1204,7 +1204,14 @@
     try { data = raw ? JSON.parse(raw) : {}; } catch (_) {}
     if (!response.ok) {
       handleInvalidSession(data);
-      throw new Error(data.message || data.error || "خطای سرویس تصویر (" + response.status + ").");
+      const detail = typeof data.details === "string" ? data.details : data.details && typeof data.details === "object" ? JSON.stringify(data.details) : "";
+      const upstream = data.upstream_status ? " · upstream HTTP " + data.upstream_status : "";
+      const message = [data.message || data.error || "خطای سرویس تصویر", upstream, detail].filter(Boolean).join(" — ");
+      const failure = new Error(message + " (HTTP " + response.status + ")");
+      failure.code = data.error || "IMAGE_API_FAILED";
+      failure.status = response.status;
+      failure.details = data.details || null;
+      throw failure;
     }
     return data;
   }
@@ -1511,9 +1518,9 @@
   }
 
   async function generateBytezImage(promptText, width, height, onProgress, options) {
-    if (onProgress) onProgress("درخواست تصویر به Bytez · dreamlike photoreal ارسال می‌شود…");
+    if (onProgress) onProgress("درخواست تصویر به Bytez · Stable Diffusion 1.5 ارسال می‌شود…");
     const result = await imageApi("bytez_generate", {
-      modelId: String(options && options.bytezModel || "dreamlike-art/dreamlike-photoreal-2.0"),
+      modelId: String(options && options.bytezModel || "stable-diffusion-v1-5/stable-diffusion-v1-5"),
       prompt: promptText
     });
     if (!result || result.ok !== true || typeof result.url !== "string" || !result.url.startsWith("https://")) {
@@ -1577,9 +1584,9 @@
     // Bytez uses the existing server-side Vault key and is attempted automatically after Pollinations; failed or exhausted credits fall through safely.
     if (engine === "auto") {
       candidates.push({
-        name: "Bytez · Dreamlike Photoreal",
+        name: "Bytez · Stable Diffusion 1.5",
         run: () => generateBytezImage(promptText, width, height, onProgress, { returnBlob: true })
-          .then(result => ({ ...result, provider: result.provider || "Bytez · Dreamlike Photoreal" }))
+          .then(result => ({ ...result, provider: result.provider || "Bytez · Stable Diffusion 1.5" }))
       });
     }
     if ((engine === "auto" || engine === "ovh") && !ovhBlocked) {
