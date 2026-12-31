@@ -180,7 +180,7 @@ async function generate(prompt, imageIndex) {
   const retryAfter = fallbackResponse.headers.get("retry-after") || "none";
   console.log("POLLINATIONS_FREE_LIMIT", JSON.stringify({ image: imageIndex, status: fallbackResponse.status, retryAfter }));
   const retrySeconds = Number(retryAfter);
-  if ([402, 429].includes(fallbackResponse.status) && Number.isFinite(retrySeconds) && retrySeconds > 0 && retrySeconds <= 60) {
+  if ([402, 429, 503].includes(fallbackResponse.status) && Number.isFinite(retrySeconds) && retrySeconds > 0 && retrySeconds <= 60) {
     const waitMs = Math.min(60000, retrySeconds * 1000 + 1500);
     console.log("POLLINATIONS_QUEUED_RETRY", JSON.stringify({ image: imageIndex, wait_seconds: Math.ceil(waitMs / 1000) }));
     await new Promise(resolve => setTimeout(resolve, waitMs));
