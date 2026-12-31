@@ -1176,7 +1176,7 @@
       controlArea("Prompt · موضوع و جزئیات تصویر", "prompt", "موضوع، محیط، شخصیت‌ها، نور، رنگ و جزئیات موردنظر را بنویس…", true) +
       controlSelect("تعداد خروجی", "count", [{value:"1",label:"۱ تصویر"},{value:"2",label:"۲ تصویر"},{value:"4",label:"۴ تصویر"}], false, "1") +
       controlSelect("اندازه خروجی", "size", [{value:"1k",label:"استاندارد"},{value:"4k",label:"تا 3072px · بزرگ‌نمایی محلی"}], false, "1k") +
-      "<p class='control-note'>در حالت خودکار، موتورهای رایگان هم‌زمان بررسی می‌شوند و اولین خروجی معتبر انتخاب می‌شود.</p>" +
+      "<p class='control-note'>در حالت خودکار، موتورهای رایگان به‌ترتیب بررسی می‌شوند؛ اگر سهمیهٔ Pollinations پر باشد، درخواست در صف می‌ماند و دوباره تلاش می‌کند. ساخت ۴ تصویر ممکن است چند دقیقه طول بکشد.</p>" +
       "<details class='cora-image-advanced'><summary>Advanced · تنظیم موتور</summary>" +
       controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · پیشنهاد CORA"},{value:"ovh",label:"OVHcloud SDXL"},{value:"pollinations",label:"Pollinations"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"},], false, "auto") +
       '<p class="control-note">Bytez فعلاً در تولید خودکار استفاده نمی‌شود؛ مدل تصویری سازگار و مجاز در کاتالوگ فعلی آن پیدا نشد.</p><p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>' +
@@ -1184,7 +1184,7 @@
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان جایگزین است. موتورهای مستقیم Pollinations، سپس OVH و AI Horde ناشناس امتحان می‌شوند؛ اگر همه محدود باشند، درخواست در صف Pollinations می‌ماند و پس از پایان cooldown دوباره تلاش می‌کند. اگر اتصال Browserless ثبت شده باشد، آن هم به‌عنوان مسیر جایگزین بررسی می‌شود. برای فعال‌سازی این مرحله، اتصال Browserless را در تنظیمات ← اتصال‌ها با کد browserless و کلید API ثبت کن. بعضی سایت‌ها ورود کاربر، CAPTCHA یا اعتبار پولی می‌خواهند و در آن موارد خودکارسازی متوقف می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند.</p>"
+      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان جایگزین است. موتورهای مستقیم Pollinations، سپس OVH و AI Horde ناشناس امتحان می‌شوند؛ اگر همه محدود باشند، درخواست در صف Pollinations می‌ماند و پس از پایان cooldown دوباره تلاش می‌کند. اگر اتصال Browserless ثبت شده باشد، آن هم به‌عنوان مسیر جایگزین بررسی می‌شود. Browserless فقط در صورت پیکربندی قبلی بررسی می‌شود؛ اگر متصل نباشد، CORA از آن عبور می‌کند. بعضی سایت‌ها ورود کاربر، CAPTCHA یا اعتبار پولی می‌خواهند و در آن موارد خودکارسازی متوقف می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند.</p>"
     );
   }
 
@@ -1273,7 +1273,7 @@
       error.code = "POLLINATIONS_COOLDOWN";
       throw error;
     }
-    if (onProgress) onProgress("در حال بررسی فوری موتور رایگان Pollinations؛ در صورت محدودیت، بی‌درنگ به موتور بعدی می‌رویم…");
+    if (onProgress) onProgress("در حال بررسی موتور رایگان Pollinations؛ در صورت محدودیت، موتورهای جایگزین و صف انتظار فعال می‌شوند…");
     const url = new URL("https://image.pollinations.ai/prompt/" + encodeURIComponent(safePrompt));
     url.searchParams.set("width", String(outputWidth));
     url.searchParams.set("height", String(outputHeight));
@@ -1515,23 +1515,6 @@
     }
     await cancelHordeRequest(submitted.id);
     throw new Error("صف GPU رایگان AI Horde در ۹۰ ثانیه خروجی نداد؛ درخواست معلق لغو شد. " + (lastCheck && lastCheck.wait_time ? "زمان برآوردی صف: " + lastCheck.wait_time + " ثانیه." : ""));
-  }
-
-  async function generateBytezImage(promptText, width, height, onProgress, options) {
-    if (onProgress) onProgress("درخواست تصویر به Bytez · Stable Diffusion 1.5 ارسال می‌شود…");
-    const result = await imageApi("bytez_generate", {
-      modelId: String(options && options.bytezModel || "stable-diffusion-v1-5/stable-diffusion-v1-5"),
-      prompt: promptText
-    });
-    if (!result || result.ok !== true || typeof result.url !== "string" || !result.url.startsWith("https://")) {
-      throw new Error("Bytez تصویر قابل استفاده برنگرداند.");
-    }
-    const response = await fetch(result.url, { cache: "no-store", signal: AbortSignal.timeout(30000) });
-    if (!response.ok) throw new Error("دریافت تصویر Bytez ناموفق بود.");
-    const blob = await response.blob();
-    if (blob.size < 1000 || blob.size > 20 * 1024 * 1024) throw new Error("فایل تصویر Bytez ناقص یا بیش از حد بزرگ است.");
-    await rejectBlackImage(blob);
-    return { blob, provider: "Bytez · " + (result.model || "text-to-image"), width, height };
   }
 
   async function generateBrowserlessImage(promptText, width, height, onProgress) {
