@@ -44,13 +44,13 @@ assert.match(app, /async function cancelHordeRequest/);
 assert.ok(app.includes("Number(check.wait_time || 0) > 300"));
 assert.ok(app.includes('imageApi("cancel"'));
 assert.match(app, /async function generateBytezImage/);
-assert.match(app, /name: "Bytez · Dreamlike Photoreal"/);
-assert.ok(app.indexOf("name: \"Pollinations\"") < app.indexOf("name: \"Bytez · Dreamlike Photoreal\"") && app.indexOf("name: \"Bytez · Dreamlike Photoreal\"") < app.indexOf("name: \"OVHcloud SDXL\""), "Automatic image fallback must route Pollinations → Bytez → OVH");
+assert.match(app, /name: "Bytez · Stable Diffusion 1.5"/);
+assert.ok(app.indexOf("name: \"Pollinations\"") < app.indexOf("name: \"Bytez · Stable Diffusion 1.5\"") && app.indexOf("name: \"Bytez · Stable Diffusion 1.5\"") < app.indexOf("name: \"OVHcloud SDXL\""), "Automatic image fallback must route Pollinations → Bytez → OVH");
 assert.match(app, /String\(winner\.provider \|\| ""\)\.toLowerCase\(\)\.includes\("pollinations"\)/);
 
 assert.match(app, /imageApi\("bytez_generate"/);
 assert.match(app, /value:"bytez",label:"Bytez/);
-assert.match(app, /dreamlike-art\/dreamlike-photoreal-2\.0/);
+assert.match(app, /stable-diffusion-v1-5\/stable-diffusion-v1-5/);
 assert.match(app, /engine === "bytez"/);
 assert.doesNotMatch(app, /isFreeLimit && attempt < 2/);
 assert.doesNotMatch(app, /\[429, 502, 503, 504\]\.includes\(response\.status\) && attempt < 2/);
