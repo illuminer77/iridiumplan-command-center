@@ -1178,13 +1178,13 @@
       controlSelect("اندازه خروجی", "size", [{value:"1k",label:"استاندارد"},{value:"4k",label:"تا 3072px · بزرگ‌نمایی محلی"}], false, "1k") +
       "<p class='control-note'>در حالت خودکار، موتورهای رایگان هم‌زمان بررسی می‌شوند و اولین خروجی معتبر انتخاب می‌شود.</p>" +
       "<details class='cora-image-advanced'><summary>Advanced · تنظیم موتور</summary>" +
-      controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · پیشنهاد CORA"},{value:"ovh",label:"OVHcloud SDXL"},{value:"pollinations",label:"Pollinations"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"},{value:"bytez",label:"Bytez · اعتبار حساب / مدل فوتورئال"}], false, "auto") +
-      '<p class="control-note">Bytez در حالت خودکار بعد از Pollinations امتحان می‌شود. پلن رایگان ۱ دلار اعتبار دارد؛ مصرف مدل‌های باز بر اساس زمان اجرا از اعتبار کم می‌کند. مدل پیش‌فرض: stable-diffusion-v1-5/stable-diffusion-v1-5.</p><p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>' +
+      controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · پیشنهاد CORA"},{value:"ovh",label:"OVHcloud SDXL"},{value:"pollinations",label:"Pollinations"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"},], false, "auto") +
+      '<p class="control-note">Bytez فعلاً در تولید خودکار استفاده نمی‌شود؛ مدل تصویری سازگار و مجاز در کاتالوگ فعلی آن پیدا نشد.</p><p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>' +
       "<section class='cora-external-generators' aria-label='سرویس‌های وب تولید تصویر'><div class='cora-external-generator-grid'>" + externalCards + "</div></section></details>" +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان جایگزین است. موتورهای مستقیم Pollinations، سپس Bytez با اعتبار رایگان حساب، بعد OVH و AI Horde ناشناس امتحان می‌شوند؛ اگر همه شکست بخورند، مرورگر ابری Browserless سایت‌های تصویرساز مجاز را باز می‌کند، پرامپت را وارد می‌کند و خروجی را به گالری CORA می‌آورد. برای فعال‌سازی این مرحله، اتصال Browserless را در تنظیمات ← اتصال‌ها با کد browserless و کلید API ثبت کن. بعضی سایت‌ها ورود کاربر، CAPTCHA یا اعتبار پولی می‌خواهند و در آن موارد خودکارسازی متوقف می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند.</p>"
+      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان جایگزین است. موتورهای مستقیم Pollinations، سپس OVH و AI Horde ناشناس امتحان می‌شوند؛ اگر همه محدود باشند، درخواست در صف Pollinations می‌ماند و پس از پایان cooldown دوباره تلاش می‌کند. اگر اتصال Browserless ثبت شده باشد، آن هم به‌عنوان مسیر جایگزین بررسی می‌شود. برای فعال‌سازی این مرحله، اتصال Browserless را در تنظیمات ← اتصال‌ها با کد browserless و کلید API ثبت کن. بعضی سایت‌ها ورود کاربر، CAPTCHA یا اعتبار پولی می‌خواهند و در آن موارد خودکارسازی متوقف می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند.</p>"
     );
   }
 
@@ -1474,7 +1474,7 @@
     options = options || {};
     const align = value => Math.max(512, Math.min(3072, Math.floor((Number(value) || 768) / 64) * 64));
     const requestedWidth = align(width), requestedHeight = align(height);
-    if (onProgress) onProgress("موتورهای مستقیم Pollinations، Bytez و OVH پاسخ ندادند؛ مسیر ناشناس AI Horde بررسی می‌شود…");
+    if (onProgress) onProgress("موتورهای مستقیم Pollinations و OVH پاسخ ندادند؛ مسیر ناشناس AI Horde بررسی می‌شود…");
     // The Edge Function performs a dry-run quote and submits only when kudos === 0.
     const submitted = await imageApi("submit", {
       prompt: String(promptText || "").trim().slice(0, 1800),
@@ -1558,7 +1558,7 @@
     const pollinationsLast = Number(localStorage.getItem("cora.pollinations.last") || 0);
     const pollinationsBlocked = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0) > now || (pollinationsLast > 0 && now - pollinationsLast < 45000);
     if (engine === "horde") return await generateHordeFreeImage(promptText, width, height, onProgress, options);
-    if (engine === "bytez") return await generateBytezImage(promptText, width, height, onProgress, options);
+    if (engine === "bytez") throw new Error("BYTEZ_MODEL_UNAVAILABLE: مدل تصویری سازگار و مجاز در کاتالوگ فعلی Bytez موجود نیست.");
     const candidates = [];
     if ((engine === "auto" || engine === "pollinations") && !pollinationsBlocked) {
       candidates.push({
@@ -1579,14 +1579,6 @@
             localStorage.setItem("cora.pollinations.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
             throw error;
           })
-      });
-    }
-    // Bytez uses the existing server-side Vault key and is attempted automatically after Pollinations; failed or exhausted credits fall through safely.
-    if (engine === "auto") {
-      candidates.push({
-        name: "Bytez · Stable Diffusion 1.5",
-        run: () => generateBytezImage(promptText, width, height, onProgress, { returnBlob: true })
-          .then(result => ({ ...result, provider: result.provider || "Bytez · Stable Diffusion 1.5" }))
       });
     }
     if ((engine === "auto" || engine === "ovh") && !ovhBlocked) {
@@ -1625,7 +1617,7 @@
         failure.code = "SELECTED_IMAGE_ENGINE_UNAVAILABLE";
         throw failure;
       }
-      if (onProgress) onProgress("Pollinations، Bytez و OVH خروجی معتبر ندادند؛ صف ناشناس AI Horde بررسی می‌شود و صف طولانی خودکار لغو خواهد شد…");
+      if (onProgress) onProgress("Pollinations و OVH خروجی معتبر ندادند؛ صف ناشناس AI Horde بررسی می‌شود و صف طولانی خودکار لغو خواهد شد…");
       try {
         return await generateHordeFreeImage(promptText, width, height, onProgress, options);
       } catch (hordeError) {
@@ -1635,7 +1627,7 @@
           const browserUrl = await uploadGeneratedImageBlob(browserWinner.blob, onProgress, "image/png", "png");
           return { url: browserUrl, provider: browserWinner.provider, width: browserWinner.width, height: browserWinner.height };
         } catch (browserError) {
-          // If every alternative is unavailable, keep the request in a short free-provider queue instead of failing immediately.
+          // If every alternative is unavailable, keep the request in a free-provider queue and retry transient limits.
           const queuedUntil = Math.max(
             Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0),
             Number(localStorage.getItem("cora.pollinations.last") || 0) + 45000
@@ -1644,22 +1636,30 @@
           if (queuedWait > 0 && queuedWait <= 60000) {
             if (onProgress) onProgress("موتورهای جایگزین هم محدودند؛ درخواست در صف رایگان Pollinations باقی می‌ماند. تلاش دوباره تا " + Math.ceil(queuedWait / 1000) + " ثانیهٔ دیگر…");
             await new Promise(resolve => setTimeout(resolve, queuedWait + 900));
-            try {
-              const queuedWinner = await generatePollinationsImage(promptText, width, height, onProgress, { returnBlob: true });
-              if (queuedWinner && queuedWinner.blob) {
-                localStorage.setItem("cora.pollinations.last", String(Date.now()));
-                if (options.returnBlob) return queuedWinner;
-                const queuedType = queuedWinner.blob.type || "image/png";
-                const queuedExt = queuedType.includes("webp") ? "webp" : queuedType.includes("jpeg") ? "jpg" : "png";
-                const queuedUrl = await uploadGeneratedImageBlob(queuedWinner.blob, onProgress, queuedType, queuedExt);
-                return { url: queuedUrl, provider: queuedWinner.provider || "Pollinations · queued free retry", width, height };
+            for (let queuedAttempt = 0; queuedAttempt < 2; queuedAttempt++) {
+              try {
+                const queuedWinner = await generatePollinationsImage(promptText, width, height, onProgress, { returnBlob: true });
+                if (queuedWinner && queuedWinner.blob) {
+                  localStorage.setItem("cora.pollinations.last", String(Date.now()));
+                  if (options.returnBlob) return queuedWinner;
+                  const queuedType = queuedWinner.blob.type || "image/png";
+                  const queuedExt = queuedType.includes("webp") ? "webp" : queuedType.includes("jpeg") ? "jpg" : "png";
+                  const queuedUrl = await uploadGeneratedImageBlob(queuedWinner.blob, onProgress, queuedType, queuedExt);
+                  return { url: queuedUrl, provider: queuedWinner.provider || "Pollinations · queued free retry", width, height };
+                }
+              } catch (queuedError) {
+                failures.push(queuedError);
+                const status = Number(queuedError && queuedError.status || 0);
+                const retrySeconds = Number(queuedError && queuedError.retryAfter || 0);
+                if (queuedAttempt >= 1 || ![402, 429, 503].includes(status) || !Number.isFinite(retrySeconds) || retrySeconds <= 0 || retrySeconds > 60) break;
+                const retryWait = Math.min(60000, retrySeconds * 1000 + 1500);
+                if (onProgress) onProgress("Pollinations خطای موقت داد؛ تلاش دوم پس از " + Math.ceil(retryWait / 1000) + " ثانیه…");
+                await new Promise(resolve => setTimeout(resolve, retryWait));
               }
-            } catch (queuedError) {
-              failures.push(queuedError);
             }
           }
           const details = failures.map(error => String(error && (error.message || error) || "unavailable").slice(0, 90)).join("؛ ");
-          const failure = new Error("Pollinations، Bytez، OVH و AI Horde خروجی معتبر ندادند. " + details +
+          const failure = new Error("Pollinations، OVH و AI Horde خروجی معتبر ندادند. " + details +
             (details ? "؛ " : "") + "AI Horde: " + String(hordeError && (hordeError.message || hordeError) || "unavailable").slice(0, 120) +
             "؛ مرورگر خودکار: " + String(browserError && (browserError.message || browserError) || "unavailable").slice(0, 180));
           failure.code = "FREE_IMAGE_POOL_EXHAUSTED";
