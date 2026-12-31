@@ -1204,7 +1204,13 @@
       return "<button class='cora-external-generator' type='button' data-generator-url='" + escapeText(item[1]) + "' data-generator-name='" + escapeText(item[0]) + "'><strong>" + escapeText(item[0]) + "</strong><small>" + escapeText(item[2]) + "</small></button>";
     }).join("");
     return controlCard("CORA Image Generator · Free Image Engine",
-      "<p>پس از تمام‌شدن ظرفیت موتورهای مستقیم، CORA می‌تواند از مرورگر ابری برای کار با سایت‌های تصویرساز استفاده کند. کلید Browserless فقط در Vault سمت سرور ذخیره می‌شود.</p>" +
+      "<p>موتور اصلی رایگان: Cloudflare Workers AI با مدل FLUX.1 Schnell؛ کلید فقط در Vault سمت سرور ذخیره می‌شود. سهمیه رایگان حساب Cloudflare روزانه ۱۰٬۰۰۰ Neurons است.</p>" +
+      "<form class='control-form cora-cloudflare-form' data-form='cloudflare-workers-ai'>" +
+      controlField("Cloudflare Account ID", "cloudflare_account_id", "شناسه ۳۲ کاراکتری حساب") +
+      controlField("Cloudflare API Token", "cloudflare_api_token", "توکن Workers AI", "password", true, true) +
+      "<p class='control-note'>از داشبورد Cloudflare ← Workers AI ← Use REST API، توکن مخصوص Workers AI را بساز. در توکن سفارشی مجوز Workers AI Read و Workers AI Edit لازم است. کلید در مرورگر ذخیره نمی‌شود.</p>" +
+      "<button class='primary-button' type='submit'>اتصال امن موتور تصویر Cloudflare</button></form>" +
+      "<p>اگر Cloudflare هنوز متصل نشده یا سهمیه‌اش تمام شده باشد، CORA از Pollinations رایگان و سپس AI Horde استفاده می‌کند. Browserless مسیر جایگزین اختیاری است.</p>" +
       "<form class='control-form cora-browserless-form' data-form='browserless'>" +
       controlField("Browserless API Token", "browserless_token", "کلید حساب Browserless", "password", true, true) +
       "<p class='control-note'>ابتدا در <a href='https://www.browserless.io/' target='_blank' rel='noopener noreferrer'>Browserless</a> حساب بساز و API Token را از داشبورد بردار. پلن رایگان محدودیت زمانی و مصرف دارد؛ این سرویس ممکن است برای استفاده بیشتر نیازمند ارتقا باشد.</p>" +
@@ -1214,15 +1220,15 @@
       controlArea("Prompt · موضوع و جزئیات تصویر", "prompt", "موضوع، محیط، شخصیت‌ها، نور، رنگ و جزئیات موردنظر را بنویس…", true) +
       controlSelect("تعداد خروجی", "count", [{value:"1",label:"۱ تصویر"},{value:"2",label:"۲ تصویر"},{value:"4",label:"۴ تصویر"}], false, "1") +
       controlSelect("اندازه خروجی", "size", [{value:"1k",label:"استاندارد"},{value:"4k",label:"تا 3072px · بزرگ‌نمایی محلی"}], false, "1k") +
-      "<p class='control-note'>در حالت خودکار، موتورهای رایگان به‌ترتیب بررسی می‌شوند؛ اگر سهمیهٔ Pollinations پر باشد، درخواست در صف می‌ماند و دوباره تلاش می‌کند. ساخت ۴ تصویر ممکن است چند دقیقه طول بکشد.</p>" +
+      "<p class='control-note'>در حالت خودکار ابتدا Cloudflare FLUX.1 Schnell با سهمیه رایگان روزانه بررسی می‌شود؛ سپس Pollinations و AI Horde. اگر هیچ موتور رایگانی ظرفیت نداشته باشد، خطای واقعی نمایش داده می‌شود.</p>" +
       "<details class='cora-image-advanced'><summary>Advanced · تنظیم موتور</summary>" +
-      controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · پیشنهاد CORA"},{value:"ovh",label:"OVHcloud SDXL"},{value:"pollinations",label:"Pollinations"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"},], false, "auto") +
+      controlSelect("موتور تولید تصویر", "engine", [{value:"auto",label:"خودکار · Cloudflare سپس موتورهای رایگان"},{value:"cloudflare",label:"Cloudflare Workers AI · FLUX.1 Schnell"},{value:"pollinations",label:"Pollinations Classic · رایگان"},{value:"horde",label:"AI Horde · فقط ظرفیت رایگان"},], false, "auto") +
       '<p class="control-note">Bytez فعلاً در تولید خودکار استفاده نمی‌شود؛ مدل تصویری سازگار و مجاز در کاتالوگ فعلی آن پیدا نشد.</p><p>سرویس‌های وب زیر به‌صورت محیط تعبیه‌شده باز می‌شوند. اگر سرویس قاب داخلی را مسدود کند، ورود یا تولید خودکار از آن ممکن نیست؛ تصویر خروجی را با کلیپ‌بورد یا فایل وارد کن.</p>' +
       "<section class='cora-external-generators' aria-label='سرویس‌های وب تولید تصویر'><div class='cora-external-generator-grid'>" + externalCards + "</div></section></details>" +
       "<button class='primary-button' type='submit'>ساخت تصویر</button></form>" +
       "<div id='coraImageStatus' class='chat-status' role='status' aria-live='polite'></div>" +
       "<div id='coraImageResults' class='cora-image-grid'>" + cards + "</div>" +
-      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان جایگزین است. موتورهای مستقیم Pollinations، سپس OVH و AI Horde ناشناس امتحان می‌شوند؛ اگر همه محدود باشند، درخواست در صف Pollinations می‌ماند و پس از پایان cooldown دوباره تلاش می‌کند. اگر اتصال Browserless ثبت شده باشد، آن هم به‌عنوان مسیر جایگزین بررسی می‌شود. Browserless فقط در صورت پیکربندی قبلی بررسی می‌شود؛ اگر متصل نباشد، CORA از آن عبور می‌کند. بعضی سایت‌ها ورود کاربر، CAPTCHA یا اعتبار پولی می‌خواهند و در آن موارد خودکارسازی متوقف می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند.</p>"
+      "<p class='control-note'>فهم درخواست: Gemini متصل‌شده به Iridiumplan در اولویت و Nemotron رایگان جایگزین است. برای تولید تصویر ابتدا Cloudflare Workers AI، سپس Pollinations Classic و AI Horde ناشناس امتحان می‌شوند؛ اگر اتصال Browserless ثبت شده باشد، آن هم به‌عنوان مسیر جایگزین بررسی می‌شود. Browserless فقط در صورت پیکربندی قبلی بررسی می‌شود؛ اگر متصل نباشد، CORA از آن عبور می‌کند. بعضی سایت‌ها ورود کاربر، CAPTCHA یا اعتبار پولی می‌خواهند و در آن موارد خودکارسازی متوقف می‌شود. تفسیر فرمان با Gemini ممکن است از سهمیه یا تعرفه همان API استفاده کند.</p>"
     );
   }
 
@@ -1578,16 +1584,39 @@
     return { blob, provider: result.provider || "External website · Browserless", width, height };
   }
 
+  async function generateCloudflareImage(promptText, width, height, onProgress) {
+    if (onProgress) onProgress("در حال تولید تصویر با Cloudflare Workers AI · FLUX.1 Schnell…");
+    const result = await imageApi("cloudflare_generate", {
+      prompt: String(promptText || "").trim().slice(0, 1800),
+      width: Number(width) || 768,
+      height: Number(height) || 768
+    });
+    if (!result || result.ok !== true || !result.url) throw new Error(result && result.message || "Cloudflare تصویر معتبری برنگرداند.");
+    const response = await fetch(result.url, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+    if (!response.ok) throw new Error("دریافت تصویر Cloudflare از فضای پروژه ناموفق بود.");
+    const blob = await response.blob();
+    if (blob.size < 1000 || blob.size > 20 * 1024 * 1024) throw new Error("فایل خروجی Cloudflare معتبر نیست.");
+    await rejectBlackImage(blob);
+    return { blob, provider: result.provider || "Cloudflare Workers AI · FLUX.1 Schnell", width: result.width || width, height: result.height || height };
+  }
+
   async function generateFreeImage(promptText, width, height, onProgress, options) {
     options = options || {};
     const engine = String(options.engine || "auto");
     const now = Date.now();
-    const ovhBlocked = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0) > now;
+    const ovhBlocked = true; // OVH's public endpoint requires an account token; do not treat it as anonymous-free.
     const pollinationsLast = Number(localStorage.getItem("cora.pollinations.last") || 0);
     const pollinationsBlocked = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0) > now || (pollinationsLast > 0 && now - pollinationsLast < 45000);
     if (engine === "horde") return await generateHordeFreeImage(promptText, width, height, onProgress, options);
+    if (engine === "cloudflare") return await generateCloudflareImage(promptText, width, height, onProgress);
     if (engine === "bytez") throw new Error("BYTEZ_MODEL_UNAVAILABLE: مدل تصویری سازگار و مجاز در کاتالوگ فعلی Bytez موجود نیست.");
     const candidates = [];
+    if (engine === "auto") {
+      candidates.push({
+        name: "Cloudflare Workers AI · FLUX.1 Schnell",
+        run: () => generateCloudflareImage(promptText, width, height, onProgress)
+      });
+    }
     if ((engine === "auto" || engine === "pollinations") && !pollinationsBlocked) {
       candidates.push({
         name: "Pollinations",
@@ -1605,24 +1634,6 @@
                     : status >= 500 ? 15000 : 15000;
             localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
             localStorage.setItem("cora.pollinations.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
-            throw error;
-          })
-      });
-    }
-    if ((engine === "auto" || engine === "ovh") && !ovhBlocked) {
-      candidates.push({
-        name: "OVHcloud SDXL",
-        run: () => generateOvhSdxlImage(promptText, width, height, onProgress, { returnBlob: true })
-          .then(result => ({ ...result, provider: result.provider || "OVHcloud SDXL" }))
-          .catch(error => {
-            const status = Number(error && error.status || 0);
-            const retryHeader = String(error && error.retryAfter || "");
-            const retrySeconds = Number(retryHeader);
-            const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
-              ? Math.max(1000, Math.min(7 * 86400000, retrySeconds * 1000))
-              : status === 429 ? 45000 : status >= 500 ? 15000 : 30000;
-            localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
-            localStorage.setItem("cora.ovh.sdxl.lastError", String(error && (error.code || error.message) || "provider unavailable").slice(0, 160));
             throw error;
           })
       });
@@ -1851,7 +1862,8 @@
       return {
         ovh: { available: ovhUntil <= now, retryAt: ovhUntil || null, lastError: localStorage.getItem("cora.ovh.sdxl.lastError") || null },
         pollinations: { available: pollinationsUntil <= now, retryAt: pollinationsUntil || null, lastError: localStorage.getItem("cora.pollinations.lastError") || null },
-        finalFallback: "AI Horde · zero-kudos quote required before submission"
+        primary: "Cloudflare Workers AI · FLUX.1 Schnell (when configured)",
+        finalFallback: "AI Horde · anonymous free GPU (capacity dependent)"
       };
     }
   };
@@ -1968,7 +1980,7 @@
   }
 
   async function runImagePipeline(baseUrl, promptText, upscale, originalPrompt, provider) {
-    const sourceProvider = String(provider || "OVHcloud SDXL · free anonymous / Pollinations fallback");
+    const sourceProvider = String(provider || "CORA Free Image Engine");
     let finalUrl = baseUrl;
     let localUpscale = null;
     let upscaleNotice = "";
@@ -2049,7 +2061,24 @@
     controlError = "";
     controlNotice = "";
     try {
-      if (type === "cloudflare-tool") {
+      if (type === "cloudflare-workers-ai") {
+        const accountId = String(data.cloudflare_account_id || "").trim();
+        const token = String(data.cloudflare_api_token || "").trim();
+        if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("Cloudflare Account ID باید دقیقاً ۳۲ کاراکتر هگزادسیمال باشد.");
+        if (token.length < 20 || !Array.from(token).every(ch => ch.charCodeAt(0) >= 32 && ch.charCodeAt(0) <= 126)) throw new Error("Cloudflare API Token معتبر نیست؛ فقط توکن ASCII را وارد کن.");
+        const exists = (controlData && Array.isArray(controlData.api_connectors) ? controlData.api_connectors : [])
+          .some(function (item) { return item.connector_code === "cloudflare_workers_ai"; });
+        const payload = {
+          connector_code: "cloudflare_workers_ai",
+          display_name: "Cloudflare Workers AI · Image Generation",
+          base_url: "https://api.cloudflare.com/client/v4",
+          api_key: token,
+          configuration: { account_id: accountId, model: "@cf/black-forest-labs/flux-1-schnell" }
+        };
+        if (exists) await coreCall("api_connector_update", payload);
+        else await coreCall("api_connector_create", payload);
+        await refreshControl("اتصال امن Cloudflare ثبت شد؛ موتور FLUX.1 Schnell در تولید خودکار اولویت دارد.");
+      } else if (type === "cloudflare-tool") {
         const toolName = String(data.name || "");
         const args = parseJsonInput(data.arguments, "ورودی ابزار MCP");
         let approved = false;
