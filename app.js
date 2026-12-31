@@ -1442,80 +1442,6 @@
     return SUPABASE_URL + "/storage/v1/object/public/cora-generated/" + path.split("/").map(encodeURIComponent).join("/");
   }
 
-  async function generateOvhSdxlImage(promptText, width, height, onProgress, options) {
-    options = options || {};
-    const blockedUntil = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0);
-    if (blockedUntil > Date.now()) {
-      const error = new Error("OVHcloud در محدودیت موقت است؛ مسیر رایگان بعدی فوراً امتحان می‌شود.");
-      error.code = "OVH_SDXL_COOLDOWN";
-      throw error;
-    }
-    const sessionResult = await sb.auth.getSession();
-    const session = sessionResult && sessionResult.data && sessionResult.data.session;
-    if (!session || !session.access_token || !session.user || !session.user.id) throw new Error("برای تولید تصویر باید وارد حساب مالک شده باشی.");
-    if (onProgress) onProgress("در حال بررسی فوری موتور رایگان Stable Diffusion XL از OVHcloud…");
-    const endpoint = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations";
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({
-        model: "stable-diffusion-xl-base-v10",
-        prompt: String(promptText || ""),
-        size: "1024x1024",
-        n: 1,
-        response_format: "b64_json"
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000)
-    });
-    if (!response.ok) {
-      const retryHeader = response.headers.get("retry-after") || "";
-      const resetHeader = response.headers.get("ratelimit-reset") || "";
-      const retrySeconds = Number(retryHeader);
-      const resetSeconds = Number(resetHeader);
-      const retryDate = Date.parse(retryHeader);
-      const fallbackDelay = response.status === 429 ? 45000 : response.status >= 500 ? 15000 : 60000;
-      const exhausted = response.headers.get("ratelimit-remaining") === "0";
-      const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
-        ? Math.max(1000, Math.min(7 * 86400000, retrySeconds * 1000))
-        : Number.isFinite(retryDate) && retryDate > Date.now()
-          ? Math.max(1000, Math.min(7 * 86400000, retryDate - Date.now()))
-          : exhausted && Number.isFinite(resetSeconds) && resetSeconds > 0
-            ? Math.max(1000, Math.min(7 * 86400000, resetSeconds * 1000))
-            : fallbackDelay;
-      localStorage.setItem("cora.ovh.sdxl.blockedUntil", String(Date.now() + delay));
-      const detail = await response.text().catch(function () { return ""; });
-      const error = new Error("OVH SDXL در دسترس نیست (HTTP " + response.status + "). " + detail.slice(0, 180));
-      error.code = exhausted || response.status === 429 ? "OVH_SDXL_RATE_LIMIT" : "OVH_SDXL_UNAVAILABLE";
-      error.status = response.status;
-      error.retryAfter = retryHeader || (exhausted ? resetHeader : "") || null;
-      throw error;
-    }
-    const payload = await response.json();
-    const encoded = payload && payload.data && payload.data[0] && payload.data[0].b64_json;
-    if (typeof encoded !== "string" || encoded.length < 1000) {
-      const error = new Error("OVH SDXL تصویر معتبر برنگرداند.");
-      error.code = "OVH_SDXL_INVALID_IMAGE";
-      throw error;
-    }
-    const binary = atob(encoded);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-    if (bytes.length < 1000 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) {
-      const error = new Error("خروجی OVH SDXL امضای PNG معتبر ندارد.");
-      error.code = "OVH_SDXL_INVALID_IMAGE";
-      throw error;
-    }
-    const blob = new Blob([bytes], { type: "image/png" });
-    localStorage.setItem("cora.ovh.sdxl.last", String(Date.now()));
-    localStorage.removeItem("cora.ovh.sdxl.blockedUntil");
-    localStorage.removeItem("cora.ovh.sdxl.lastError");
-    const provider = "OVHcloud SDXL · free anonymous";
-    if (options.returnBlob) return { blob, provider, width: 1024, height: 1024 };
-    const url = await uploadGeneratedImageBlob(blob, onProgress, "image/png", "png");
-    return { url, provider, width: 1024, height: 1024 };
-  }
-
   async function cancelHordeRequest(id) {
     if (!id) return;
     try { await imageApi("cancel", { id }); } catch (_) {}
@@ -1525,7 +1451,7 @@
     options = options || {};
     const align = value => Math.max(512, Math.min(3072, Math.floor((Number(value) || 768) / 64) * 64));
     const requestedWidth = align(width), requestedHeight = align(height);
-    if (onProgress) onProgress("موتورهای مستقیم Pollinations و OVH پاسخ ندادند؛ مسیر ناشناس AI Horde بررسی می‌شود…");
+    if (onProgress) onProgress("Cloudflare و Pollinations پاسخ ندادند؛ مسیر ناشناس AI Horde بررسی می‌شود…");
     // The Edge Function performs a dry-run quote and submits only when kudos === 0.
     const submitted = await imageApi("submit", {
       prompt: String(promptText || "").trim().slice(0, 1800),
@@ -1604,7 +1530,6 @@
     options = options || {};
     const engine = String(options.engine || "auto");
     const now = Date.now();
-    const ovhBlocked = true; // OVH's public endpoint requires an account token; do not treat it as anonymous-free.
     const pollinationsLast = Number(localStorage.getItem("cora.pollinations.last") || 0);
     const pollinationsBlocked = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0) > now || (pollinationsLast > 0 && now - pollinationsLast < 45000);
     if (engine === "horde") return await generateHordeFreeImage(promptText, width, height, onProgress, options);
@@ -1656,7 +1581,7 @@
         failure.code = "SELECTED_IMAGE_ENGINE_UNAVAILABLE";
         throw failure;
       }
-      if (onProgress) onProgress("Pollinations و OVH خروجی معتبر ندادند؛ صف ناشناس AI Horde بررسی می‌شود و صف طولانی خودکار لغو خواهد شد…");
+      if (onProgress) onProgress("Cloudflare و Pollinations خروجی معتبر ندادند؛ صف ناشناس AI Horde بررسی می‌شود و صف طولانی خودکار لغو خواهد شد…");
       try {
         return await generateHordeFreeImage(promptText, width, height, onProgress, options);
       } catch (hordeError) {
@@ -1698,7 +1623,7 @@
             }
           }
           const details = failures.map(error => String(error && (error.message || error) || "unavailable").slice(0, 90)).join("؛ ");
-          const failure = new Error("Pollinations، OVH و AI Horde خروجی معتبر ندادند. " + details +
+          const failure = new Error("Cloudflare، Pollinations و AI Horde خروجی معتبر ندادند. " + details +
             (details ? "؛ " : "") + "AI Horde: " + String(hordeError && (hordeError.message || hordeError) || "unavailable").slice(0, 120) +
             "؛ مرورگر خودکار: " + String(browserError && (browserError.message || browserError) || "unavailable").slice(0, 180));
           failure.code = "FREE_IMAGE_POOL_EXHAUSTED";
@@ -1857,10 +1782,8 @@
     composePanels: composePanelBlobs,
     getProviderStatus: function () {
       const now = Date.now();
-      const ovhUntil = Number(localStorage.getItem("cora.ovh.sdxl.blockedUntil") || 0);
       const pollinationsUntil = Number(localStorage.getItem("cora.pollinations.blockedUntil") || 0);
       return {
-        ovh: { available: ovhUntil <= now, retryAt: ovhUntil || null, lastError: localStorage.getItem("cora.ovh.sdxl.lastError") || null },
         pollinations: { available: pollinationsUntil <= now, retryAt: pollinationsUntil || null, lastError: localStorage.getItem("cora.pollinations.lastError") || null },
         primary: "Cloudflare Workers AI · FLUX.1 Schnell (when configured)",
         finalFallback: "AI Horde · anonymous free GPU (capacity dependent)"
