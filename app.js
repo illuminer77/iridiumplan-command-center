@@ -1309,7 +1309,7 @@
         : "سرویس تصویر درخواست را نپذیرفت (HTTP 402).");
       failure.code = code || (isFreeLimit ? "FREE_LIMIT" : "POLLINATIONS_PAYMENT_REQUIRED");
       failure.status = response.status;
-      failure.retryAfter = retryHeader || null;
+      failure.retryAfter = retryHeader || String(Math.ceil(delay / 1000));
       localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
       localStorage.setItem("cora.pollinations.lastError", failure.code);
       throw failure;
@@ -1318,8 +1318,15 @@
       const failure = new Error("موتور رایگان تصویر پاسخ نداد (HTTP " + response.status + ").");
       failure.code = "POLLINATIONS_UNAVAILABLE";
       failure.status = response.status;
-      failure.retryAfter = response.headers.get("retry-after") || null;
-      const delay = response.status >= 500 ? 45000 : 60000;
+      const retryHeader = response.headers.get("retry-after") || "";
+      const retrySeconds = Number(retryHeader);
+      const retryDate = Date.parse(retryHeader);
+      const delay = Number.isFinite(retrySeconds) && retrySeconds > 0
+        ? Math.max(1000, Math.min(300000, retrySeconds * 1000))
+        : Number.isFinite(retryDate) && retryDate > Date.now()
+          ? Math.max(1000, Math.min(300000, retryDate - Date.now()))
+          : response.status >= 500 ? 15000 : 60000;
+      failure.retryAfter = retryHeader || String(Math.ceil(delay / 1000));
       localStorage.setItem("cora.pollinations.blockedUntil", String(Date.now() + delay));
       localStorage.setItem("cora.pollinations.lastError", failure.code);
       throw failure;
