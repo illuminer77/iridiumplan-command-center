@@ -50,6 +50,8 @@ assert.match(app, /for \(let queuedAttempt = 0; queuedAttempt < 2; queuedAttempt
 assert.match(app, /String\(winner\.provider \|\| ""\)\.toLowerCase\(\)\.includes\("pollinations"\)/);
 
 assert.match(app, /BYTEZ_MODEL_UNAVAILABLE/);
+assert.doesNotMatch(app, /generateBytezImage/);
+assert.match(app, /موتورهای رایگان به‌ترتیب بررسی می‌شوند/);
 assert.doesNotMatch(app, /isFreeLimit && attempt < 2/);
 assert.doesNotMatch(app, /\[429, 502, 503, 504\]\.includes\(response\.status\) && attempt < 2/);
 assert.match(app, /failure\.retryAfter = retryHeader \|\| null/);
