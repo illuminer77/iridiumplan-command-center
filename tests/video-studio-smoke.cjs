@@ -55,7 +55,7 @@ assert.doesNotMatch(app, /generateBytezImage/);
 assert.match(app, /موتورهای رایگان به‌ترتیب بررسی می‌شوند/);
 assert.doesNotMatch(app, /isFreeLimit && attempt < 2/);
 assert.doesNotMatch(app, /\[429, 502, 503, 504\]\.includes\(response\.status\) && attempt < 2/);
-assert.match(app, /failure\.retryAfter = retryHeader \|\| null/);
+assert.match(app, /failure\.retryAfter = retryHeader \|\| String\(Math\.ceil\(delay \/ 1000\)\)/);
 assert.match(app, /AI Horde · anonymous free GPU/);
 assert.ok(app.includes("AI Horde ناشناس امتحان می‌شوند") && app.includes("مرورگر ابری Browserless") && app.includes("async function generateBrowserlessImage"));
 assert.ok(app.includes("oai.endpoints.kepler.ai.cloud.ovh.net"));
