@@ -65,7 +65,7 @@ assert.doesNotMatch(app, /Promise\.any\(candidates\)/);
 const pollinationsProvider = app.slice(app.indexOf("async function generatePollinationsImage"), app.indexOf("async function uploadGeneratedImageBlob"));
 assert.doesNotMatch(pollinationsProvider, /setTimeout/);
 assert.match(app, /AbortSignal\.timeout\(25000\)/);
-assert.match(app, /AbortSignal\.timeout\(15000\)/);
+assert.match(app, /AbortSignal\.timeout\(90000\)/);
 assert.doesNotMatch(app, /Promise\.any\(candidates\)/);
 assert.doesNotMatch(app, /31000 - \(Date\.now\(\)/);
 assert.match(app, /returnBlob: true/);
