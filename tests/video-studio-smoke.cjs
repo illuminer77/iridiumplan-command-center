@@ -45,6 +45,9 @@ assert.ok(app.includes("Number(check.wait_time || 0) > 300"));
 assert.ok(app.includes('imageApi("cancel"'));
 assert.match(app, /async function generateBytezImage/);
 assert.match(app, /name: "Bytez · Stable Diffusion 1.5"/);
+assert.match(app, /const queuedUntil = Math\.max/);
+assert.match(app, /const queuedWait = queuedUntil - Date\.now\(\)/);
+assert.match(app, /در صف رایگان Pollinations/);
 assert.ok(app.indexOf("name: \"Pollinations\"") < app.indexOf("name: \"Bytez · Stable Diffusion 1.5\"") && app.indexOf("name: \"Bytez · Stable Diffusion 1.5\"") < app.indexOf("name: \"OVHcloud SDXL\""), "Automatic image fallback must route Pollinations → Bytez → OVH");
 assert.match(app, /String\(winner\.provider \|\| ""\)\.toLowerCase\(\)\.includes\("pollinations"\)/);
 
